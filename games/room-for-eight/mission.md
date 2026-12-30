@@ -15,7 +15,7 @@ On Ossa Vale, hold the crossing until the evacuation lift locks at **06:00**. On
 
 Reed commands the long salt fan. Bell overlooks a blind bend. The doors face south, so getting home from a sortie means rounding a corner. The sites are 45 metres apart. Aim for six seconds across the exposed causeway and ten through the trench. One health case lies beside the split ridge and one beyond the wash.
 
-Start with a short untimed build. Assign both frames, help seal one and check the firing arcs. Both shelters must be online before the player signals the lift. Each starts with eight soldiers, 100 structure and no shield. [Barracks reinforcements](squad.md) start on the signal.
+Start with a short untimed build. Let the squad start both frames, ping a foundation and help seal one, then check the firing arcs. Both shelters must be online before the player signals the lift. Each starts with eight soldiers, 100 structure and no shield. [Barracks reinforcements](squad.md) start on the signal.
 
 ## Escalation
 

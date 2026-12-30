@@ -27,7 +27,7 @@ The design takes the broad tactical pleasures of garrisoning, crossfire and emer
 | Topic | Question |
 | --- | --- |
 | [Barracks, roles and squad](squad.md) | Who takes your place when you pick up the rig? |
-| [Movement, controls and tactical view](controls.md) | How do you read two fights without leaving the first one? |
+| [Remappable controls and squad radio](controls.md) | How do you read two fights without leaving the first one? |
 | [First mission and worked example](mission.md) | Which bunker can you afford to lose? |
 | [Rescues, repairs and artillery](artillery.md) | When does saving a teammate earn a field gun? |
 | [Planets and squad upgrades](campaign.md) | Which bunker gets the first shield? |
@@ -35,8 +35,8 @@ The design takes the broad tactical pleasures of garrisoning, crossfire and emer
 
 ## What is settled
 
-The core vision is a fast first-person shooter with connected defenses, AI teammates, risky support work, a live overview, midfight role changes and rare artillery earned through saving the line. Healing comes from shelter medics and occasional field supplies. There are no general power-ups.
+The core vision is a fast solo first-person shooter with connected defenses, autonomous teammates, risky support work, first-person radio commands, midfight role changes and rare artillery earned through saving the line. Healing comes from shelter medics and occasional field supplies. There are no general power-ups.
 
 Each bunker fits eight soldiers. Barracks keep sending more. A destroyed shelter ejects everyone alive at current health. Any soldier can take up a rig and rebuild. The squad earns limited bunker upgrades through combat objectives. The first wave awards one shield for two sites. Support work earns artillery, and credit follows the player across soldiers. There is no personal upgrade tree.
 
-The following pages propose a playable interpretation. The initial design caps each bunker at eight soldiers and two shield levels. Each award adds one level at one site. Timings, scores, layouts and balance targets are playtest proposals. The first trial assumes one player and AI on keyboard and mouse. Co-op, release platforms, campaign size and production scope remain open. [Production decisions](production.md) explain what to test first.
+The following pages propose a playable interpretation. The initial design caps each bunker at eight soldiers and two shield levels. Each award adds one level at one site. Timings, scores, layouts and balance targets are playtest proposals. Every keyboard and mouse action can be rebound from the main or pause menu. Release platforms, campaign size and production scope remain open. [Production decisions](production.md) explain what to test first.

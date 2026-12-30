@@ -28,9 +28,9 @@ The ring belongs to the current job. The striped upper bar belongs to the shield
 
 ![Reed sits exposed at left beneath a shield. The squad crosses the high causeway to Bell as a second group of attackers rounds the basalt.](concepts/singing-cut.png)
 
-Reed has the squad's first shield and a clear view of a very large problem. Bell has a wall of rock and a much smaller problem nobody can see from Reed. Follow the soldiers across the high road, then trace the longer covered route below. The split peak keeps the player oriented when the [live camera](controls.md) pulls back.
+Reed has the squad's first shield and a clear view of a very large problem. Bell has a wall of rock and a much smaller problem nobody can see from Reed. Follow the soldiers across the high road, then trace the longer covered route below. This observer reference shows the routes together. Players stay in first person and use the [squad radio](controls.md#call-for-help).
 
-**Prototype check.** Hide the site names. Can a player point out the shielded bunker, the blind approach and the quickest route? Restore the labels and add a level numeral beside the single striped bar. The [second award](campaign.md) can deepen Reed's shield or bring Bell online with its own.
+**Prototype check.** Hide the site names. Can a player point out the shielded bunker, the blind approach and the quickest route? Check that the first-person radio roster conveys the same shield state with a level numeral beside the single striped bar. The [second award](campaign.md) can deepen Reed's shield or bring Bell online with its own.
 
 ## Palette for the first lighting pass
 
@@ -65,7 +65,7 @@ True first person at eye height INSIDE Reed bunker. You are squeezed shoulder to
 
 True first person OUTSIDE at arm's length beside Reed's sloping wall which fills left half in steep perspective. The player's gloved left hand braces against a cracked plate, right hand bottom right holds a clearly industrial chunky Spindle welding tool with two asymmetric copper prongs pointing at a broken seam center-left. Intense tiny white arc, molten orange droplets raining down, burnt metal. Through the open right half of frame two human squadmates crouch on salt firing away from us at oncoming coral-sailed runners between basalt towers. A delicate translucent icy mint shield follows just above the bunker skin and ripples under an impact overhead, clear beyond it. Strong foreground tactile detail. Minimal precision HUD small white circular repair progress at weld and compact "REED" with thin striped mint bar above a thicker ivory structure bar at lower left. No player rifle.
 
-**03 · Singing Cut**
+**03 · Singing Cut** (original observer image prompt, retained for art reference only)
 
 Live tactical zoomed-out camera, steep high oblique aerial view looking down 55 degrees over TWO distinct matching small eight-person bunkers about 45 metres apart. NO first-person elements. Reed left fully exposed on open white salt fan, faint transparent icy mint shield contour just over its roof. Bell right nestled behind dark towering rock screen around a blind bend, unshielded. Connect them with a straight elevated narrow metal causeway across frame and a second U-shaped recessed covered trench below. Several tiny clearly human soldiers sprint along the causeway. A huge branching wave of dark creatures with coral sails and kicked up salt streams from upper left toward Reed, smaller group flanks around right rocks. Amber-lit rear hatches face bottom. Dramatic long shadows. Real full 3D world, no map grid. Minimal floating tiny UI tags "REED" with striped mint bar above ivory bar and "BELL" with just ivory bar, tiny white squad chevrons, no other text.
 

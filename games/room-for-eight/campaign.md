@@ -4,7 +4,7 @@
 
 ## Squad progression
 
-Both bunkers start with structure only. Survive the first wave and the squad earns **one shield level for one of the two bunkers**. Choose the site in the overview. A repair specialist must reach the outside junction and physically install the emitter. A player in a rig can do the work or cover an AI volunteer. The award alone absorbs no damage.
+Both bunkers start with structure only. Survive the first wave and the squad earns **one shield level for one of the two bunkers**. Choose the site by bringing a rig to its junction or calling a volunteer there via the [radio](controls.md#call-for-help). Confirm the upgrade at the junction before the operator starts work. A repair specialist must reach the outside junction and physically install the emitter. A player in a rig can do the work or cover an AI volunteer. The award alone absorbs no damage.
 
 Each later award requires its own squad combat objective. For the Singing Cut, try holding the marked causeway against the second wave for 20 consecutive seconds with no enemy inside its painted boundary while the attack is active. Show the timer, reset it on intrusion, and award once at wave end if completed. Missing it leaves the first award intact. No personal kills, soldier stat upgrades, spending support score or gathering materials.
 

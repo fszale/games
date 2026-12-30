@@ -49,7 +49,7 @@ Keep ceramic edges chipped where plates overlap, teal paint scuffed where hands 
 
 **In frame.** Reed sits low left under a translucent cap. Bell is tucked behind black fins on the right. Six small figures cross a straight deck above a covered elbow-shaped return route. Long pier shadows cut across the salt. The left swarm raises a broad dust front. A few sails show around the right bend. Fine leaders anchor names to roofs, chevrons sit over several soldiers, and only Reed has a striped bar.
 
-**UE5 trial.** Block the sites 45 m apart. Try a 60° perspective camera at 35 m height, tilted down 35° for this scenic view. Raise the pitch toward vertical for orders. Keep feet moving, salt blowing and bridge footfalls audible beneath attenuated gunfire. Fade occluding rock locally so both route ends remain selectable. Show only spotted enemies live. Add the planned body tether, occupancy and shield numeral when interactive. Test the [two routes](controls.md) in six and ten seconds. The crowd illustrates scale, not a spawn budget.
+**UE5 trial.** Block the sites 45 m apart. Try a 60° perspective camera at 35 m height, tilted down 35° for this scenic view. Use this angle only for observer reference. From first person, time the causeway at six seconds and the trench at ten. Listen for bridge footfalls beneath distant gunfire. Test that [radio reports](controls.md#call-for-help) identify the threatened approach and shield state without revealing unspotted enemies. The crowd illustrates scale, not a spawn budget.
 
 ## 04 Longbell
 

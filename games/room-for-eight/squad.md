@@ -27,6 +27,14 @@ Start with eight soldiers assigned to each site, including the player at Reed. T
 
 Barracks dispatch another soldier every 20 seconds throughout the fight. Route them to the thinnest defense first. Fill vacancies, then spread overflow along the trench, guard builders and escort casualties. Rotate tired perimeter teams back to the rear when more than six reserves are outside so arrivals keep moving without an ever-growing army. Never rotate out the player, an active rescuer or the last covering rifle.
 
+## Entrance exchanges
+
+On a [recovery call](controls.md#call-for-help), reserve a vacancy or pair the arrival with one healthy outgoing soldier. A full bunker stays defended until the arrival reaches its entrance. The outgoing soldier steps across the threshold first, the patient enters and the outgoing soldier joins the player. A carrier can pass the patient through without occupying a place. Keep other arrivals out of the reserved slot.
+
+Choose among defenders the site can spare. Exclude the player, sole active medic, critical rescuer and last necessary covering shooter. Weigh enemy resistance and engagement range, terrain, gaps in the player's squad and the bunker’s remaining mix. For example, favor a rifle across the open fan or a Kiln at a tight bend against a heat-vulnerable rush. Prefer the incoming soldier's role only to break an otherwise equal choice. A named radio override takes priority among eligible defenders. Explain any refusal.
+
+Reserve each outgoing soldier once. If they fall, reassess before admitting the arrival. Release reservations on cancellation, collapse or rerouting. If the clinic fails or nobody can safely leave, try the next working shelter and announce the change. If none can accept, call for cover, wait in shelter outside the firing lane and retry when conditions change.
+
 ## Give the squad initiative
 
 At a surveyed socket the first operator unfolds a frame. The second braces it and a rifle covers the exposed side. The frame offers cover halfway through. Sealing it brings the firing slits, clinic and dampener online. Repairs, rebuilding and installation require time on site under fire. No supply collection or consumable stock is required.

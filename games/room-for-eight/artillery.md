@@ -21,7 +21,7 @@ Allow one build and one repair award per site per mission. A collapse cancels pe
 
 ## Park it where it matters
 
-Select a rear pad at an online bunker. Preview its wedge and blind zone. Keep the charge if the pad is blocked. After a six-second arrival, the gun automatically targets the densest visible pack in its wedge. Ping a spotted pack to override. Each of six shells can flatten a tight group of ordinary attackers. Allow eight seconds between shots. Armored hinges still need aimed fire.
+Use the [Longbell request](controls.md#proposed-defaults) to select an online bunker by name from first person. Preview its covered lane and blind zone in the radio panel. Keep the charge if the pad is blocked. After a six-second arrival, the gun automatically targets the densest visible pack in its wedge. Ping a spotted pack to override. Each of six shells can flatten a tight group of ordinary attackers. Allow eight seconds between shots. Armored hinges still need aimed fire.
 
 The carriage cannot move, shoot into the trench or hit climbers inside its minimum range. It holds fire when a friendly occupies the blast circle. If its bunker falls it waits for power. A spent gun stays parked. Players still have to protect the door.
 

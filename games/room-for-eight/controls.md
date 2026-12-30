@@ -1,35 +1,70 @@
 [Design index](README.md) / [Next — First mission](mission.md)
 
-# Keep the fight in view
+# Controls and squad radio
+
+Play solo in first person. The [squad](squad.md) covers lanes, volunteers for repairs and evacuates casualties autonomously. Use the radio to change priorities while looking through your soldier's eyes. The [aerial illustration](field-guide.md#03-crossing) is an observer reference only. There is no overhead command camera.
+
+## Customize controls
+
+Open **Main menu → Settings → Controls** before deploying or **Pause → Settings → Controls** during a mission. Both edit the same local profile.
+
+1. Select an action, choose its binding, then press a new key, mouse button or wheel direction. Show the old and proposed inputs side by side. Allow mouse axes for looking and adjust look and aimed sensitivity separately.
+2. If another action uses that input in the same context, name both actions and offer **Swap** to exchange inputs, **Reassign** to move the input and clear the displaced binding, or **Cancel** to leave both unchanged. Flag unbound actions and keep a working way to navigate back and rebind.
+3. Choose **Apply**. Save bindings, sensitivity and hold preferences across deaths, handoffs, mission restarts and application launches. Immediately refresh the pause list, HUD hints, interaction labels, radio shortcuts and barracks instructions. Discarding edits keeps the last applied profile.
+4. **Restore defaults** previews the original bindings and sensitivity. Confirm and apply to reset, or cancel to retain the custom profile.
+
+Every gameplay action gets its own editable row, including each movement direction, contextual kit action and individual radio command. Grouped entries below describe proposed defaults. Shared tap and hold gestures are separate actions. Keep them paired on one input or give each a dedicated key or mouse button. A dedicated radio roster button opens it immediately. Hold or toggle options change the gesture without skipping a timed task.
+
+## Proposed defaults
+
+| Input | Action |
+| --- | --- |
+| Mouse X and Y | Look horizontally and vertically |
+| W, A, S, D | Forward, left, back, right |
+| Shift, Ctrl, Space, V | Sprint, crouch or slide while sprinting, vault, peek |
+| Left button | Fire rifle, project flame or work with rig at the reticle |
+| Right button | Aim rifle, vent Kiln or brace a plate |
+| R | Reload or cool the equipped weapon |
+| E tap / hold | Interact or signal lift / drag casualty, assist treatment or exchange kit at a rack |
+| F hold | Take over a nearby teammate under the reticle |
+| Q | Ping a lane, foundation, cover point or spotted artillery target |
+| T tap / hold | Quick recovery / callsigns and bunker rosters |
+| 1, 2, 3, 4 in radio | Move out, Reinforce, Swap, Recover |
+| Wheel up / down, left button, right button in radio | Previous entry, next entry, confirm, back |
+| G | Request Longbell, then choose an online rear pad by bunker name and confirm |
+| Esc | Cancel the current selection, otherwise pause or resume |
+
+Radio navigation consumes its inputs while open. Confirming an order cannot fire a weapon. Closing the roster restores normal aim. Keep movement available and keep time running. Pause freezes solo action while editing bindings.
+
+## Call for help
+
+**Aim and tap radio** on a wounded ally. On release send them to the nearest reachable working shelter by walkable distance, including a full one that can arrange an exchange. A downed soldier needs a carrier. Dispatch a free rescuer or report that help is needed. A missed tap gives feedback without moving anyone.
+
+**Hold radio** to select a specific callsign or open Reed or Bell's roster. Crossing the hold threshold suppresses the tap, even on cancellation. Show each soldier's role, condition and assignment. For each site show occupancy out of eight, reserved places, outside reserves, door, clinic, threat direction, structure and installed shield level with its own striped bar. Include available awards and work in progress. Confirm the recipient, command and destination with a short voice reply and caption.
+
+| Command | Result |
+| --- | --- |
+| Move out | Send a named defender outside to join you or cover a pinged position. |
+| Reinforce | Request a suitable free soldier for your position or a named bunker. Extra troops cover the perimeter at capacity. |
+| Swap | Exchange a field soldier for a healthy defender at the entrance. Pick a specific eligible replacement to override the [automatic choice](squad.md#entrance-exchanges). Both walk to their new jobs. |
+| Recover | Send the selected wounded soldier for care. Choose a working clinic or accept the nearest available one. |
+
+**Example.** Aim at wounded Kite and tap T. Bell replies “Place held for Kite. Fen coming out.” Hold T, open Bell's roster and select another eligible defender before the exchange if you need a different kit. Neither order transfers player control.
+
+## Work at the wall
+
+Point a Spindle at a cracked seam to repair structure, at a wreck to rebuild or at the outside junction to restore shield charge. At the junction, use Interact to select **Repair shield** or **Install next level** and hold the rig's work action within reach. Show the site, cost and level before installing. A player or AI specialist must physically complete the [installation](campaign.md). Radio can bring a worker to the site. It cannot repair, install or spend an award remotely.
 
 ## On foot
 
-Accelerate quickly, keep the reticle steady while strafing and let a sprint flow into a low slide behind a sill. A short vault clears broken ribs. Aiming cancels sprint immediately. Narrow horizontal firing slits cut off the sky and the foot of the wall. Hold V to peek, raising your eyes and muzzle into the gap. Incoming shots can hit you directly, even behind a charged bunker shield. Duck back to reload. Outside, a low trench gives cover on the long route and a raised causeway offers a faster, exposed crossing.
-
-| Input | First person | Live overview |
-| --- | --- | --- |
-| Mouse | Look and aim | Hover a soldier, structure or lane for details |
-| Left button | Fire or work at the reticle | Select a soldier or anchor a squad selection |
-| Right button | Use the kit's [alternate action](squad.md) | Order cover on a lane, repair on a seam, build on a socket or rescue on a casualty |
-| WASD, Shift, Ctrl, Space | Move, sprint, crouch or slide, vault | Movement still controls your body |
-| R, E | Reload or cool, interact or hold to drag or swap | E starts takeover of a selected eligible soldier |
-| Q | Ping the point under the reticle | Mark a route or priority target |
-| Tab, wheel | Hold Tab to pull back | Zoom between roof and network scale, release Tab to return |
-| G | Request earned artillery placement | Select a rear pad, then confirm with left click |
-| Esc | Open pause menu | Cancel pending order or placement before opening menu |
-
-## Read the network in a second
-
-The camera lifts above the player's helmet. Roofs fade, a white tether marks your body and the map stays oriented to the crossing. Each shelter shows structure, occupancy out of eight, outside reserves, door state, medic power and a directional threat arrow. An installed shield adds a separate striped bar above structure, visible even when empty. Select a site to inspect used upgrade slots, objective progress and volunteers. Right-click a chosen site to dispatch an installer with an earned module. Only a soldier on site can fit it. Broken lines mean the trench is blocked. An outline marks the last known position of enemies the squad has lost sight of. Only spotted targets update live.
-
-Time keeps moving. Your soldier stays exposed and never fires automatically while you issue orders. A hit flashes the attack direction beside the body marker. Release Tab to recover the same aim. Offer toggle mode and an instant overhead cut for players sensitive to camera movement.
+Accelerate quickly, keep the reticle steady while strafing and let a sprint flow into a low slide behind a sill. A short vault clears broken ribs. Aiming cancels sprint immediately. Narrow horizontal firing slits cut off the sky and the foot of the wall. Hold Peek (default V) to peek, raising your eyes and muzzle into the gap. Incoming shots can hit you directly, even behind a charged bunker shield. Duck back to reload. Outside, a low trench gives cover on the long route and a raised causeway offers a faster, exposed crossing.
 
 ## Hand off a soldier
 
-Select a conscious field teammate who is off clinic duty within 12 metres by walkable path and hold E for **two seconds**. A ring shows time remaining. Release E, move out of range or lose either soldier to cancel. Until completion the destination keeps its AI assignment. On completion, control moves to that soldier and AI immediately resumes the old soldier's last valid job or takes the nearest cover. Damage, ammunition and heat stay with each body. Neither gets invulnerability.
+Aim at a conscious field teammate who is off clinic duty within 12 metres by walkable path and hold Takeover (default F) for **two seconds**. A ring shows time remaining. Release Takeover, move out of range or lose either soldier to cancel. Until completion the destination keeps its AI assignment. On completion, control moves to that soldier and AI immediately resumes the old soldier's last valid job or takes the nearest cover. Damage, ammunition and heat stay with each body. Neither gets invulnerability.
 
 If downed, the camera offers the nearest eligible teammate first. If none is nearby, allow an emergency handoff to a standing field soldier elsewhere after the same delay. This exception prevents a distant casualty from ending a viable defense. Voluntary transfers always require proximity. If nobody is standing, follow the [reinforcement and defeat rules](mission.md). A handoff preserves player score and gun ownership.
 
 ## Menus
 
-Start with **Deploy**, **Barracks**, **Objectives**, **Settings** and **Quit**. Deploy shows the planet, objective, initial garrison and squad challenges before launch. Solo pause offers resume, settings, restart mission and return to barracks, with confirmation for lost progress. Debrief shows the surviving line, rescues, restored systems and the [player score breakdown](artillery.md). A co-op pause policy depends on the mode decision.
+Start with **Deploy**, **Barracks**, **Objectives**, **Settings** and **Quit**. Deploy shows the planet, objective, initial garrison and squad challenges before launch. Solo pause offers resume, settings, restart mission and return to barracks, with confirmation for lost progress. Debrief shows the surviving line, rescues, restored systems and the [player score breakdown](artillery.md).
