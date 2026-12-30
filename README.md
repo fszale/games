@@ -4,11 +4,11 @@ Welcome! This is the beginning of a collection of games that anyone will be able
 
 ## First on the line
 
-**[Stillwake Line](games/stillwake-line/README.md)** · First-person bunker defense · Design stage
+**[Room for Eight](games/room-for-eight/README.md)** · First-person bunker defense · Design stage
 
-You have a clean shot down the salt flats. Behind you, the door to the second bunker has stopped closing. Do you keep firing, run for a repair rig, or trust the squad to hold while you bring someone home?
+The quartermaster swears the bunker sleeps eight. Nobody asked about elbows. You have a clean shot down the salt flats. Behind you, the door to the second bunker has stopped closing. Do you keep firing, run for a repair rig, or trust the squad to hold while you bring someone home?
 
-[Walk through the first mission](games/stillwake-line/mission.md) or [explore the full design](games/stillwake-line/README.md).
+[Walk through the first mission](games/room-for-eight/mission.md) or [explore the full design](games/room-for-eight/README.md).
 
 ## Playing the games
 

@@ -1,0 +1,50 @@
+[Design index](README.md) / [Next — Artillery](artillery.md)
+
+# First mission · The Singing Cut
+
+On Ossa Vale, hold the crossing until the evacuation lift locks at **06:00**. One working dampener at the deadline is enough. The last sound of a successful run is the sudden silence of the ground beneath your boots.
+
+## Lay of the land
+
+    NORTH      Salt fan          Split ridge        Glass wash
+                   ↓                 ↓                  ↓
+             [Reed bunker] ==== high causeway ==== [Bell bunker]
+                   └──────── covered trench ────────────┘
+                Rear pad          Lift gate           Rear pad
+    SOUTH                      Evacuation lift
+
+Reed commands the long salt fan. Bell overlooks a blind bend. The doors face south, so getting home from a sortie means rounding a corner. The sites are 45 metres apart. Aim for six seconds across the exposed causeway and ten through the trench. One health case lies beside the split ridge and one beyond the wash.
+
+Start with a short untimed build. Assign both frames, help seal one and check the firing arcs. Both shelters must be online before the player signals the lift. Each starts with eight soldiers, 100 structure and no shield. [Barracks reinforcements](squad.md) start on the signal.
+
+## Escalation
+
+| Mission clock | Attack | Squad choice |
+| --- | --- | --- |
+| 00:00–01:15 | Two groups of eight **Skirls** race up the fan on folding legs. A raised tail warns of a leap. | Peek from Reed or meet them outside. At 01:15 surviving the wave earns **one shield level**. Choose a site and send a rig. |
+| 01:15–02:40 | Six Skirls turn toward Bell while two **Borers** clamp onto its shutters. Their pale hinges open before each pulse. | Cover the installer or hold the marked causeway for the [second award](campaign.md). At 02:40 choose level two at one site or level one at each if both awards were earned. |
+| 02:40–04:15 | A **Husher** unfolds a sail above the ridge and launches a visible spike at bright welds. Twelve Skirls split between sites. | Interrupt the sail with rifle fire, brace the seam or drag the operator home. |
+| 04:15–06:00 | Three packs of ten Skirls alternate lanes, joined by a Borer on each side and a final Husher. A low ground note warns of each pack. | Choose a fallback site or hold both for crossfire. An earned gun can clear one approach. |
+
+Scheduled attackers carry over. A Borer pulse hits the bunker shield first. The first pulse to damage structure also jams the door open. A Kiln sweep can clear the threshold while an operator resets the door. Killing every attacker is optional.
+
+## Ejection and recovery
+
+At zero structure the dampener and clinic go offline. **Eject every occupant alive at their existing health**, including the player and medic. Place them at distinct reachable spots outside the footprint, with no collapse damage, free healing or protection from subsequent fire. Downed soldiers stay downed with their remaining bleed time. Stabilized patients stay stable. The medic can take cover or help rebuild. Reserve one of the eight places for whoever staffs the reopened clinic. Cancel interrupted work and handoffs. Everyone able to fight can fire immediately in the open.
+
+Any soldier can take a rig at the wreck. Multiple builders [speed reconstruction](squad.md) while reserves screen them. On completion restore 40 structure, reopen the clinic and retain the site's installed [shield level](campaign.md) empty. Reoccupy up to eight places. With both bunkers down, the squad can still win.
+
+## Shared result · proposed timing
+
+- If both dampeners go dark, start a visible 30-second emergency countdown. Restore either before expiry to cancel it. A later double collapse starts a fresh countdown. Repeated rebuilds cannot earn repeated rewards.
+- If nobody is standing, follow the next barracks arrival. It becomes eligible for control after the usual two-second handoff. The clock keeps running. A wiped field squad alone never ends the mission.
+- Resolve hits, ejections and completed rebuilds before checking timers. Lose when the emergency timer expires with both sites down, or when the lift locks at 06:00 with neither site online. A completed restart on the deadline counts if the site survives that tick.
+- Win together at 06:00 with at least one functioning dampener, regardless of personal score, casualties or remaining enemies. Retry resets the squad, objectives and awards.
+
+## One minute on the line
+
+You put the first shield on Reed and your squad held the causeway. At 02:40 you double down on Reed. Bell's sergeant asks whether the rock screen comes with a warranty.
+
+At 02:44 Bell reports a jam. Take the trench, shoot a Husher through its sail and drag Bell's fallen operator into the clinic with four seconds left. The medic stabilizes them. That's one [service mark](artillery.md).
+
+Five seconds later the operator stands. Take over in two seconds. AI takes your rifle back to the slit. Bell is at 24 structure. Under cover you restore 30 and hold above 50 for ten seconds. A second mark earns a gun. Park it behind Reed for a clear shot across the fan. Switch back to a rifle at Bell. The gun's first volley still appears under your name.
