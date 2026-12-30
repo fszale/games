@@ -31,12 +31,13 @@ The design takes the broad tactical pleasures of garrisoning, crossfire and emer
 | [First mission and worked example](mission.md) | Which bunker can you afford to lose? |
 | [Rescues, repairs and artillery](artillery.md) | When does saving a teammate earn a field gun? |
 | [Planets and squad upgrades](campaign.md) | Which bunker gets the first shield? |
+| [Squad voices and adaptive sound](sound.md) | How does a teammate remember a rescue in the middle of a siege? |
 | [Production and playtests](production.md) | What has to feel good before the world gets expensive to build? |
 
 ## What is settled
 
-The core vision is a fast solo first-person shooter with connected defenses, autonomous teammates, risky support work, first-person radio commands, midfight role changes and rare artillery earned through saving the line. Healing comes from shelter medics and occasional field supplies. There are no general power-ups.
+The core vision is a fast solo first-person shooter with connected defenses, autonomous teammates, risky support work, first-person radio commands, midfight role changes and rare artillery earned through saving the line. Only working bunkers heal occupants, even while they fire. There are no field pickups or general power-ups.
 
-Each bunker fits eight soldiers. Barracks keep sending more. A destroyed shelter ejects everyone alive at current health. Any soldier can take up a rig and rebuild. The squad earns limited bunker upgrades through combat objectives. The first wave awards one shield for two sites. Support work earns artillery, and credit follows the player across soldiers. There is no personal upgrade tree.
+Each bunker fits eight soldiers. Barracks dispatch reinforcements every 30 seconds when the squad has room. They travel to the fight on foot. A destroyed shelter ejects everyone alive at current health. Any soldier can take up a rig and rebuild. The squad earns limited bunker upgrades through combat objectives. The first wave awards one shield for two sites. Support work earns artillery, and credit follows the player across soldiers. There is no personal upgrade tree.
 
-The following pages propose a playable interpretation. The initial design caps each bunker at eight soldiers and two shield levels. Each award adds one level at one site. Timings, scores, layouts and balance targets are playtest proposals. Every keyboard and mouse action can be rebound from the main or pause menu. Release platforms, campaign size and production scope remain open. [Production decisions](production.md) explain what to test first.
+The following pages propose a playable interpretation. The initial design caps each bunker at eight soldiers and two shield levels. Each award adds one level at one site. Timings, scores, layouts and balance targets are playtest proposals. Every keyboard and mouse action can be rebound from the main or pause menu. The first solo playable covers the Singing Cut with two bunkers, three field roles and autonomous squadmates. Release platforms and the wider campaign remain open. [Production decisions](production.md) explain what to test first.

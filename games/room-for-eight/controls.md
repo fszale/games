@@ -25,7 +25,7 @@ Every gameplay action gets its own editable row, including each movement directi
 | Left button | Fire rifle, project flame or work with rig at the reticle |
 | Right button | Aim rifle, vent Kiln or brace a plate |
 | R | Reload or cool the equipped weapon |
-| E tap / hold | Interact or signal lift / drag casualty, assist treatment or exchange kit at a rack |
+| E tap / hold | Interact or signal lift / drag casualty, staff a vacant clinic or exchange kit at a rack |
 | F hold | Take over a nearby teammate under the reticle |
 | Q | Ping a lane, foundation, cover point or spotted artillery target |
 | T tap / hold | Quick recovery / callsigns and bunker rosters |
@@ -53,7 +53,7 @@ Radio navigation consumes its inputs while open. Confirming an order cannot fire
 
 ## Work at the wall
 
-Point a Spindle at a cracked seam to repair structure, at a wreck to rebuild or at the outside junction to restore shield charge. At the junction, use Interact to select **Repair shield** or **Install next level** and hold the rig's work action within reach. Show the site, cost and level before installing. A player or AI specialist must physically complete the [installation](campaign.md). Radio can bring a worker to the site. It cannot repair, install or spend an award remotely.
+Point a Spindle at a cracked seam to repair structure, at a wreck to [rebuild once clear](mission.md#ejection-and-recovery) or at the outside junction to restore shield charge. At the junction, use Interact to select **Repair shield** or **Install next level** and hold the rig's work action within reach. Show the site, cost and level before installing. A player or AI specialist must physically complete the [installation](campaign.md). Radio can bring a worker to the site. It cannot repair, install or spend an award remotely.
 
 ## On foot
 
@@ -67,4 +67,4 @@ If downed, the camera offers the nearest eligible teammate first. If none is nea
 
 ## Menus
 
-Start with **Deploy**, **Barracks**, **Objectives**, **Settings** and **Quit**. Deploy shows the planet, objective, initial garrison and squad challenges before launch. Solo pause offers resume, settings, restart mission and return to barracks, with confirmation for lost progress. Debrief shows the surviving line, rescues, restored systems and the [player score breakdown](artillery.md).
+Start with **Deploy**, **Barracks**, **Objectives**, **Settings** and **Quit**. Deploy offers [Easy, Medium or Hard](mission.md#difficulty) and shows the planet, objective, initial garrison and squad challenges before launch. Both Settings menus include [Audio](sound.md#headphones) with an independent binaural volume and Off switch. Solo pause offers resume, settings, restart mission and return to barracks, with confirmation for lost progress. Debrief shows the surviving line, rescues, restored systems and the [player score breakdown](artillery.md).

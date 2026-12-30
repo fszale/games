@@ -10,10 +10,10 @@ Proposed tuning gives the player one deployment for two distinct service marks. 
 
 | Mark | Proposed qualifying outcome |
 | --- | --- |
-| Combat construction | Build or reconstruct at least a quarter of a site under attack and keep it online for ten seconds. |
+| Combat construction | Build or reconstruct at least a quarter of a site under enemy fire and keep it online for ten seconds. Count active work only, excluding [contested pauses](mission.md#ejection-and-recovery). |
 | Critical repair | Restore at least 25 enemy-damaged points on a bar that fell below 30% during an attack. Keep it at or above half capacity for ten seconds. Count structure and shield as one crisis at the site. |
 | Rescue | Extract an enemy-downed casualty into a clinic with five seconds or less remaining and reach stabilization. |
-| Healing | Personally assist treatment of an enemy-wounded soldier below one-quarter health, restoring at least a quarter of their maximum and returning them to duty. Passive medic work earns no player credit. |
+| Healing | Personally staff an unattended clinic through stabilization and return a downed teammate to duty inside. Automatic bunker healing and merely sharing the room earn nothing. |
 
 Track actual work under the controlling player's identity. Sum their contributions across bodies. AI can finish a job but its work stays separate. For shared work, divide one outcome's points and mark proportionally among qualifying contributors, capped at one total. Fractions carry within the mission. Lock the gun to the player who earned it, even after a handoff or casualty.
 
