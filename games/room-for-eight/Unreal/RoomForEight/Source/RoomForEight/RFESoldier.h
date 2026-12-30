@@ -1,0 +1,113 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "RFEKit.h"
+#include "RFESoldier.generated.h"
+
+class UCameraComponent;
+class USphereComponent;
+class UCapsuleComponent;
+class UInputAction;
+class UInputMappingContext;
+class ARFEInteractable;
+struct FInputActionValue;
+
+/** One row per gameplay action, so each can be rebound on its own when remapping arrives. */
+UENUM()
+enum class ERFEAction : uint8
+{
+	Forward, Left, Back, Right, Sprint, Crouch, Vault, Peek, Fire, Alternate, Reload, Interact, Count UMETA(Hidden)
+};
+
+/** The first-person body: movement, eyes, hit volumes and health. The carried kit lives in URFEKit. */
+UCLASS()
+class ARFESoldier : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	ARFESoldier();
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
+	virtual void PawnClientRestart() override;
+	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual FVector GetPawnViewLocation() const override;
+
+	static FKey DefaultKey(ERFEAction Action);
+
+	bool Held(ERFEAction Action) const { return bHeld[static_cast<int32>(Action)]; }
+	bool IsSprinting() const { return bSprinting; }
+	bool IsSliding() const { return bSliding; }
+	bool IsVaulting() const { return VaultAlpha >= 0.f; }
+	bool IsAiming() const;
+	bool IsPeeking() const { return PeekAlpha > 0.6f; }
+	bool WantsPeek() const;
+	bool IsDown() const { return DownTime >= 0.f; }
+	float GetHealth() const { return Health; }
+	float GetPeekAlpha() const { return PeekAlpha; }
+	float GetHurt() const { return Hurt; }
+	FVector GetHurtFrom() const { return HurtFrom; }
+	float GetDownTime() const { return DownTime; }
+	float SpeedXY() const { return GetVelocity().Size2D(); }
+
+	/** Points that incoming fire has to reach. Both follow the eyes. */
+	FVector HeadPoint() const;
+	FVector ChestPoint() const;
+	FVector Feet() const;
+
+	void TakeSpike(float Damage, const FVector& From);
+	void AddRecoil(float Pitch, float Yaw);
+	/** Fresh body at a spawn point. Placeholder for the squad takeover. */
+	void ResetAt(const FTransform& Where);
+	/** Bumped on every hit. Timed work compares it to notice an interruption. */
+	int32 HitCount = 0;
+
+	ARFEInteractable* GetFocus() const { return Focus; }
+	float GetInteractAlpha() const;
+
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Eyes;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<URFEKit> Kit;
+
+private:
+	void OnPressed(ERFEAction Action);
+	void OnReleased(ERFEAction Action);
+	void OnLook(const FInputActionValue& Value);
+
+	void TickMove(float DeltaSeconds);
+	void TickSlide(float DeltaSeconds);
+	void TickEyes(float DeltaSeconds);
+	void TickRecoil(float DeltaSeconds);
+	void TickInteract(float DeltaSeconds);
+	void StartSlide();
+	void StopSlide();
+	bool TryVault();
+	void TickVault(float DeltaSeconds);
+	void PlaceEyes();
+	FVector2D MoveInput() const;
+
+	UPROPERTY() TObjectPtr<USphereComponent> HeadHit;
+	UPROPERTY() TObjectPtr<UCapsuleComponent> BodyHit;
+	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> Actions;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> LookAction;
+	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Mapping;
+	UPROPERTY(Transient) TObjectPtr<ARFEInteractable> Focus;
+
+	bool bHeld[static_cast<int32>(ERFEAction::Count)] = {};
+	bool bPeekToggled = false;
+	bool bSprinting = false, bSliding = false;
+	float SlideTime = 0.f, SlideRest = 0.f;
+	float EyeHeight = 165.f, PeekAlpha = 0.f, Roll = 0.f, FovKick = 0.f, BobPhase = 0.f, LandDip = 0.f;
+	float VaultAlpha = -1.f, VaultLength = 0.4f, VaultSpeed = 0.f;
+	FVector VaultFrom = FVector::ZeroVector, VaultOver = FVector::ZeroVector, VaultTo = FVector::ZeroVector;
+	FVector2D KickPending = FVector2D::ZeroVector;
+	float KickToRecover = 0.f, SinceKick = 1.f;
+	float Health = 100.f, Hurt = 0.f, DownTime = -1.f, StepDistance = 0.f;
+	FVector HurtFrom = FVector::ZeroVector;
+	float InteractTime = 0.f;
+	int32 InteractHits = 0;
+	bool bInteractSpent = false, bWasFalling = false;
+};

@@ -2,7 +2,7 @@
 
 # Room for Eight
 
-*Working title · Design plan only*
+*Working title · Design plan, with a first [firing lane graybox](Unreal/RoomForEight/README.md)*
 
 [![Concept view through Reed's narrow firing slit toward a wave of coral sails](concepts/reed-slit.png)](visuals.md)
 

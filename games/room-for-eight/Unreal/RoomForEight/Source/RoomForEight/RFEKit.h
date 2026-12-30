@@ -1,0 +1,88 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "RFEKit.generated.h"
+
+class ARFESoldier;
+class ARFESeam;
+class ARFETarget;
+class UAudioComponent;
+class UMaterialInstanceDynamic;
+class UStaticMeshComponent;
+class USceneComponent;
+
+UENUM()
+enum class ERFEKit : uint8 { Tine, Kiln, Spindle };
+
+/** The one kit a soldier carries. Ammunition and heat belong to the body, so a later takeover keeps them. */
+UCLASS()
+class URFEKit : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	URFEKit();
+	virtual void BeginPlay() override;
+
+	/** Called by the soldier after movement and eyes, so every shot leaves from the current view. */
+	void Advance(float DeltaSeconds);
+	void Equip(ERFEKit InKind);
+	void Restock();
+	void Reload();
+	void Interrupt();
+
+	ERFEKit GetKind() const { return Kind; }
+	static const TCHAR* Name(ERFEKit InKind);
+	bool WantsAim() const;
+	/** Firing, flaming, venting, welding or bracing. Any of these ends a sprint. */
+	bool IsBusy() const;
+	bool IsWelding() const { return bWelding; }
+	float GetAimAlpha() const { return AimAlpha; }
+	int32 GetMagazine() const { return Magazine; }
+	int32 GetReserve() const { return Reserve; }
+	bool IsReloading() const { return ReloadLeft > 0.f; }
+	float GetReloadAlpha() const;
+	float GetHeat() const { return Heat; }
+	bool IsOverheated() const { return bOverheated; }
+	bool IsVenting() const { return bVenting; }
+	float GetBraceAlpha() const;
+	float GetSpread() const;
+	ARFESeam* GetSeam() const { return Seam; }
+	float GetHitMark() const { return HitMark; }
+	bool WasHinge() const { return bHingeMark; }
+
+	/** Shots land where the eyes point unless the muzzle itself is blocked. */
+	bool Trace(const FVector& Direction, float Range, FHitResult& OutHit) const;
+	FVector MuzzlePoint() const;
+
+	int32 ShotsFired = 0, ShotsHit = 0;
+
+private:
+	void AdvanceTine(float DeltaSeconds);
+	void AdvanceKiln(float DeltaSeconds);
+	void AdvanceSpindle(float DeltaSeconds);
+	void FireTine();
+	void BuildModel();
+	void AnimateModel(float DeltaSeconds);
+	void SetLoop(const TCHAR* Sound, bool bOn, float Volume);
+	bool TriggerDown() const;
+	bool AlternateDown() const;
+	ARFESoldier* Soldier() const;
+
+	UPROPERTY(Transient) TObjectPtr<USceneComponent> Model;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> MagazinePart;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> HeatMid;
+	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Loop;
+	UPROPERTY(Transient) TObjectPtr<ARFESeam> Seam;
+
+	ERFEKit Kind = ERFEKit::Tine;
+	int32 Magazine = 30, Reserve = 90;
+	float Cooldown = 0.f, ReloadLeft = 0.f, Bloom = 0.f, AimAlpha = 0.f, Heat = 0.f;
+	float BraceHeld = 0.f, FlameTick = 0.f, FlamePuff = 0.f, HitMark = 0.f, WeldPuff = 0.f;
+	bool bOverheated = false, bVenting = false, bFlaming = false, bWelding = false, bHingeMark = false, bDryClick = false, bBraced = false;
+	int32 BurstIndex = 0;
+	float KickBack = 0.f, KickUp = 0.f, Lowered = 0.f, Bob = 0.f, EquipRise = 1.f;
+	FVector2D Sway = FVector2D::ZeroVector;
+	FRotator LastLook = FRotator::ZeroRotator;
+};
