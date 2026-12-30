@@ -25,4 +25,10 @@ Proposed tuning uses 100 structure and 50 shield capacity per level. Show **one 
 * **Veilwater · Hanging Ford.** A shallow violet sea floods the lower trench every minute. Foam outlines submerged Skirls. Hold two elevated sites through three tides while the ferry loads. Defending a boarding ramp through a rush and repelling a separate attack on the upper ford could each earn a level. A flooded route makes installation timing matter.
 * **Orra Coil · The Bent Ladder.** Three shelters climb a corkscrew of mineral roots. Ribbon shadows announce overhead Hushers. Keep two dampeners online for the final 30 seconds to launch a survey cradle. Separate defenses of the base, switchback and summit can earn levels. Concentrating two at the summit leaves another site vulnerable.
 
+## Proposed encounters
+
+At Hanging Ford, the [Lethari](field-guide.md#05-lethari) defend spawning channels beneath the ferry route. These living pilots build and decorate their own armored shells. Their blockade can become hostile if the crew forces a crossing. Read the pilot's signals, wait for a safe channel or disable a blocking mechanism under pressure. The Chorus remains a separate threat.
+
+On the Bent Ladder, a [Husher](field-guide.md#06-husher) can see a bright weld across the ravine. Keep a rifle facing the open sky while a rig restores the ledge site. The same unfolding sail warns of an attack on Ossa Vale.
+
 Progression belongs to the squad within each mission. New worlds change terrain, objectives and threats. Resource gathering is an optional idea for a future mission only. The opening defense and its recovery loop must work without it.

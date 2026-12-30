@@ -1,5 +1,7 @@
 [Design index](README.md) / [The Singing Cut](mission.md)
 
+[Open the full six-frame UE5 guide](field-guide.md) for the Longbell, Veilwater, Orra Coil and detailed recreation notes for these first three views.
+
 # Room for Eight · Color and light on Ossa Vale
 
 When the last warm light in the distance goes out, you should know which bunker needs you.

@@ -2,7 +2,7 @@
 
 # “Your request for more elbow room has been approved.”
 
-The **Longbell** is a stationary heavy gun with a split ceramic barrel. A hauler parks it behind a bunker and folds the wheels into ground anchors. Its first shot sends a ring of dust across the salt. The crew who put down their rifles to save the line should feel the difference.
+The **[Longbell](field-guide.md#04-longbell)** is a stationary heavy gun with a split ceramic jacket around a single bore. A hauler parks it behind a bunker. Four folding outriggers plant broad spades and lift the transport wheels off the ground. Its first shot sends a ring of dust across the salt. The crew who put down their rifles to save the line should feel the difference.
 
 ## Earn it under fire
 

@@ -6,7 +6,9 @@
 
 [![Concept view through Reed's narrow firing slit toward a wave of coral sails](concepts/reed-slit.png)](visuals.md)
 
-**[See all three gameplay concepts and the color palette](visuals.md)** · AI-generated visual targets for the proposed Unreal Engine 5 prototype.
+**[Explore six gameplay concepts across three planets](field-guide.md)** · AI-generated visual targets and Unreal Engine 5 recreation notes.
+
+[Longbell siege gun](field-guide.md#04-longbell) · [Lethari pilot](field-guide.md#05-lethari) · [Husher attack](field-guide.md#06-husher) · [Ossa Vale palette](visuals.md)
 
 The ground on Ossa Vale rings like a glass struck with a spoon. When the pitch rises, the colony bolts its shelters shut. You're one of the people left outside.
 
