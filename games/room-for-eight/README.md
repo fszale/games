@@ -4,6 +4,10 @@
 
 *Working title · Design plan only*
 
+[![Concept view through Reed's narrow firing slit toward a wave of coral sails](concepts/reed-slit.png)](visuals.md)
+
+**[See all three gameplay concepts and the color palette](visuals.md)** · AI-generated visual targets for the proposed Unreal Engine 5 prototype.
+
 The ground on Ossa Vale rings like a glass struck with a spoon. When the pitch rises, the colony bolts its shelters shut. You're one of the people left outside.
 
 The defense line is a string of pressure shelters protecting the last open crossing to an evacuation lift. Each bunker drives a buried dampener that keeps the crossing steady. The local **Chorus** hunts by vibration. Every occupied shelter draws it closer.

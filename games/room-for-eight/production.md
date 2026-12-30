@@ -2,7 +2,7 @@
 
 # What to prove before production
 
-This is a roadmap for future work. No prototype, assets or release date exist yet.
+Room for Eight will use **Unreal Engine 5**. Use a stable release for the first prototype. The [visual brief](visuals.md) sets the art direction. No playable build, production assets or release date exist yet.
 
 ## Build in phases
 
@@ -53,4 +53,4 @@ All targets below are proposed tests. Treat the occupancy, ownership and upgrade
 
 ## Decisions still open
 
-Choose solo only or optional co-op after observing whether players enjoy delegating to AI. Select target platforms, controller support, engine and minimum hardware after input and performance trials. Set the number of planets, staffing and fidelity budget from the finished mission. Decide on licensing, distribution and a possible hosted hub before release.
+Choose solo only or optional co-op after observing whether players enjoy delegating to AI. Select target platforms, controller support and minimum hardware after input and performance trials. Set the number of planets, staffing and fidelity budget from the finished mission. Decide on licensing, distribution and a possible hosted hub before release.
