@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
+#include "RFESoldier.h"
 #include "RFEGame.generated.h"
 
 class ARFESingingCut;
@@ -26,6 +27,15 @@ public:
 	UPROPERTY(Config) float CameraMotion = 1.f;
 	UPROPERTY(Config) bool bPeekToggle = false;
 	UPROPERTY(Config) bool bInvertLook = false;
+	/** Only the bindings that differ from the defaults, as Action=Key. An empty key is unbound. */
+	UPROPERTY(Config) TArray<FString> Bindings;
+
+	FKey KeyFor(ERFEAction Action) const;
+	FString KeyName(ERFEAction Action) const;
+	/** Changes one row and nothing else. Conflicts are the menu's business. */
+	void Bind(ERFEAction Action, const FKey& Key);
+	/** The other action already on this key, or Count. */
+	ERFEAction ActionUsing(const FKey& Key, ERFEAction Except) const;
 };
 
 UENUM()
@@ -76,6 +86,20 @@ public:
 	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 	void SetPaused(bool bNow);
 	bool bShowHelp = true;
+
+	/** The pause list: settings first, then one row per action, then restore. */
+	enum ERow { Look, Aim, View, Peek, Motion, Invert, FirstBinding, Restore = FirstBinding + static_cast<int32>(ERFEAction::Count), Rows };
+	enum class EAsk : uint8 { None, Key, Conflict, Restore };
+	int32 Row = Look;
+	EAsk Ask = EAsk::None;
+	FKey Proposed;
+	ERFEAction Displaced = ERFEAction::Count;
+
+private:
+	bool MenuKey(const FKey& Key, bool bRepeat);
+	void Nudge(int32 Direction);
+	void Choose();
+	void Apply();
 };
 
 UCLASS()
@@ -91,8 +115,16 @@ private:
 	void Text(const FString& S, float X, float Y, int32 Size, const FLinearColor& Color, float AlignX = 0.f, bool bBold = false);
 	void Ring(float X, float Y, float Radius, float Alpha, const FLinearColor& Color);
 	void DrawCrosshair(const ARFESoldier& Soldier);
-	void DrawPause();
+	void DrawPause(const ARFEPlayerController& PC);
+	void DrawHelp();
+	void Infinity(float Right, float Y, float Size, const FLinearColor& Color);
 	float S = 1.f;
+
+public:
+	/** Where each pause row was drawn, for the mouse. */
+	TArray<FBox2D> RowBoxes;
+
+private:
 	/** Canvas text needs a runtime font asset. A bare Slate font draws nothing. */
 	UPROPERTY() TObjectPtr<UFont> TextFont;
 };

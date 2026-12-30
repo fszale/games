@@ -13,11 +13,11 @@ class UInputMappingContext;
 class ARFEInteractable;
 struct FInputActionValue;
 
-/** One row per gameplay action, so each can be rebound on its own when remapping arrives. */
+/** One row per gameplay action. Each has its own binding in URFEProfile. Append new ones before Count. */
 UENUM()
 enum class ERFEAction : uint8
 {
-	Forward, Left, Back, Right, Sprint, Crouch, Vault, Peek, Fire, Alternate, Reload, Interact, Count UMETA(Hidden)
+	Forward, Left, Back, Right, Sprint, Crouch, Jump, Vault, Peek, Fire, Alternate, Reload, Interact, Count UMETA(Hidden)
 };
 
 /** The first-person body: movement, eyes, hit volumes and health. The carried kit lives in URFEKit. */
@@ -38,10 +38,14 @@ public:
 	virtual FVector GetPawnViewLocation() const override;
 
 	static FKey DefaultKey(ERFEAction Action);
+	static const TCHAR* ActionName(ERFEAction Action);
+	/** Rebuilds the input mapping from the saved profile. */
+	void ApplyBindings();
 
 	bool Held(ERFEAction Action) const { return bHeld[static_cast<int32>(Action)]; }
 	bool IsSprinting() const { return bSprinting; }
 	bool IsSliding() const { return bSliding; }
+	bool IsAirborne() const;
 	bool IsVaulting() const { return VaultAlpha >= 0.f; }
 	bool IsAiming() const;
 	bool IsPeeking() const { return PeekAlpha > 0.6f; }
@@ -58,6 +62,15 @@ public:
 	FVector HeadPoint() const;
 	FVector ChestPoint() const;
 	FVector Feet() const;
+
+	/** -1 inside Reed, 1 inside Bell, 0 outside or in a shelter that has stopped working. Judged at the feet, never the camera. */
+	int32 GetShelter() const;
+	/** A working bunker supplies ammunition and fuel. */
+	bool IsSupplied() const { return GetShelter() != 0; }
+	/** Holding a valid rack exchange right now. Nothing else grants protection. */
+	bool IsExchanging() const;
+	/** Seconds of glow left after a shot was turned away during an exchange. */
+	float GetShrug() const { return Shrug; }
 
 	void TakeSpike(float Damage, const FVector& From);
 	void AddRecoil(float Pitch, float Yaw);
@@ -85,6 +98,7 @@ private:
 	void StartSlide();
 	void StopSlide();
 	bool TryVault();
+	bool TryJump();
 	void TickVault(float DeltaSeconds);
 	void PlaceEyes();
 	FVector2D MoveInput() const;
@@ -109,5 +123,6 @@ private:
 	FVector HurtFrom = FVector::ZeroVector;
 	float InteractTime = 0.f;
 	int32 InteractHits = 0;
-	bool bInteractSpent = false, bWasFalling = false;
+	bool bInteractSpent = false, bWasFalling = false, bExchanging = false;
+	float Shrug = 0.f;
 };

@@ -37,6 +37,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Vault") float VaultReach = 95.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Vault") float VaultTime = 0.42f;
 
+	/** Clearance of a flat jump. Low cover starts at 78, so a rib still needs a vault. */
+	UPROPERTY(Config, EditAnywhere, Category = "Jump") float JumpHeight = 62.f;
+
 	// Eye heights above the feet. The firing slit spans 182 to 214, so only a peeking head clears the sill.
 	UPROPERTY(Config, EditAnywhere, Category = "View") float StandEye = 165.f;
 	UPROPERTY(Config, EditAnywhere, Category = "View") float CrouchEye = 105.f;
@@ -46,11 +49,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "View") float EyeInterpSpeed = 16.f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") int32 TineMagazine = 30;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") int32 TineReserve = 90;
+	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") int32 TineReserve = 150;
 	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float TineInterval = 0.095f;
 	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float TineDamage = 24.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float HingeMultiplier = 3.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float TineReloadTime = 1.9f;
+	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float TineReloadTime = 1.5f;
 	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float HipSpread = 1.5f;
 	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float AimSpread = 0.05f;
 	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float SpreadPerShot = 0.11f;
@@ -72,6 +75,9 @@ public:
 	/** An overheated Kiln stays locked until heat falls to this level. */
 	UPROPERTY(Config, EditAnywhere, Category = "Kiln") float KilnUnlockHeat = 25.f;
 
+	/** Seconds of flame carried outside. A working bunker tops it up. Venting never does. */
+	UPROPERTY(Config, EditAnywhere, Category = "Kiln") float KilnFuelSeconds = 24.f;
+
 	UPROPERTY(Config, EditAnywhere, Category = "Spindle") float WeldReach = 230.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Spindle") float WeldPerSecond = 10.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Spindle") float BraceTime = 0.8f;
@@ -92,5 +98,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Targets") float SkirlHealth = 90.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Targets") float SkirlSpeed = 720.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Targets") float SpitterHealth = 130.f;
+	/** Pause underground between leaving the fight and breaking the crust again. */
 	UPROPERTY(Config, EditAnywhere, Category = "Targets") float TargetReturnTime = 3.5f;
+	/** Time from the first crack in the crust to standing clear of the burrow. */
+	UPROPERTY(Config, EditAnywhere, Category = "Targets") float EmergeTime = 1.7f;
+	UPROPERTY(Config, EditAnywhere, Category = "Targets") float DigInTime = 1.3f;
+
+	// Passing traffic. Scenery only, never a threat.
+	UPROPERTY(Config, EditAnywhere, Category = "Sky") float FlybyRestMin = 45.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Sky") float FlybyRestMax = 90.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Sky") float FlybyTime = 48.f;
 };

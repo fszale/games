@@ -4,6 +4,7 @@
 #include "RFEGame.h"
 #include "RFEKit.h"
 #include "RFELane.h"
+#include "RFESky.h"
 #include "RFESoldier.h"
 #include "RFETargets.h"
 #include "RFETuning.h"
@@ -37,6 +38,11 @@ void ARFESelfTest::BeginPlay()
 		if (Group.IsEmpty() || Group == TEXT("Movement")) { AddMovement(); }
 		if (Group.IsEmpty() || Group == TEXT("Combat")) { AddCombat(); }
 		if (Group.IsEmpty() || Group == TEXT("Tools")) { AddTools(); }
+		if (Group.IsEmpty() || Group == TEXT("Sorties")) { AddSorties(); }
+		if (Group.IsEmpty() || Group == TEXT("Arrivals")) { AddArrivals(); }
+		// Three scripted fights for the numbers. Slow, so only on request.
+		if (Group == TEXT("Fights")) { AddFights(); }
+		if (Group == TEXT("Frames")) { AddFrames(); }
 	}
 }
 
@@ -115,6 +121,7 @@ void ARFESelfTest::Tick(float DeltaSeconds)
 		Game->ResetLane();
 		Time = A = B = C = 0.f;
 		Waypoint = Phase = 0;
+		Mark = FVector::ZeroVector;
 		Detail.Reset();
 		bFresh = false;
 	}
@@ -249,7 +256,7 @@ void ARFESelfTest::AddMovement()
 	{
 		const FVector Rib = Map->Reed() + FVector(-760, -150, 0);
 		if (T == 0.f) { Place(Rib + FVector(420, 0, 0), 180); Press(EKeys::W); Press(EKeys::LeftShift); }
-		if (Phase == 0 && Me->Feet().X < Rib.X + 130.f) { Press(EKeys::SpaceBar); Phase = 1; A = T; }
+		if (Phase == 0 && Me->Feet().X < Rib.X + 130.f) { Press(EKeys::C); Phase = 1; A = T; }
 		if (Phase == 1 && Me->IsVaulting()) { Phase = 2; }
 		if (Phase == 2 && !Me->IsVaulting()) { Phase = 3; B = T - A; C = Me->SpeedXY(); Mark = Me->Feet(); }
 		if (Phase < 3) { return T > 2.f ? Expect(false, FString::Printf(TEXT("stuck in phase %d at x %.0f"), Phase, Me->Feet().X - Rib.X)) : EResult::Running; }
@@ -259,7 +266,7 @@ void ARFESelfTest::AddMovement()
 	Check(TEXT("Vault refuses a bunker wall"), [this](float T)
 	{
 		if (T == 0.f) { Place(Map->Reed() + FVector(220, -90, 0), 0); Mark = Me->Feet(); }
-		if (T > 0.2f) { Press(EKeys::SpaceBar); }
+		if (T > 0.2f) { Press(EKeys::C); }
 		if (Me->IsVaulting()) { return Expect(false, TEXT("vaulted")); }
 		return T > 0.6f ? Expect(FVector::Dist(Mark, Me->Feet()) < 5.f, TEXT("stayed put")) : EResult::Running;
 	});
@@ -272,6 +279,92 @@ void ARFESelfTest::AddMovement()
 		if (T < 1.2f) { return EResult::Running; }
 		return Expect(A > 0.f && Phase == 2 && C < 0.06f && Me->SpeedXY() < URFETuning::Get().AimSpeed + 5.f, FString::Printf(TEXT("stopped after %.3f s, now %.0f cm/s"), C, Me->SpeedXY()));
 	});
+	Check(TEXT("Standing jump: right height, no second push in the air"), [this](float T)
+	{
+		if (T == 0.f) { Place(Map->Reed() + FVector(-600, -900, 0), 180); }
+		if (Phase == 0 && T > 0.3f) { Press(EKeys::SpaceBar); Phase = 1; A = Me->Feet().Z; }
+		if (Phase >= 1) { B = FMath::Max(B, static_cast<float>(Me->Feet().Z) - A); }
+		// Hammer the key all the way up and down.
+		if (Phase == 1 && T > 0.36f && Me->IsAirborne()) { if (FMath::Fmod(T, 0.1f) < 0.05f) { Release(EKeys::SpaceBar); } else { Press(EKeys::SpaceBar); } C = T; }
+		if (Phase == 1 && T > 0.5f && !Me->IsAirborne()) { Release(EKeys::SpaceBar); Phase = 2; }
+		if (T < 1.6f) { return EResult::Running; }
+		return Expect(FMath::IsNearlyEqual(B, URFETuning::Get().JumpHeight, 6.f) && C - 0.3f < 0.85f && !Me->IsAirborne(), FString::Printf(TEXT("%.0f cm, %.2f s in the air"), B, C - 0.3f));
+	});
+
+	Check(TEXT("Sprinting jump keeps its speed"), [this](float T)
+	{
+		if (T == 0.f) { Place(Map->Reed() + FVector(-900, -900, 0), 180); Press(EKeys::W); Press(EKeys::LeftShift); }
+		if (Phase == 0 && T > 0.7f) { A = Me->SpeedXY(); Press(EKeys::SpaceBar); Phase = 1; B = 10000.f; }
+		if (Phase == 1 && T > 0.75f)
+		{
+			if (Me->IsAirborne()) { B = FMath::Min(B, Me->SpeedXY()); C += 1.f; }
+			else { return Expect(C > 5.f && A > 600.f && B > A - 15.f, FString::Printf(TEXT("%.0f before, never below %.0f in the air, %.0f on landing"), A, B, Me->SpeedXY())); }
+		}
+		return EResult::Running;
+	}, 3.f);
+
+	Check(TEXT("Jumping out of a slide keeps the slide's speed"), [this](float T)
+	{
+		if (T == 0.f) { Place(Map->Reed() + FVector(-900, -900, 0), 180); Press(EKeys::W); Press(EKeys::LeftShift); }
+		if (Phase == 0 && T > 0.7f) { Press(EKeys::LeftControl); Phase = 1; }
+		if (Phase == 1 && T > 0.9f && Me->IsSliding()) { A = Me->SpeedXY(); Press(EKeys::SpaceBar); Phase = 2; return EResult::Running; }
+		if (Phase == 2 && Me->IsAirborne()) { B = FMath::Max(B, Me->SpeedXY()); C = Me->IsSliding() ? 0.f : 1.f; }
+		if (T < 1.3f) { return EResult::Running; }
+		return Expect(B > A - 40.f && A > 650.f && C == 1.f, FString::Printf(TEXT("%.0f sliding, %.0f airborne"), A, B));
+	});
+
+	Check(TEXT("A jump in the trench stops at the lids"), [this](float T)
+	{
+		if (T == 0.f) { Place(FVector(-Map->TrenchSouth, -850, -Map->DeckHeight), 90); A = -1000.f; }
+		if (T > 0.3f) { if (T < 1.6f && FMath::Fmod(T, 0.3f) < 0.15f) { Press(EKeys::SpaceBar); } else { Release(EKeys::SpaceBar); } }
+		A = FMath::Max(A, static_cast<float>(Me->Eyes->GetComponentLocation().Z));
+		B = FMath::Max(B, static_cast<float>(Me->Feet().Z) + 240.f);
+		if (T < 2.4f) { return EResult::Running; }
+		return Expect(A < -24.f && B > 15.f && Me->Feet().Z < -230.f, FString::Printf(TEXT("eyes peak %.0f cm under the salt, feet rise %.0f cm"), -A, B));
+	});
+
+	Check(TEXT("No jump, peek or vault gets a body through the slit"), [this](float T)
+	{
+		if (T == 0.f) { Place(Map->Reed() + FVector(120, -90, 0), 0); Press(EKeys::W); Press(EKeys::LeftShift); }
+		const int32 Step = FMath::FloorToInt32(T / 0.2f);
+		if (Step % 2) { Press(EKeys::SpaceBar); Press(EKeys::C); Release(EKeys::V); Press(EKeys::LeftControl); }
+		else { Release(EKeys::SpaceBar); Release(EKeys::C); Press(EKeys::V); Release(EKeys::LeftControl); }
+		A = FMath::Max(A, static_cast<float>(Me->Feet().X));
+		B = FMath::Max(B, static_cast<float>(Me->Eyes->GetComponentLocation().X));
+		if (T < 5.f) { return EResult::Running; }
+		return Expect(A < 240.f && B < 270.f && Me->GetShelter() == -1, FString::Printf(TEXT("5 s of jumping at it: body stopped at x %.0f, eyes at %.0f, wall at 270"), A, B));
+	}, 6.f);
+
+	Check(TEXT("Jump and vault stay separate, and both can be rebound"), [this](float T)
+	{
+		URFEProfile& P = URFEProfile::Get();
+		const FVector Rib = Map->Reed() + FVector(-760, -150, 0);
+		if (T == 0.f) { Kept = P.Bindings; Place(Rib + FVector(90, 0, 0), 180); }
+		if (Phase == 0 && T > 0.3f) { Press(EKeys::SpaceBar); Phase = 1; }
+		if (Phase == 1) { A = FMath::Max(A, Me->IsVaulting() ? 1.f : 0.f); B = FMath::Max(B, Me->IsAirborne() ? 1.f : 0.f); }
+		if (Phase == 1 && T > 1.3f)
+		{
+			Release(EKeys::SpaceBar);
+			P.Bind(ERFEAction::Vault, EKeys::G);
+			P.Bind(ERFEAction::Jump, EKeys::J);
+			Me->ApplyBindings();
+			// Write the file, forget everything, read it back.
+			P.SaveConfig();
+			P.Bindings.Empty();
+			P.ReloadConfig();
+			Me->ApplyBindings();
+			C = P.KeyName(ERFEAction::Vault) == TEXT("G") && P.KeyName(ERFEAction::Jump) == TEXT("J") ? 1.f : 0.f;
+			Phase = 2;
+		}
+		if (Phase == 2 && T > 1.6f) { Press(EKeys::C); Press(EKeys::SpaceBar); Mark.X = FMath::Max(Mark.X, Me->IsVaulting() || Me->IsAirborne() ? 1.0 : 0.0); }
+		if (Phase == 2 && T > 2.f) { ReleaseAll(); Mark.Y = 0.f; Press(EKeys::G); Phase = 3; }
+		if (Phase == 3) { Mark.Y = FMath::Max(Mark.Y, Me->IsVaulting() ? 1.0 : 0.0); }
+		if (T < 2.7f) { return EResult::Running; }
+		P.Bindings = Kept;
+		P.SaveConfig();
+		Me->ApplyBindings();
+		return Expect(A == 0.f && B == 1.f && C == 1.f && Mark.X == 0.f && Mark.Y == 1.f, FString::Printf(TEXT("Space vaulted %.0f and jumped %.0f, saved %.0f, old keys did %.0f, G vaulted %.0f"), A, B, C, Mark.X, Mark.Y));
+	}, 4.f);
 }
 
 // Combat
@@ -383,7 +476,7 @@ void ARFESelfTest::AddCombat()
 		else if (Phase == 3 && !Me->Kit->IsReloading())
 		{
 			const int32 Moved = 30 - A;
-			return Expect(Me->Kit->GetMagazine() == 30 && Me->Kit->GetReserve() == 90 - Moved && FMath::IsNearlyEqual(T - B, 1.9f, 0.06f),
+			return Expect(Me->Kit->GetMagazine() == 30 && Me->Kit->GetReserve() == 150 - Moved && FMath::IsNearlyEqual(T - B, 1.5f, 0.04f),
 				FString::Printf(TEXT("%.2f s, %d / %d after firing %d"), T - B, Me->Kit->GetMagazine(), Me->Kit->GetReserve(), Moved));
 		}
 		return EResult::Running;
@@ -414,14 +507,93 @@ void ARFESelfTest::AddTools()
 		return EResult::Running;
 	}, 5.f);
 
-	Check(TEXT("A hit cancels the exchange and keeps the old kit"), [this, RackSpot](float T)
+	Check(TEXT("An exchange turns hits away and ends on the next frame"), [this, RackSpot](float T)
 	{
+		// A: health after a hit during the hold. B: after one just before. C: after one right at the end.
+		const FVector From = Map->Reed() + FVector(4000, 0, 200);
 		if (T == 0.f) { Place(Map->Reed() + FVector(-140, -185, 0), 180); }
 		LookAt(RackSpot(-185));
-		if (Phase == 0 && T > 0.3f) { Press(EKeys::E); Phase = 1; }
-		if (Phase == 1 && T > 2.8f) { Me->TakeSpike(10.f, Map->Reed() + FVector(4000, 0, 200)); Phase = 2; }
-		return T < 4.5f ? EResult::Running : Expect(Me->Kit->GetKind() == ERFEKit::Tine && Me->GetInteractAlpha() == 0.f, TEXT("still the Tine with the key held"));
+		if (Phase == 0 && T > 0.3f) { Me->TakeSpike(10.f, From); B = Me->GetHealth(); Press(EKeys::E); Phase = 1; }
+		else if (Phase == 1 && T > 2.f)
+		{
+			Me->TakeSpike(50.f, From);
+			A = Me->GetHealth();
+			Mark.X = Me->Kit->GetKind() == ERFEKit::Tine && Me->IsExchanging() ? 1.f : 0.f;
+			Press(EKeys::W);
+			Mark.Y = Me->SpeedXY();
+			Phase = 2;
+		}
+		else if (Phase == 2 && Me->Kit->GetKind() == ERFEKit::Kiln)
+		{
+			Release(EKeys::W);
+			const bool bEnded = !Me->IsExchanging();
+			Me->TakeSpike(10.f, From);
+			C = Me->GetHealth();
+			return Expect(B == 90.f && A == 90.f && C == 80.f && Mark.X == 1.f && Mark.Y < 5.f && bEnded, FString::Printf(TEXT("90 before, %.0f after 50 damage mid-swap, %.0f after 10 on the completing frame"), A, C));
+		}
+		return EResult::Running;
 	}, 6.f);
+
+	Check(TEXT("Letting go or looking away ends the protection"), [this, RackSpot](float T)
+	{
+		const FVector From = Map->Reed() + FVector(4000, 0, 200);
+		if (T == 0.f) { Place(Map->Reed() + FVector(-140, -185, 0), 180); }
+		if (Phase != 3) { LookAt(RackSpot(-185)); }
+		if (Phase == 0 && T > 0.3f) { Press(EKeys::E); Phase = 1; }
+		if (Phase == 1 && T > 2.f) { A = Me->IsExchanging() ? 1.f : 0.f; Release(EKeys::E); Phase = 2; B = T; return EResult::Running; }
+		if (Phase == 2 && T > B + 0.05f)
+		{
+			Me->TakeSpike(10.f, From);
+			C = Me->GetHealth();
+			Press(EKeys::E);
+			Phase = 4;
+			B = T;
+		}
+		if (Phase == 4 && T > B + 1.f) { Mark.X = Me->IsExchanging() ? 1.f : 0.f; Look(0, 0); Phase = 3; B = T; return EResult::Running; }
+		if (Phase == 3)
+		{
+			Look(0, 0);
+			if (T < B + 0.1f) { return EResult::Running; }
+			Me->TakeSpike(10.f, From);
+			return Expect(A == 1.f && C == 90.f && Mark.X == 1.f && Me->GetHealth() == 80.f && Me->Kit->GetKind() == ERFEKit::Tine, FString::Printf(TEXT("hit after release left %.0f, hit after looking away left %.0f"), C, Me->GetHealth()));
+		}
+		return EResult::Running;
+	}, 6.f);
+
+	Check(TEXT("No exchange for the same kit, and none in a fallen bunker"), [this, RackSpot](float T)
+	{
+		const FVector From = Map->Reed() + FVector(4000, 0, 200);
+		if (T == 0.f) { Place(Map->Reed() + FVector(-140, -290, 0), 180); }
+		if (Phase == 0)
+		{
+			LookAt(RackSpot(-290));
+			if (T > 0.3f) { Press(EKeys::E); }
+			if (T > 0.8f) { Me->TakeSpike(10.f, From); A = Me->GetHealth(); Release(EKeys::E); Place(Map->Reed() + FVector(-140, -185, 0), 180); Phase = 1; B = T; }
+			return EResult::Running;
+		}
+		LookAt(RackSpot(-185));
+		if (Phase == 1 && T > B + 0.3f) { Press(EKeys::E); Phase = 2; B = T; }
+		// The shelter falls with the hold half done.
+		if (Phase == 2 && T > B + 1.5f) { C = Me->IsExchanging() ? 1.f : 0.f; Map->SetWorking(-1, false); Phase = 3; B = T; return EResult::Running; }
+		if (Phase == 3 && T > B + 0.03f) { Me->TakeSpike(10.f, From); Mark.X = Me->GetHealth(); Phase = 4; }
+		if (Phase == 4 && T > B + 3.5f)
+		{
+			Map->SetWorking(-1, true);
+			return Expect(A == 90.f && C == 1.f && Mark.X == 90.f && Me->Kit->GetKind() == ERFEKit::Tine, FString::Printf(TEXT("hit at the matching rack left %.0f, hit after the collapse left %.0f, still the Tine"), A, Mark.X));
+		}
+		return EResult::Running;
+	}, 9.f);
+
+	Check(TEXT("Welding a breach gives no protection"), [this](float T)
+	{
+		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Spindle); Place(Map->Reed() + FVector(170, 240, 0), 0); }
+		LookAt(Map->Seams[0]->GetActorLocation());
+		if (T > 0.5f) { Press(EKeys::LeftMouseButton); }
+		if (T < 1.2f) { return EResult::Running; }
+		A = Me->Kit->IsWelding() ? 1.f : 0.f;
+		Me->TakeSpike(10.f, Map->Reed() + FVector(4000, 0, 200));
+		return Expect(A == 1.f && Me->GetHealth() == 90.f, FString::Printf(TEXT("health %.0f"), Me->GetHealth()));
+	});
 
 	Check(TEXT("Kiln burns at 5 m, not at 10 m or through a wall"), [this](float T)
 	{
@@ -435,7 +607,7 @@ void ARFESelfTest::AddTools()
 			// Behind Reed's north wall, with a runner's stopping point just outside.
 			ARFESkirl* Near = Map->Skirls[1];
 			Near->SetRoute({ Map->Reed() + FVector(480, 0, 0) });
-			Near->Revive();
+
 			Me->SetActorLocation(Map->Reed() + FVector(180, 0, 95));
 			LookAt(Near->Center());
 			Phase = 3;
@@ -543,6 +715,361 @@ void ARFESelfTest::AddTools()
 	});
 }
 
+// Ammunition, fuel and the bunker doorway
+
+void ARFESelfTest::AddSorties()
+{
+	const FVector HatchOut(-420, 0, 0);
+
+	Check(TEXT("The bunker feeds the rifle for more than 180 rounds"), [this](float T)
+	{
+		if (T == 0.f) { Place(Map->Reed() + FVector(0, 0, 0), 180); Look(180, 60); Press(EKeys::LeftMouseButton); B = Me->Kit->ShotsFired; C = 1000.f; }
+		const int32 Fired = Me->Kit->ShotsFired - static_cast<int32>(B);
+		C = FMath::Min(C, static_cast<float>(Me->Kit->GetReserve()));
+		if (Me->Kit->IsReloading()) { if (Phase % 2 == 0) { A = T; ++Phase; } }
+		else if (Phase % 2 == 1) { Mark.X = T - A; ++Phase; }
+		if (Fired < 220) { return EResult::Running; }
+		return Expect(C == 150.f && Phase >= 13 && FMath::IsNearlyEqual(Mark.X, 1.5, 0.04), FString::Printf(TEXT("%d rounds in %.0f s with %d reloads of %.2f s, spare never below %.0f"), Fired, T, Phase / 2, Mark.X, C));
+	}, 45.f);
+
+	Check(TEXT("An empty magazine reloads with the trigger released"), [this](float T)
+	{
+		if (T == 0.f) { Place(Map->Reed() + FVector(-600, -900, 0), 180); Press(EKeys::LeftMouseButton); }
+		if (Phase == 0 && Me->Kit->GetMagazine() == 0) { Release(EKeys::LeftMouseButton); Phase = 1; A = T; }
+		if (Phase == 1 && Me->Kit->GetMagazine() == 30) { return Expect(Me->Kit->GetReserve() == 120 && T - A < 1.75f, FString::Printf(TEXT("full again %.2f s after the last round, %d spare"), T - A, Me->Kit->GetReserve())); }
+		return EResult::Running;
+	}, 8.f);
+
+	Check(TEXT("A reload started outside finishes on bunker supply"), [this, HatchOut](float T)
+	{
+		if (T == 0.f) { Place(Map->Reed() + HatchOut, 0); Press(EKeys::LeftMouseButton); Look(180, 0); }
+		if (Phase == 0 && Me->Kit->GetMagazine() <= 10) { Release(EKeys::LeftMouseButton); A = Me->Kit->GetMagazine(); Phase = 1; return EResult::Running; }
+		if (Phase == 1) { Press(EKeys::R); Phase = 2; return EResult::Running; }
+		if (Phase == 2 && Me->Kit->IsReloading()) { B = T; C = Me->Kit->IsSupplied() ? 1.f : 0.f; Look(0, 0); Press(EKeys::W); Phase = 3; }
+		if (Phase == 3 && Me->Feet().X > Map->Reed().X - 60.f) { Release(EKeys::W); }
+		if (Phase == 3 && !Me->Kit->IsReloading())
+		{
+			return Expect(C == 0.f && Me->Kit->IsSupplied() && FMath::IsNearlyEqual(T - B, 1.5f, 0.04f) && Me->Kit->GetMagazine() == 30 && Me->Kit->GetReserve() == 150,
+				FString::Printf(TEXT("one reload of %.2f s across the door, %.0f to %d loaded, %d spare"), T - B, A, Me->Kit->GetMagazine(), Me->Kit->GetReserve()));
+		}
+		return EResult::Running;
+	}, 8.f);
+
+	Check(TEXT("A reload carried outside is paid from the pouch"), [this](float T)
+	{
+		if (T == 0.f) { Place(Map->Reed() + FVector(-210, 0, 0), 180); Press(EKeys::LeftMouseButton); }
+		if (Phase == 0 && Me->Kit->GetMagazine() <= 10) { Release(EKeys::LeftMouseButton); A = Me->Kit->GetMagazine(); Phase = 1; return EResult::Running; }
+		if (Phase == 1) { Press(EKeys::R); Press(EKeys::W); Phase = 2; return EResult::Running; }
+		if (Phase == 2 && Me->Kit->IsReloading()) { B = T; Phase = 3; }
+		if (Phase == 3 && !Me->Kit->IsReloading())
+		{
+			return Expect(!Me->Kit->IsSupplied() && Me->Kit->GetMagazine() == 30 && Me->Kit->GetReserve() == 150 - (30 - A) && FMath::IsNearlyEqual(T - B, 1.5f, 0.04f), FString::Printf(TEXT("%.2f s, %d spare after loading %.0f"), T - B, Me->Kit->GetReserve(), 30 - A));
+		}
+		return EResult::Running;
+	}, 8.f);
+
+	Check(TEXT("Outside: 180 rounds, dry, nothing refills, then Bell supplies"), [this](float T)
+	{
+		if (T == 0.f) { Place(Map->Bell() + FVector(-420, 0, 0), 180); Press(EKeys::LeftMouseButton); B = Me->Kit->ShotsFired; }
+		if (Phase == 0 && Me->Kit->IsSpent()) { A = Me->Kit->ShotsFired - B; Release(EKeys::LeftMouseButton); C = T; Phase = 1; }
+		if (Phase == 1 && T > C + 0.3f)
+		{
+			// Neither the trigger, a swap in the field nor new targets bring anything back.
+			Press(EKeys::LeftMouseButton);
+			Me->Kit->Equip(ERFEKit::Kiln);
+			Me->Kit->Equip(ERFEKit::Tine);
+			for (ARFESkirl* S : Map->Skirls) { S->Restart(); }
+			Phase = 2;
+		}
+		if (Phase == 2 && T > C + 2.5f)
+		{
+			Release(EKeys::LeftMouseButton);
+			Mark.X = Me->Kit->GetMagazine() + Me->Kit->GetReserve() + (Me->Kit->ShotsFired - B - A);
+			Look(0, 0);
+			Press(EKeys::W);
+			Phase = 3;
+		}
+		if (Phase == 3 && Me->Kit->IsSupplied()) { Mark.Y = T; Phase = 4; }
+		if (Phase == 4 && Me->Feet().X > -60.f) { Release(EKeys::W); }
+		if (Phase == 4 && Me->Kit->GetMagazine() == 30)
+		{
+			return Expect(A == 180.f && Mark.X == 0.f && Me->Kit->GetReserve() == 150, FString::Printf(TEXT("%.0f rounds in %.1f s, still empty 2.5 s later, 30 / 150 %.2f s after the door"), A, C, T - Mark.Y));
+		}
+		return EResult::Running;
+	}, 45.f);
+
+	Check(TEXT("Leaving again carries a finite 150"), [this](float T)
+	{
+		if (T == 0.f) { Place(Map->Reed() + FVector(-200, 0, 0), 180); Press(EKeys::W); }
+		if (Phase == 0 && Me->Feet().X < -500.f) { Release(EKeys::W); A = Me->Kit->GetReserve(); Press(EKeys::LeftMouseButton); Phase = 1; }
+		if (Phase == 1 && Me->Kit->GetMagazine() <= 15) { Release(EKeys::LeftMouseButton); B = Me->Kit->GetMagazine(); Phase = 2; return EResult::Running; }
+		if (Phase == 2) { Press(EKeys::R); Phase = 3; return EResult::Running; }
+		if (Phase == 3 && Me->Kit->GetMagazine() == 30) { return Expect(A == 150.f && Me->Kit->GetReserve() == 150 - (30 - B), FString::Printf(TEXT("%d spare after topping up %.0f"), Me->Kit->GetReserve(), 30 - B)); }
+		return EResult::Running;
+	}, 8.f);
+
+	Check(TEXT("Leaning out of the slit is still inside, the roofline is not"), [this](float T)
+	{
+		if (T == 0.f) { Place(Map->Reed() + FVector(232, -90, 0), 0); Press(EKeys::V); }
+		if (Phase == 0 && T > 0.8f)
+		{
+			A = Me->GetShelter();
+			B = Me->Kit->MuzzlePoint().X;
+			Place(Map->Reed() + FVector(330 + 90, -90, 0), 180);
+			Phase = 1;
+			C = T;
+			return EResult::Running;
+		}
+		if (T < 1.2f) { return EResult::Running; }
+		return Expect(A == -1.f && B > 285.f && Me->GetShelter() == 0, FString::Printf(TEXT("muzzle at x %.0f past the wall: supplied. Muzzle pointing in from outside: not"), B));
+	});
+
+	Check(TEXT("Kiln fuel: finite outside, venting refunds nothing, heat crosses the door"), [this](float T)
+	{
+		const float Fuel = Me->Kit->GetFuel();
+		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Kiln); Place(Map->Reed() + FVector(-420, 0, 0), 180); }
+		if (Phase == 0 && T > 0.5f) { Press(EKeys::LeftMouseButton); Phase = 1; A = T; }
+		if (Phase == 1 && T > A + 3.f) { Release(EKeys::LeftMouseButton); Phase = 2; return EResult::Running; }
+		if (Phase == 2) { B = Me->Kit->GetFuel(); Press(EKeys::RightMouseButton); Phase = 3; A = T; return EResult::Running; }
+		if (Phase == 3 && T > A + 0.5f)
+		{
+			Release(EKeys::RightMouseButton);
+			C = Me->Kit->GetFuel();
+			Mark.X = Me->Kit->GetHeat();
+			Look(0, 0);
+			Press(EKeys::W);
+			Phase = 4;
+			return EResult::Running;
+		}
+		if (Phase == 4)
+		{
+			if (!Me->Kit->IsSupplied()) { Mark.X = Me->Kit->GetHeat(); return EResult::Running; }
+			return Expect(FMath::IsNearlyEqual(B, 1.f - 3.f / URFETuning::Get().KilnFuelSeconds, 0.01f) && C == B && Fuel == 1.f && FMath::Abs(Mark.X - Me->Kit->GetHeat()) < 3.f && Mark.X > 5.f,
+				FString::Printf(TEXT("3 s of flame left %.0f%% fuel, venting left %.0f%%, the door refilled to %.0f%% with heat %.0f before and %.0f after"), B * 100, C * 100, Fuel * 100, Mark.X, Me->Kit->GetHeat()));
+		}
+		return EResult::Running;
+	}, 10.f);
+
+	Check(TEXT("Kiln runs dry after its fuel, not before"), [this](float T)
+	{
+		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Kiln); Place(Map->Reed() + FVector(-600, -900, 0), 180); A = 0.f; }
+		if (T < 0.5f) { return EResult::Running; }
+		// Two seconds of flame, then vent back to cold.
+		if (Me->Kit->IsSpent()) { return Expect(FMath::IsNearlyEqual(A, URFETuning::Get().KilnFuelSeconds, 0.6f), FString::Printf(TEXT("%.1f s of flame in total"), A)); }
+		if (Phase == 0) { Press(EKeys::LeftMouseButton); if (B > 0.f) { A += T - B; } B = T; if (Me->Kit->GetHeat() > 60.f) { Release(EKeys::LeftMouseButton); Press(EKeys::RightMouseButton); Phase = 1; } }
+		else if (Me->Kit->GetHeat() < 5.f) { Release(EKeys::RightMouseButton); Phase = 0; B = 0.f; }
+		return EResult::Running;
+	}, 70.f);
+}
+
+// Where the Chorus comes from, and what passes overhead
+
+void ARFESelfTest::AddArrivals()
+{
+	Check(TEXT("Runners' burrows are hidden from both bunkers and the high road"), [this](float T)
+	{
+		TArray<FVector> Eyes;
+		for (const FVector& Site : { Map->Reed(), Map->Bell() })
+		{
+			for (float Y = -300.f; Y <= 160.f; Y += 46.f) { for (const float Z : { 165.f, 186.f, 200.f }) { Eyes.Add(Site + FVector(240, Y, Z)); Eyes.Add(Site + FVector(312, Y, Z)); } }
+		}
+		for (float Y = -1200.f; Y <= 1200.f; Y += 100.f) { Eyes.Add(FVector(-180, Y, Map->DeckHeight + 165)); }
+		int32 Seen = 0, Lines = 0;
+		FString Where;
+		for (const ARFESkirl* S : Map->Skirls)
+		{
+			if (S->GetPhase() == ARFETarget::EPhase::Active) { continue; }
+			const FVector Hole = S->GetBurrow()->GetActorLocation();
+			for (const FVector& Eye : Eyes)
+			{
+				for (const float Z : { 20.f, 90.f, 150.f })
+				{
+					++Lines;
+					if (Clear(Eye, Hole + FVector(0, 0, Z))) { ++Seen; Where = FString::Printf(TEXT("%s sees %s"), *Eye.ToCompactString(), *(Hole + FVector(0, 0, Z)).ToCompactString()); }
+				}
+			}
+		}
+		return Expect(Seen == 0 && Lines > 1000, FString::Printf(TEXT("%d of %d sight lines open. %s"), Seen, Lines, *Where));
+	});
+
+	Check(TEXT("Ninety seconds of arrivals without a jump, a flicker or a shared entrance"), [this](float T)
+	{
+		// Mark.X counts bad steps, Mark.Y arrivals, Mark.Z the most plates lifting at once near one moment.
+		const float Dt = GetWorld()->GetDeltaSeconds();
+		if (T == 0.f) { Place(Map->Reed() + FVector(100, 0, 0), 0); LastAt.Reset(); LastPhase.Reset(); Mark = FVector::ZeroVector; Detail = TEXT("none"); }
+		TArray<ARFETarget*> All;
+		for (ARFESkirl* S : Map->Skirls) { All.Add(S); }
+		for (ARFESpitter* S : Map->Spitters) { All.Add(S); }
+		LastAt.SetNum(All.Num());
+		LastPhase.SetNum(All.Num());
+		int32 Rising = 0;
+		for (int32 i = 0; i < All.Num(); ++i)
+		{
+			const FVector At = All[i]->GetActorLocation();
+			const ARFETarget::EPhase P = All[i]->GetPhase();
+			Rising += P == ARFETarget::EPhase::Emerging ? 1 : 0;
+			if (T > 0.f)
+			{
+				const ARFETarget::EPhase Was = static_cast<ARFETarget::EPhase>(LastPhase[i]);
+				const float Moved = FVector::Dist(At, LastAt[i]);
+				// Rising out of the ground tops out near 5 m/s. Running is 7.2 m/s, plus slope.
+				const float Allowed = 1400.f * Dt + 3.f;
+				if (P != ARFETarget::EPhase::Under && Was != ARFETarget::EPhase::Under && Moved > Allowed) { Mark.X += 1.f; Detail = FString::Printf(TEXT("target %d, phase %d to %d, moved %.0f cm (%.0f up) near %s at %.1f s"), i, LastPhase[i], static_cast<int32>(P), Moved, At.Z - LastAt[i].Z, *At.ToCompactString(), T); UE_LOG(LogRFE, Display, TEXT("RFETEST STEP | %s"), *Detail); }
+				if (Was == ARFETarget::EPhase::Under && P == ARFETarget::EPhase::Emerging)
+				{
+					Mark.Y += 1.f;
+					if (All[i]->GetDepth() < 240.f || FVector::Dist2D(At, All[i]->GetBurrow()->GetActorLocation()) > 5.f) { Mark.X += 1.f; Detail = FString::Printf(TEXT("target %d appeared at depth %.0f"), i, All[i]->GetDepth()); }
+				}
+			}
+			LastAt[i] = At;
+			LastPhase[i] = static_cast<uint8>(P);
+		}
+		// Break the standing ones now and then, so they recycle too.
+		if (T > 5.f && FMath::Fmod(T, 9.f) < Dt) { for (int32 i = 0; i < 4; ++i) { Map->Skirls[i]->ApplyHit(1000.f, false); } Map->Spitters[1]->ApplyHit(1000.f, false); }
+		if (T < 90.f) { return EResult::Running; }
+		return Expect(Mark.X == 0.f && Mark.Y > 30.f, FString::Printf(TEXT("%.0f arrivals, %.0f bad steps. Last: %s"), Mark.Y, Mark.X, *Detail));
+	}, 95.f);
+
+	Check(TEXT("Dust shows over the ridge before a runner does"), [this](float T)
+	{
+		// Watched from Reed's slit. A is the first sight of the runner, with its own crest as the entrance.
+		if (T == 0.f) { Place(Map->Reed() + FVector(205, -90, 0), 0); Press(EKeys::V); }
+		const FVector Eye = Map->Reed() + FVector(312, -90, 196);
+		const ARFESkirl* S = Map->Skirls[4];
+		if (S->GetPhase() == ARFETarget::EPhase::Active && Clear(Eye, S->GetActorLocation() + FVector(0, 0, 100)))
+		{
+			const float X = S->GetActorLocation().X;
+			return Expect(X > 8300.f && X < 9700.f, FString::Printf(TEXT("first visible %.1f s after the restart at x %.0f, on the crest at 8900"), T, X));
+		}
+		return EResult::Running;
+	}, 14.f);
+
+	Check(TEXT("Tugs and transports: smooth paths that begin and end out of sight"), [this](float T)
+	{
+		ARFESky* Sky = Map->SkyActor;
+		const float Dt = GetWorld()->GetDeltaSeconds();
+		if (T == 0.f) { Sky->BeginPass(0); A = Sky->CraftLocation().Size(); B = 0.f; Mark = Sky->CraftLocation(); C = 1.e9f; return EResult::Running; }
+		if (Sky->IsPassing())
+		{
+			const FVector At = Sky->CraftLocation();
+			B = FMath::Max(B, static_cast<float>(FVector::Dist(At, Mark)) / Dt);
+			C = FMath::Min(C, static_cast<float>(FVector::Dist(At, Map->Reed())));
+			Mark = At;
+			return EResult::Running;
+		}
+		if (Phase == 0)
+		{
+			if (Sky->GetNextPass() < 44.f || Sky->GetNextPass() > 90.f || A < 150000.f || Mark.Size() < 150000.f || C < 15000.f) { return Expect(false, FString::Printf(TEXT("start %.0f m, end %.0f m, nearest %.0f m, next in %.0f s"), A / 100, Mark.Size() / 100, C / 100, Sky->GetNextPass())); }
+			Phase = 1;
+			Sky->BeginPass(1);
+			Mark = Sky->CraftLocation();
+			return EResult::Running;
+		}
+		return Expect(B < 20000.f, FString::Printf(TEXT("two passes. Ends 1.5 km out or more, nearest %.0f m, fastest %.0f m/s, next in %.0f s"), C / 100, B / 100, Sky->GetNextPass()));
+	}, 160.f);
+}
+
+// Three paced fights for the record. The aim is steady but human: it settles, fires bursts and pauses.
+
+void ARFESelfTest::AddFights()
+{
+	auto Fight = [this](const FString& Name, const FVector& Stand, float Length)
+	{
+		Check(Name, [this, Stand, Length](float T)
+		{
+			URFEKit& K = *Me->Kit;
+			if (T == 0.f)
+			{
+				Place(Stand, 0);
+				for (ARFESpitter* S : Map->Spitters) { S->bScripted = false; }
+				LastAt.Reset();
+				FightShots = K.ShotsFired;
+				FightHits = K.ShotsHit;
+				FightReloads = 0;
+				B = C = 0.f;
+				Mark = FVector::ZeroVector;
+			}
+			if (K.IsReloading() && A == 0.f) { A = T; }
+			if (!K.IsReloading() && A > 0.f) { C += T - A; ++FightReloads; A = 0.f; }
+			if (Me->IsDown()) { Mark.X = FMath::Max(Mark.X, 1.0); }
+			if (Phase == 0)
+			{
+				Press(EKeys::V);
+				ARFETarget* Best = nullptr;
+				float Nearest = 9000.f;
+				for (TActorIterator<ARFETarget> It(GetWorld()); It; ++It)
+				{
+					const float D = FVector::Dist(It->Center(), Me->Eyes->GetComponentLocation());
+					if (It->IsUp() && It->GetDepth() < 40.f && D < Nearest && Clear(Me->Eyes->GetComponentLocation(), It->Center())) { Best = *It; Nearest = D; }
+				}
+				if (Best) { LookAt(Best->Center() + FVector(0, 0, 10) + FMath::VRand() * Nearest * 0.006f); }
+				const bool bBurst = Best && FMath::Fmod(T, 1.1f) < 0.5f && !Me->IsDown();
+				if (bBurst) { Press(EKeys::RightMouseButton); Press(EKeys::LeftMouseButton); } else { Release(EKeys::LeftMouseButton); }
+				if (K.IsSpent()) { B = T; ReleaseAll(); Phase = 1; }
+				else if (T >= Length) { ReleaseAll(); Phase = 2; }
+				if (Phase < 2) { return EResult::Running; }
+			}
+			if (Phase == 1)
+			{
+				// Out of rounds: run home the way a player would.
+				Press(EKeys::LeftShift);
+				const bool bHome = Follow({ Map->Reed() + FVector(460, -650, 0), Map->Reed() + FVector(-480, -600, 0), Map->Reed() + FVector(-440, 0, 0), Map->Reed() + FVector(-120, 0, 0) });
+				if (!bHome && !K.IsSupplied()) { return EResult::Running; }
+				Phase = 2;
+			}
+			const FString Dry = B > 0.f ? FString::Printf(TEXT("dry at %.0f s, resupplied %.1f s later"), B, T - B) : FString(TEXT("never dry"));
+			for (ARFESpitter* S : Map->Spitters) { S->bScripted = true; }
+			return Expect(true, FString::Printf(TEXT("%.0f s, %d shots, %d hits, %d reloads averaging %.2f s, %s, ends %d loaded and %d spare, health %.0f, %s"),
+				T, K.ShotsFired - FightShots, K.ShotsHit - FightHits, FightReloads, FightReloads ? C / FightReloads : 0.f, *Dry, K.GetMagazine(), K.GetReserve(), Me->GetHealth(), Mark.X > 0.f ? TEXT("went down") : TEXT("never down")));
+		}, 200.f);
+	};
+	Fight(TEXT("Fight 1, from Reed's slit"), FVector(205, -2340, 0), 75.f);
+	Fight(TEXT("Fight 2, sortie to the forward ribs"), FVector(1130, -2370, 0), 120.f);
+	Fight(TEXT("Fight 3, on the high road"), FVector(-180, -760, 240), 120.f);
+}
+
+// Frame times with and without craft overhead. Needs a rendered run without a fixed frame rate.
+
+void ARFESelfTest::AddFrames()
+{
+	struct FView { const TCHAR* Name; FVector At; float Yaw, Pitch; bool bPeek; };
+	static const FView Views[] = {
+		{ TEXT("Reed's slit"), FVector(205, -2340, 0), 0, 0, true },
+		{ TEXT("High road, sky and peak"), FVector(-180, -300, 240), 0, 14, false },
+		{ TEXT("Bell's cleft"), FVector(450, 2300, 0), 20, 5, false } };
+	for (const FView& V : Views)
+	{
+		for (int32 Traffic = 0; Traffic < 3; ++Traffic)
+		{
+			const TCHAR* What = Traffic == 0 ? TEXT("empty sky") : Traffic == 1 ? TEXT("tug") : TEXT("two transports");
+			Check(FString::Printf(TEXT("%s, %s"), V.Name, What), [this, V, Traffic](float T)
+			{
+				ARFESky* Sky = Map->SkyActor;
+				if (T == 0.f)
+				{
+					Place(V.At, V.Yaw);
+					if (V.bPeek) { Press(EKeys::V); }
+					Times.Reset();
+					Sky->bTraffic = false;
+					if (Traffic) { Sky->BeginPass(Traffic - 1); } else { Sky->EndPass(); }
+				}
+				Look(V.Yaw, V.Pitch);
+				Press(EKeys::LeftMouseButton);
+				// Three seconds to settle, then twenty of measuring across the middle of the pass.
+				const double Now = FPlatformTime::Seconds();
+				if (T > 3.f) { Times.Add(static_cast<float>((Now - LastTick) * 1000.0)); }
+				LastTick = Now;
+				if (T < 23.f) { return EResult::Running; }
+				Times.Sort();
+				float Sum = 0.f;
+				for (const float F : Times) { Sum += F; }
+				Sky->bTraffic = true;
+				return Expect(Times.Num() > 100, FString::Printf(TEXT("mean %.2f ms, 95th percentile %.2f, 99th %.2f, worst %.1f, %d frames"), Sum / Times.Num(), Times[Times.Num() * 95 / 100], Times[Times.Num() * 99 / 100], Times.Last(), Times.Num()));
+			}, 25.f);
+		}
+	}
+}
+
 // Screenshots
 
 void ARFESelfTest::AddShots()
@@ -570,6 +1097,11 @@ void ARFESelfTest::AddShots()
 	Shot(TEXT("11_sortie"), [this]() { Place(Map->Reed() + FVector(1130, -120, 0), 0); Press(EKeys::LeftControl); Press(EKeys::V); }, 1.f);
 	Shot(TEXT("14_help"), [this]() { ReleaseAll(); Place(Map->Reed() + FVector(-140, -185, 0), 180); LookAt(Map->Reed() + FVector(-262, -185, 125)); Press(EKeys::E); Cast<ARFEPlayerController>(GetWorld()->GetFirstPlayerController())->bShowHelp = true; }, 1.6f);
 	Shot(TEXT("15_pause"), [this]() { ReleaseAll(); Cast<ARFEPlayerController>(GetWorld()->GetFirstPlayerController())->SetPaused(true); }, 0.4f);
+	Shot(TEXT("16_flyby"), [this]() { ReleaseAll(); Place(FVector(-180, -300, Map->DeckHeight), 0); Look(4, 12); Game->SetIncomingFire(false); Map->SkyActor->BeginPass(1); }, 22.f);
+	Shot(TEXT("17_ridge_dust"), [this, Observer]() { Observer(FVector(6200, -2500, 330), FVector(9000, -2750, 260), 60); for (ARFESkirl* S : Map->Skirls) { S->Restart(); } }, 5.1f);
+	Shot(TEXT("18_cleft"), [this, Observer]() { Observer(FVector(1900, 3250, 300), FVector(4200, 3500, 110), 60); for (ARFESkirl* S : Map->Skirls) { S->Restart(); } }, 5.4f);
+	Shot(TEXT("19_skirl"), [this, Observer]() { const FVector At = Map->Skirls[0]->GetActorLocation(); Observer(At + FVector(-330, 190, 150), At + FVector(20, 0, 85), 50); }, 1.f);
+	Shot(TEXT("20_spitter"), [this, Observer]() { const FVector At = Map->Spitters[1]->GetActorLocation(); Observer(At + FVector(-420, 160, 190), At + FVector(0, 0, 160), 50); }, 1.f);
 	Shot(TEXT("12_observer"), [this, Observer]() { ReleaseAll(); Observer(FVector(-4300, -600, 3300), FVector(500, 100, 0), 70); }, 1.5f);
 	Shot(TEXT("13_reed_front"), [this, Observer]() { Observer(Map->Reed() + FVector(1500, 900, 330), Map->Reed() + FVector(0, 0, 130), 60); }, 1.2f);
 }

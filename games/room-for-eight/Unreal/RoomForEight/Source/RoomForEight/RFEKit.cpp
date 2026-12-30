@@ -43,19 +43,33 @@ void URFEKit::Equip(ERFEKit InKind)
 {
 	Interrupt();
 	Kind = InKind;
-	Restock();
+	if (Soldier()->IsSupplied()) { Resupply(); }
 	EquipRise = 1.f;
 	AimAlpha = 0.f;
 	BuildModel();
 }
 
-void URFEKit::Restock()
+void URFEKit::Issue()
 {
 	Magazine = URFETuning::Get().TineMagazine;
-	Reserve = URFETuning::Get().TineReserve;
 	Heat = 0.f;
 	bOverheated = false;
 	ReloadLeft = 0.f;
+	ResupplyNote = 0.f;
+	Resupply();
+}
+
+void URFEKit::Resupply()
+{
+	Reserve = URFETuning::Get().TineReserve;
+	Fuel = URFETuning::Get().KilnFuelSeconds;
+}
+
+float URFEKit::GetFuel() const { return FMath::Clamp(Fuel / FMath::Max(0.1f, URFETuning::Get().KilnFuelSeconds), 0.f, 1.f); }
+
+bool URFEKit::IsSpent() const
+{
+	return !bSupplied && ((Kind == ERFEKit::Tine && Magazine <= 0 && Reserve <= 0) || (Kind == ERFEKit::Kiln && Fuel <= 0.f));
 }
 
 void URFEKit::Interrupt()
@@ -66,8 +80,8 @@ void URFEKit::Interrupt()
 	SetLoop(nullptr, false, 0.f);
 }
 
-bool URFEKit::TriggerDown() const { return Soldier()->Held(ERFEAction::Fire) && !Soldier()->IsVaulting() && EquipRise < 0.35f; }
-bool URFEKit::AlternateDown() const { return Soldier()->Held(ERFEAction::Alternate) && !Soldier()->IsVaulting(); }
+bool URFEKit::TriggerDown() const { return Soldier()->Held(ERFEAction::Fire) && !Soldier()->IsVaulting() && !Soldier()->IsExchanging() && EquipRise < 0.35f; }
+bool URFEKit::AlternateDown() const { return Soldier()->Held(ERFEAction::Alternate) && !Soldier()->IsVaulting() && !Soldier()->IsExchanging(); }
 bool URFEKit::WantsAim() const { return Kind == ERFEKit::Tine && AlternateDown() && !IsReloading() && !Soldier()->IsDown(); }
 
 bool URFEKit::IsBusy() const
@@ -114,9 +128,10 @@ bool URFEKit::Trace(const FVector& Direction, float Range, FHitResult& OutHit) c
 
 void URFEKit::Reload()
 {
-	if (Kind != ERFEKit::Tine || IsReloading() || Reserve <= 0 || Magazine >= URFETuning::Get().TineMagazine) { return; }
+	if (Kind != ERFEKit::Tine || IsReloading() || (Reserve <= 0 && !bSupplied) || Magazine >= URFETuning::Get().TineMagazine) { return; }
 	ReloadLeft = URFETuning::Get().TineReloadTime;
-	ARFEFx::Play2D(this, TEXT("S_Reload"), 0.8f);
+	// The latch in the sound was cut for 1.5 seconds and follows the tuned time.
+	ARFEFx::Play2D(this, TEXT("S_Reload"), 0.8f, 1.5f / FMath::Max(0.5f, URFETuning::Get().TineReloadTime));
 }
 
 void URFEKit::Advance(float DeltaSeconds)
@@ -124,6 +139,19 @@ void URFEKit::Advance(float DeltaSeconds)
 	const URFETuning& T = URFETuning::Get();
 	HitMark = FMath::Max(0.f, HitMark - DeltaSeconds * 4.5f);
 	Cooldown -= DeltaSeconds;
+	ResupplyNote = FMath::Max(0.f, ResupplyNote - DeltaSeconds);
+	const bool bWasSupplied = bSupplied;
+	bSupplied = Soldier()->IsSupplied();
+	if (bSupplied)
+	{
+		// Spares are topped up on the way in and stay full for the way out.
+		if (!bWasSupplied && (Reserve < T.TineReserve || Fuel < T.KilnFuelSeconds * 0.98f))
+		{
+			ResupplyNote = 2.f;
+			ARFEFx::Play2D(this, TEXT("S_Resupply"), 0.6f);
+		}
+		Resupply();
+	}
 	EquipRise = FMath::FInterpTo(EquipRise, 0.f, DeltaSeconds, 9.f);
 	AimAlpha = FMath::FInterpConstantTo(AimAlpha, WantsAim() ? 1.f : 0.f, DeltaSeconds, 1.f / T.AimTime);
 	// Unused heat bleeds off in every kit, slowly.
@@ -149,10 +177,19 @@ void URFEKit::AdvanceTine(float DeltaSeconds)
 		if (ReloadLeft <= 0.f)
 		{
 			ReloadLeft = 0.f;
-			const int32 Take = FMath::Min(T.TineMagazine - Magazine, Reserve);
+			// Whatever supplies the soldier at this moment pays for the rounds. Doorways change that, never the timer.
+			const int32 Missing = T.TineMagazine - Magazine;
+			const int32 Take = bSupplied ? Missing : FMath::Min(Missing, Reserve);
 			Magazine += Take;
-			Reserve -= Take;
+			if (!bSupplied) { Reserve -= Take; }
 		}
+		return;
+	}
+	// An empty rifle reloads itself, trigger or no trigger.
+	if (Magazine <= 0 && (Reserve > 0 || bSupplied) && !Soldier()->IsExchanging() && !Soldier()->IsVaulting())
+	{
+		BurstIndex = 0;
+		Reload();
 		return;
 	}
 	if (!TriggerDown())
@@ -165,7 +202,6 @@ void URFEKit::AdvanceTine(float DeltaSeconds)
 	if (Magazine <= 0)
 	{
 		if (!bDryClick) { bDryClick = true; ARFEFx::Play2D(this, TEXT("S_Dry"), 0.7f); }
-		if (Reserve > 0) { Reload(); }
 		return;
 	}
 	// Catch up inside long frames so the rate of fire does not depend on frame rate.
@@ -209,10 +245,13 @@ void URFEKit::FireTine()
 	if (Fx)
 	{
 		if (FVector::Dist(Muzzle, End) > 300.f) { Fx->Streak(Muzzle + (End - Muzzle).GetSafeNormal() * 60.f, End, 1.3f, 0.06f, RFEColor::Amber(), 9.f); }
-		Fx->Flash(Muzzle, RFEColor::Amber(), 3500.f, 0.05f);
-		Fx->Puff(Muzzle, Dir * 90.f, 7.f, 3.f, 0.05f, RFEColor::Amber(), 18.f);
-		// Spent case, thrown right.
-		Fx->Puff(Me->Eyes->GetComponentTransform().TransformPosition(FVector(38, 12, -10)), Me->GetActorRightVector() * FMath::FRandRange(140.f, 220.f) + FVector(0, 0, 150), 0.7f, 0.7f, 0.7f, RFEColor::Copper(), 0.2f, 980.f);
+		Fx->Flash(Muzzle, RFEColor::Amber(), 5200.f, 0.06f);
+		const FVector Out = Me->GetVelocity();
+		Fx->Fire(Muzzle + Dir * 5.f, Out + Dir * 60.f, FMath::FRandRange(17.f, 25.f), 30.f, 0.055f, 9.f);
+		Fx->Fire(Muzzle + Dir * 15.f, Out + Dir * 160.f, 10.f, 18.f, 0.05f, 7.f);
+		for (int32 i = 0; i < 3; ++i) { Fx->Spark(Muzzle, (Dir + FMath::VRand() * 0.35f) * FMath::FRandRange(400.f, 900.f), 0.7f, 0.12f, RFEColor::Amber(), 8.f); }
+		Fx->Smoke(Muzzle + Dir * 12.f, Out * 0.7f + Dir * 110.f + FVector(0, 0, 25), 6.f, 42.f, 0.6f, FLinearColor(0.5f, 0.5f, 0.52f), 0.16f);
+		Fx->Case(Me->Eyes->GetComponentTransform().TransformPosition(FVector(38, 11, -9)), Out + Me->GetActorRightVector() * FMath::FRandRange(130.f, 210.f) + FVector(0, 0, FMath::FRandRange(130.f, 190.f)), Me->Feet().Z);
 	}
 	ARFEFx::Play2D(this, TEXT("S_Shot"), 0.85f, FMath::FRandRange(0.96f, 1.04f));
 
@@ -242,16 +281,22 @@ void URFEKit::AdvanceKiln(float DeltaSeconds)
 		Heat = FMath::Max(0.f, Heat - T.KilnVentPerSecond * DeltaSeconds);
 		if (Fx && FMath::FRand() < DeltaSeconds * 30.f)
 		{
-			Fx->Puff(MuzzlePoint() - Me->GetActorForwardVector() * 25.f, FVector(0, 0, 170) + FMath::VRand() * 60.f, 4.f, 16.f, 0.5f, RFEColor::Salt(), 0.05f);
+			Fx->Smoke(MuzzlePoint() - Me->GetActorForwardVector() * 25.f, FVector(0, 0, 190) + FMath::VRand() * 70.f, 6.f, 48.f, 0.8f, RFEColor::Salt(), 0.35f);
 		}
 	}
 	if (bOverheated && Heat <= T.KilnUnlockHeat) { bOverheated = false; }
 
-	bFlaming = TriggerDown() && !bVenting && !bOverheated;
+	if (TriggerDown() && Fuel <= 0.f && !bSupplied)
+	{
+		if (!bDryClick) { bDryClick = true; ARFEFx::Play2D(this, TEXT("S_Dry"), 0.7f); }
+	}
+	else if (!TriggerDown()) { bDryClick = false; }
+	bFlaming = TriggerDown() && !bVenting && !bOverheated && (Fuel > 0.f || bSupplied);
 	SetLoop(TEXT("S_FlameLoop"), bFlaming, 0.85f);
 	if (!bFlaming) { return; }
 
 	Heat += T.KilnHeatPerSecond * DeltaSeconds;
+	if (!bSupplied) { Fuel = FMath::Max(0.f, Fuel - DeltaSeconds); }
 	if (Heat >= 100.f)
 	{
 		Heat = 100.f;
@@ -269,11 +314,14 @@ void URFEKit::AdvanceKiln(float DeltaSeconds)
 		FlamePuff -= 0.014f;
 		if (!Fx) { continue; }
 		const float Speed = FMath::FRandRange(1300.f, 1700.f);
-		const FVector D = FMath::VRandCone(Dir, FMath::DegreesToRadians(T.KilnHalfAngle * 0.62f));
+		const FVector D = FMath::VRandCone(Dir, FMath::DegreesToRadians(T.KilnHalfAngle * 0.5f));
 		const float Life = FMath::Clamp(Reach / Speed, 0.05f, 0.5f);
-		Fx->Puff(Muzzle, D * Speed + Me->GetVelocity() * 0.6f, 5.f, FMath::Lerp(8.f, 62.f, Life / 0.5f), Life, FMath::Lerp(RFEColor::Amber(), RFEColor::Hex(TEXT("FF5A1E")), FMath::FRand()), FMath::FRandRange(1.6f, 3.6f), -160.f);
+		// Narrow and hot at the port, wide and torn at the far end.
+		Fx->Fire(Muzzle + D * 12.f, D * Speed + Me->GetVelocity() * 0.6f + FVector(0, 0, 40), 13.f, FMath::Lerp(40.f, 170.f, Life / 0.5f), Life * 1.15f, FMath::FRandRange(1.1f, 2.0f));
+		if (FMath::FRand() < 0.16f) { Fx->Spark(Muzzle, D * Speed * 0.8f + FMath::VRand() * 120.f, 1.2f, 0.6f, RFEColor::Amber(), 8.f, 500.f); }
+		if (FMath::FRand() < 0.14f) { Fx->Smoke(Muzzle + D * Reach * FMath::FRandRange(0.6f, 1.f), D * 160.f + FVector(0, 0, 190), 60.f, 260.f, 1.5f, FLinearColor(0.05f, 0.05f, 0.055f), 0.28f); }
 	}
-	if (Fx && FMath::FRand() < DeltaSeconds * 14.f) { Fx->Flash(Muzzle + Dir * FMath::Min(Reach, 260.f), RFEColor::Amber(), 3500.f, 0.14f); }
+	if (Fx && FMath::FRand() < DeltaSeconds * 18.f) { Fx->Flash(Muzzle + Dir * FMath::Min(Reach * 0.6f, 300.f), RFEColor::Amber(), 9000.f, 0.14f); }
 
 	FlameTick += DeltaSeconds;
 	constexpr float Step = 0.1f;
@@ -333,9 +381,10 @@ void URFEKit::AdvanceSpindle(float DeltaSeconds)
 			if (ARFEFx* Fx = ARFEFx::Get(this))
 			{
 				const FVector At = Seam->WeldPoint();
-				Fx->Puff(At, FMath::VRand() * 160.f + FVector(0, 0, 60), 3.f, 1.5f, 0.55f, RFEColor::Amber(), 10.f, 700.f);
-				Fx->Puff(At, FVector::ZeroVector, FMath::FRandRange(5.f, 11.f), 2.f, 0.05f, FLinearColor(0.75f, 0.9f, 1.f), 40.f);
-				Fx->Flash(At, FLinearColor(0.7f, 0.85f, 1.f), FMath::FRandRange(500.f, 2200.f), 0.05f);
+				for (int32 i = 0; i < 3; ++i) { Fx->Spark(At, FMath::VRand() * FMath::FRandRange(90.f, 280.f) + FVector(0, 0, 90) - Me->GetActorForwardVector() * 60.f, FMath::FRandRange(0.6f, 1.3f), FMath::FRandRange(0.3f, 0.8f), RFEColor::Amber(), 12.f); }
+				Fx->Spark(At, FVector::ZeroVector, FMath::FRandRange(9.f, 17.f), 0.06f, FLinearColor(0.65f, 0.82f, 1.f), 14.f, 0.f);
+				Fx->Smoke(At, FVector(0, 0, 90) + FMath::VRand() * 20.f, 5.f, 45.f, 1.1f, FLinearColor(0.35f, 0.36f, 0.38f), 0.14f);
+				Fx->Flash(At, FLinearColor(0.7f, 0.85f, 1.f), FMath::FRandRange(700.f, 3000.f), 0.05f);
 			}
 		}
 		KickBack = FMath::Max(KickBack, FMath::FRandRange(0.f, 0.9f));
@@ -368,7 +417,7 @@ void URFEKit::SetLoop(const TCHAR* Sound, bool bOn, float Volume)
 	else if (!bOn && Loop->IsPlaying()) { Loop->FadeOut(0.09f, 0.f); }
 }
 
-// Graybox view model. X forward, Y right, Z up from the eyes.
+// View model. X forward, Y right, Z up from the eyes. Meshes come from Tools/make_art.py in the same space.
 
 void URFEKit::BuildModel()
 {
@@ -377,66 +426,31 @@ void URFEKit::BuildModel()
 	for (USceneComponent* Part : Old) { Part->DestroyComponent(); }
 	MagazinePart = nullptr;
 	HeatMid = nullptr;
-	AActor* Me = GetOwner();
-	UMaterialInstanceDynamic* Teal = RFEParts::Material(this, RFEColor::Petrol(), 0.f, 0.f, 0.55f);
-	UMaterialInstanceDynamic* Dark = RFEParts::Material(this, RFEColor::Suit(), 0.f, 0.f, 0.9f);
-	UMaterialInstanceDynamic* Steel = RFEParts::Material(this, FLinearColor(0.09f, 0.1f, 0.11f), 0.f, 0.f, 0.4f);
-	UMaterialInstanceDynamic* Copper = RFEParts::Material(this, RFEColor::Copper(), 0.25f, 0.f, 0.35f);
-	UMaterialInstanceDynamic* Bone = RFEParts::Material(this, RFEColor::Bone(), 0.f, 0.f, 0.7f);
-	auto Part = [&](ERFEShape S, FVector L, FVector Size, UMaterialInstanceDynamic* M, FRotator R = FRotator::ZeroRotator)
+	auto Part = [this](const TCHAR* Name, FVector At = FVector::ZeroVector, FRotator Turn = FRotator::ZeroRotator)
 	{
-		UStaticMeshComponent* P = RFEParts::Add(Me, Model, S, L, Size, R, M);
+		UStaticMeshComponent* P = RFEParts::Asset(GetOwner(), Model, Name, At, Turn);
 		P->SetCastShadow(false);
 		P->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
 		return P;
 	};
-	auto Arm = [&](FVector Hand, FVector Elbow)
-	{
-		const FVector Mid = (Hand + Elbow) * 0.5f;
-		const FRotator R = (Hand - Elbow).Rotation();
-		Part(ERFEShape::Cube, Mid, FVector(FVector::Dist(Hand, Elbow), 7.5f, 7.5f), Dark, R);
-		Part(ERFEShape::Cube, Mid + R.RotateVector(FVector(0, 0, 4.2f)), FVector(13, 6.5f, 1.6f), Bone, R);
-		Part(ERFEShape::Cube, Hand, FVector(9, 7, 8), Dark, R);
-	};
-
 	switch (Kind)
 	{
 	case ERFEKit::Tine:
-		Part(ERFEShape::Cube, FVector(0, 0, 0), FVector(34, 5.2f, 7.5f), Teal);
-		Part(ERFEShape::Cube, FVector(27, 0, 0.6f), FVector(24, 4.2f, 5.f), Steel);
-		Part(ERFEShape::Cube, FVector(4, 0, 4.4f), FVector(30, 3.f, 1.6f), Steel);
-		Part(ERFEShape::Cylinder, FVector(45, 0, 1.2f), FVector(2.4f, 2.4f, 16), Steel, FRotator(90, 0, 0));
-		Part(ERFEShape::Cube, FVector(-26, 0, -1.5f), FVector(20, 4, 8), Dark);
-		MagazinePart = Part(ERFEShape::Cube, FVector(4, 0, -9), FVector(7, 3.4f, 12), Steel, FRotator(8, 0, 0));
-		Part(ERFEShape::Cube, FVector(-9, 0, -8), FVector(5, 3.6f, 10), Dark, FRotator(-16, 0, 0));
-		// The open copper fork. Aiming puts the gap on the exact centre of view.
-		Part(ERFEShape::Cube, FVector(32, -1.7f, 7.f), FVector(1.4f, 0.6f, 5.4f), Copper, FRotator(0, 0, -5));
-		Part(ERFEShape::Cube, FVector(32, 1.7f, 7.f), FVector(1.4f, 0.6f, 5.4f), Copper, FRotator(0, 0, 5));
-		Part(ERFEShape::Cube, FVector(32, 0, 4.6f), FVector(1.8f, 4.4f, 1.f), Copper);
-		Arm(FVector(-9, 1.f, -9), FVector(-38, 12, -24));
-		Arm(FVector(24, -1.5f, -4.5f), FVector(-14, -20, -26));
+		// Aiming puts the gap in the copper fork on the exact centre of view.
+		Part(TEXT("SM_Tine"));
+		MagazinePart = Part(TEXT("SM_TineMagazine"), FVector(4, 0, -9));
+		Part(TEXT("SM_TineArms"));
 		break;
 	case ERFEKit::Kiln:
-		HeatMid = RFEParts::Material(this, RFEColor::Hex(TEXT("FF5A1E")), 0.f);
-		Part(ERFEShape::Cylinder, FVector(8, 0, 0), FVector(9.5f, 9.5f, 46), Teal, FRotator(90, 0, 0));
-		Part(ERFEShape::Cylinder, FVector(36, 0, 0), FVector(7, 7, 14), HeatMid, FRotator(90, 0, 0));
-		Part(ERFEShape::Cone, FVector(47, 0, 0), FVector(12, 12, 13), Copper, FRotator(90, 0, 0));
-		for (int32 i = 0; i < 4; ++i) { Part(ERFEShape::Cylinder, FVector(-4 + i * 9.f, 0, 0), FVector(12, 12, 2), Copper, FRotator(90, 0, 0)); }
-		Part(ERFEShape::Sphere, FVector(-8, 0, -10), FVector(17, 13, 13), Bone);
-		Part(ERFEShape::Cube, FVector(4, 0, 6.4f), FVector(26, 1.6f, 1.2f), HeatMid);
-		Arm(FVector(-12, 2, -7), FVector(-40, 14, -24));
-		Arm(FVector(20, -3, -6), FVector(-14, -22, -26));
+	{
+		UStaticMeshComponent* Body = Part(TEXT("SM_Kiln"));
+		HeatMid = Body->CreateDynamicMaterialInstance(FMath::Max(0, Body->GetMaterialIndex(TEXT("M_Heat"))));
+		Part(TEXT("SM_KilnArms"));
 		break;
+	}
 	default:
-		Part(ERFEShape::Cube, FVector(0, 0, 0), FVector(30, 11, 11), Teal);
-		Part(ERFEShape::Cylinder, FVector(17, 0, 0), FVector(12, 12, 8), Steel, FRotator(90, 0, 0));
-		Part(ERFEShape::Cube, FVector(30, -3.6f, 1.5f), FVector(24, 1.8f, 2.4f), Copper, FRotator(0, 5, 0));
-		Part(ERFEShape::Cube, FVector(27, 3.4f, -1.5f), FVector(17, 1.8f, 2.4f), Copper, FRotator(0, -6, 0));
-		Part(ERFEShape::Cube, FVector(-3, 0, 6.2f), FVector(18, 3, 1.2f), RFEParts::Material(this, RFEColor::Saffron(), 0.4f));
-		Part(ERFEShape::Cylinder, FVector(-24, 3, -9), FVector(4, 4, 34), Dark, FRotator(55, 0, 0));
-		Arm(FVector(-6, 5, -7), FVector(-36, 15, -24));
-		// The bracing palm.
-		Arm(FVector(30, -21, -3), FVector(-6, -30, -24));
+		Part(TEXT("SM_Spindle"));
+		Part(TEXT("SM_SpindleArms"));
 		break;
 	}
 }
@@ -492,6 +506,6 @@ void URFEKit::AnimateModel(float DeltaSeconds)
 	}
 	else if (MagazinePart) { MagazinePart->SetRelativeLocation(FVector(4, 0, -9)); }
 
-	if (HeatMid) { HeatMid->SetScalarParameterValue(TEXT("Glow"), FMath::Square(Heat / 100.f) * 9.f); }
+	if (HeatMid) { HeatMid->SetScalarParameterValue(TEXT("Glow"), 0.05f + FMath::Square(Heat / 100.f) * 9.f); }
 	Model->SetRelativeLocationAndRotation(P, R);
 }

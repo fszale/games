@@ -1,7 +1,11 @@
 #include "RFELane.h"
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#endif
 #include "RoomForEight.h"
 #include "RFEFx.h"
 #include "RFEGame.h"
+#include "RFESky.h"
 #include "RFESoldier.h"
 #include "RFETargets.h"
 #include "RFETuning.h"
@@ -9,7 +13,6 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
-#include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -44,43 +47,32 @@ bool ARFEInteractable::LookedAt(const FVector& From, const FVector& Direction, f
 void ARFERack::Setup(ERFEKit InKit)
 {
 	Kit = InKit;
-	UMaterialInstanceDynamic* Dark = RFEParts::Material(this, RFEColor::Suit());
-	UMaterialInstanceDynamic* Teal = RFEParts::Material(this, RFEColor::Petrol());
-	UMaterialInstanceDynamic* Copper = RFEParts::Material(this, RFEColor::Copper(), 0.3f);
-	UMaterialInstanceDynamic* Bone = RFEParts::Material(this, RFEColor::Bone());
-	auto Add = [&](ERFEShape S, FVector L, FVector Size, UMaterialInstanceDynamic* M, FRotator R = FRotator::ZeroRotator)
-	{
-		RFEParts::Add(this, RootComponent, S, L, Size, R, M);
-	};
-	Add(ERFEShape::Cube, FVector(-4, 0, 0), FVector(6, 84, 90), Dark);
-	Add(ERFEShape::Cube, FVector(0, 0, 48), FVector(8, 84, 5), RFEParts::Material(this, RFEColor::Saffron(), 0.6f));
+	RFEParts::Asset(this, RootComponent, TEXT("SM_Rack"), FVector::ZeroVector);
+	// The stocked tool is the same mesh the soldier carries, hung with its muzzle to the right.
 	switch (Kit)
 	{
 	case ERFEKit::Tine:
-		Add(ERFEShape::Cube, FVector(8, 0, 0), FVector(7, 40, 10), Teal);
-		Add(ERFEShape::Cube, FVector(8, 28, 1), FVector(5, 26, 5), Dark);
-		Add(ERFEShape::Cube, FVector(8, 4, -11), FVector(5, 8, 14), Dark);
-		Add(ERFEShape::Cube, FVector(8, 32, 8), FVector(3, 2, 8), Copper);
+		RFEParts::Asset(this, RootComponent, TEXT("SM_Tine"), FVector(9, -4, 2), FRotator(0, 90, 0), FVector(0.82f));
+		RFEParts::Asset(this, RootComponent, TEXT("SM_TineMagazine"), FVector(9, -0.7f, -5.4f), FRotator(0, 90, 0), FVector(0.82f));
 		break;
-	case ERFEKit::Kiln:
-		Add(ERFEShape::Cylinder, FVector(10, 0, 4), FVector(13, 13, 54), Teal, FRotator(0, 0, 90));
-		Add(ERFEShape::Cone, FVector(10, 33, 4), FVector(15, 15, 15), Copper, FRotator(0, 0, 90));
-		Add(ERFEShape::Sphere, FVector(12, -10, -14), FVector(22), Bone);
-		break;
-	default:
-		Add(ERFEShape::Cube, FVector(10, -8, 0), FVector(15, 34, 18), Teal);
-		Add(ERFEShape::Cube, FVector(10, 22, 5), FVector(4, 28, 4), Copper);
-		Add(ERFEShape::Cube, FVector(10, 18, -5), FVector(4, 20, 4), Copper);
-		break;
+	case ERFEKit::Kiln: RFEParts::Asset(this, RootComponent, TEXT("SM_Kiln"), FVector(11, -10, 4), FRotator(0, 90, 0), FVector(0.88f)); break;
+	default: RFEParts::Asset(this, RootComponent, TEXT("SM_Spindle"), FVector(11, -6, 4), FRotator(0, 90, 0), FVector(0.95f)); break;
 	}
 }
 
 float ARFERack::HoldTime() const { return URFETuning::Get().RackExchangeTime; }
 
+bool ARFERack::CanUse(const ARFESoldier& Soldier) const { return Soldier.IsSupplied(); }
+
+FString ARFERack::Refusal(const ARFESoldier& Soldier) const
+{
+	return Soldier.Kit->GetKind() == Kit ? FString::Printf(TEXT("%s already in hand"), URFEKit::Name(Kit)) : FString();
+}
+
 FString ARFERack::Prompt(const ARFESoldier& Soldier) const
 {
-	const TCHAR* Verb = Soldier.Kit->GetKind() == Kit ? TEXT("Restock") : TEXT("Take");
-	return FString::Printf(TEXT("Hold E   %s %s"), Verb, URFEKit::Name(Kit));
+	const FString No = Refusal(Soldier);
+	return No.Len() > 0 ? No : FString::Printf(TEXT("Hold %s   Take %s"), *URFEProfile::Get().KeyName(ERFEAction::Interact), URFEKit::Name(Kit));
 }
 
 void ARFERack::Use(ARFESoldier& Soldier)
@@ -93,9 +85,9 @@ void ARFEDrillSwitch::BeginPlay()
 {
 	Super::BeginPlay();
 	HalfSize = FVector(16, 24, 28);
-	Lamp = RFEParts::Material(this, RFEColor::Coral(), 3.f);
-	RFEParts::Add(this, RootComponent, ERFEShape::Cube, FVector::ZeroVector, FVector(10, 40, 50), FRotator::ZeroRotator, RFEParts::Material(this, RFEColor::Petrol()));
-	RFEParts::Add(this, RootComponent, ERFEShape::Sphere, FVector(8, 0, 10), FVector(14), FRotator::ZeroRotator, Lamp);
+	RFEParts::Asset(this, RootComponent, TEXT("SM_Switch"), FVector::ZeroVector);
+	Lamp = RFEParts::Material(this, RFEColor::Saffron(), 3.f, 0.3f);
+	RFEParts::Add(this, RootComponent, ERFEShape::Sphere, FVector(9, 0, 13), FVector(9), FRotator::ZeroRotator, Lamp);
 }
 
 void ARFEDrillSwitch::Tick(float DeltaSeconds)
@@ -108,7 +100,7 @@ void ARFEDrillSwitch::Tick(float DeltaSeconds)
 FString ARFEDrillSwitch::Prompt(const ARFESoldier&) const
 {
 	const ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>();
-	return FString::Printf(TEXT("E   Turn practice fire %s"), Game && Game->IsIncomingFireOn() ? TEXT("off") : TEXT("on"));
+	return FString::Printf(TEXT("%s   Turn practice fire %s"), *URFEProfile::Get().KeyName(ERFEAction::Interact), Game && Game->IsIncomingFireOn() ? TEXT("off") : TEXT("on"));
 }
 
 void ARFEDrillSwitch::Use(ARFESoldier&)
@@ -123,19 +115,18 @@ void ARFESeam::BeginPlay()
 {
 	Super::BeginPlay();
 	HalfSize = FVector(22, 42, 42);
-	Edge = RFEParts::Material(this, RFEColor::Copper(), 0.5f);
-	UMaterialInstanceDynamic* Bone = RFEParts::Material(this, RFEColor::Bone());
-	for (const float Side : { -1.f, 1.f })
-	{
-		RFEParts::Add(this, RootComponent, ERFEShape::Cube, FVector(0, Side * 37, 0), FVector(36, 5, 80), FRotator(0, 0, Side * 4), Edge);
-		RFEParts::Add(this, RootComponent, ERFEShape::Cube, FVector(0, 0, Side * 37), FVector(36, 76, 5), FRotator(0, 0, Side * 3), Edge);
-	}
+	Edge = RFEParts::Asset(this, RootComponent, TEXT("SM_Breach"), FVector::ZeroVector)->CreateDynamicMaterialInstance(0);
 	for (int32 i = 0; i < Slats; ++i)
 	{
 		const float Z = -35.f + (i + 0.5f) * 70.f / Slats;
-		Strips.Add(RFEParts::Add(this, RootComponent, ERFEShape::Cube, FVector(0, 0, Z), FVector(16, 70, 70.f / Slats), FRotator::ZeroRotator, Bone, true));
+		UStaticMeshComponent* Solid = RFEParts::Add(this, RootComponent, ERFEShape::Cube, FVector(0, 0, Z), FVector(16, 70, 70.f / Slats), FRotator::ZeroRotator, nullptr, true);
+		Solid->SetVisibility(false);
+		Strips.Add(Solid);
+		StripLooks.Add(RFEParts::Asset(this, RootComponent, TEXT("SM_BreachStrip"), FVector(0, 0, Z), FRotator(0, i % 2 ? 180.f : 0.f, (i % 3 - 1) * 1.2f)));
 	}
-	Plate = RFEParts::Add(this, RootComponent, ERFEShape::Cube, FVector(24, 0, 0), FVector(7, 96, 96), FRotator(0, 0, 3), RFEParts::Material(this, RFEColor::Saffron(), 0.1f), true);
+	Plate = RFEParts::Add(this, RootComponent, ERFEShape::Cube, FVector(24, 0, 0), FVector(7, 96, 96), FRotator(0, 0, 3), nullptr, true);
+	Plate->SetVisibility(false);
+	PlateLook = RFEParts::Asset(this, RootComponent, TEXT("SM_BracePlate"), FVector(24, 0, 0), FRotator(0, 0, 3));
 	Refresh();
 }
 
@@ -146,10 +137,10 @@ void ARFESeam::Refresh()
 	for (int32 i = 0; i < Strips.Num(); ++i)
 	{
 		const bool bOn = i < Closed;
-		Strips[i]->SetVisibility(bOn);
+		StripLooks[i]->SetVisibility(bOn);
 		Strips[i]->SetCollisionEnabled(bOn ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 	}
-	Plate->SetVisibility(HasPlate());
+	PlateLook->SetVisibility(HasPlate());
 	Plate->SetCollisionEnabled(HasPlate() ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 }
 
@@ -187,7 +178,7 @@ void ARFESeam::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Heat = FMath::Max(0.f, Heat - DeltaSeconds * 0.7f);
-	Edge->SetScalarParameterValue(TEXT("Glow"), Integrity >= 100.f ? Heat : 0.4f + Heat * 1.6f);
+	Edge->SetScalarParameterValue(TEXT("Glow"), Integrity >= 100.f ? Heat * 2.f : 0.03f + Heat * 3.f);
 	if (PlateLeft > 0.f)
 	{
 		PlateLeft -= DeltaSeconds;
@@ -202,6 +193,16 @@ void ARFESeam::Tick(float DeltaSeconds)
 
 // Map
 
+int32 ARFESingingCut::ShelterAt(const FVector& Feet) const
+{
+	for (const int32 Site : { -1, 1 })
+	{
+		const FVector D = Feet - (Site < 0 ? Reed() : Bell());
+		if (IsWorking(Site) && FMath::Abs(D.X) < 270.f && FMath::Abs(D.Y) < 350.f && D.Z > -20.f && D.Z < 200.f) { return Site; }
+	}
+	return 0;
+}
+
 ARFESingingCut::ARFESingingCut()
 {
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -210,25 +211,33 @@ ARFESingingCut::ARFESingingCut()
 	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
 	Sun->SetupAttachment(RootComponent);
 	Sun->SetMobility(EComponentMobility::Movable);
-	Sun->SetRelativeRotation(FRotator(-23.f, 62.f, 0.f));
-	Sun->SetIntensity(5.f);
-	Sun->SetLightColor(FLinearColor(0.80f, 0.88f, 1.f));
-	Sun->SetAtmosphereSunLight(true);
-
-	Sky = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Sky"));
-	Sky->SetupAttachment(RootComponent);
+	// Low behind the split peak and to its right, so sails and salt are lit from behind and shadows reach for the bunkers.
+	Sun->SetRelativeRotation(FRotator(-17.f, 212.f, 0.f));
+	Sun->SetIntensity(6.5f);
+	Sun->SetLightColor(FLinearColor(1.f, 0.90f, 0.78f));
+	Sun->SetLightSourceAngle(1.6f);
+	Sun->SetVolumetricScatteringIntensity(1.6f);
+	Sun->SetDynamicShadowDistanceMovableLight(16000.f);
 
 	SkyFill = CreateDefaultSubobject<USkyLightComponent>(TEXT("SkyFill"));
 	SkyFill->SetupAttachment(RootComponent);
 	SkyFill->SetMobility(EComponentMobility::Movable);
 	SkyFill->bRealTimeCapture = true;
-	SkyFill->SetIntensity(1.8f);
+	SkyFill->SetIntensity(2.2f);
+	SkyFill->SetLowerHemisphereColor(FLinearColor(0.16f, 0.19f, 0.24f));
 
 	Haze = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Haze"));
 	Haze->SetupAttachment(RootComponent);
-	Haze->SetFogDensity(0.012f);
-	Haze->SetFogHeightFalloff(0.12f);
-	Haze->SetFogInscatteringColor(FLinearColor(0.20f, 0.27f, 0.36f));
+	Haze->SetFogDensity(0.010f);
+	Haze->SetFogHeightFalloff(0.10f);
+	Haze->SetFogInscatteringColor(FLinearColor(0.20f, 0.26f, 0.35f));
+	Haze->SetDirectionalInscatteringColor(FLinearColor(0.34f, 0.26f, 0.18f));
+	Haze->SetDirectionalInscatteringExponent(7.f);
+	Haze->SetDirectionalInscatteringStartDistance(2500.f);
+	Haze->SetVolumetricFog(true);
+	Haze->SetVolumetricFogDistance(5000.f);
+	Haze->SetVolumetricFogScatteringDistribution(0.55f);
+	Haze->SetVolumetricFogExtinctionScale(1.4f);
 
 	Grade = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Grade"));
 	Grade->SetupAttachment(RootComponent);
@@ -237,12 +246,19 @@ ARFESingingCut::ARFESingingCut()
 	P.bOverride_MotionBlurAmount = true;
 	P.MotionBlurAmount = 0.f;
 	P.bOverride_BloomIntensity = true;
-	P.BloomIntensity = 0.45f;
+	P.BloomIntensity = 0.6f;
 	P.bOverride_VignetteIntensity = true;
-	P.VignetteIntensity = 0.3f;
+	P.VignetteIntensity = 0.42f;
+	// Cool shadows against warm lamps, a little more contrast, no letterbox tricks.
+	P.bOverride_ColorContrast = true;
+	P.ColorContrast = FVector4(1.f, 1.f, 1.f, 1.08f);
+	P.bOverride_ColorGainShadows = true;
+	P.ColorGainShadows = FVector4(0.93f, 0.99f, 1.1f, 1.f);
 	// A narrow exposure range keeps the salt readable from inside a dark bunker.
 	P.bOverride_AutoExposureMinBrightness = true;
 	P.bOverride_AutoExposureMaxBrightness = true;
+	P.bOverride_AutoExposureBias = true;
+	P.AutoExposureBias = 0.35f;
 	P.AutoExposureMinBrightness = 0.35f;
 	P.AutoExposureMaxBrightness = 1.6f;
 	P.bOverride_AutoExposureSpeedUp = true;
@@ -257,21 +273,28 @@ void ARFESingingCut::OnConstruction(const FTransform& Transform)
 	Build();
 }
 
-void ARFESingingCut::Block(const FVector& Min, const FVector& Max, UMaterialInstanceDynamic* Mat, bool bSolid)
+UStaticMeshComponent* ARFESingingCut::Look(const TCHAR* Name, const FVector& At, const FRotator& Turn, bool bSolid)
 {
-	Built.Add(RFEParts::Add(this, RootComponent, ERFEShape::Cube, (Min + Max) * 0.5f, Max - Min, FRotator::ZeroRotator, Mat, bSolid));
+	UStaticMeshComponent* Part = RFEParts::Asset(this, RootComponent, Name, At, Turn, FVector::OneVector, bSolid);
+	Built.Add(Part);
+	return Part;
 }
 
-void ARFESingingCut::Tilted(const FVector& Center, const FVector& Size, const FRotator& Rotation, UMaterialInstanceDynamic* Mat, bool bSolid)
+/** Collision only. The generated meshes cover these boxes, so what stops a shot stays simple and exact. */
+void ARFESingingCut::Block(const FVector& Min, const FVector& Max) { Tilted((Min + Max) * 0.5f, Max - Min, FRotator::ZeroRotator); }
+
+void ARFESingingCut::Tilted(const FVector& Center, const FVector& Size, const FRotator& Rotation)
 {
-	Built.Add(RFEParts::Add(this, RootComponent, ERFEShape::Cube, Center, Size, Rotation, Mat, bSolid));
+	UStaticMeshComponent* Part = RFEParts::Add(this, RootComponent, ERFEShape::Cube, Center, Size, Rotation, nullptr, true);
+	Part->SetVisibility(false);
+	Built.Add(Part);
 }
 
 /** From and To are the ends of the walking surface. */
-void ARFESingingCut::Slab(const FVector& From, const FVector& To, float Width, float Thick, UMaterialInstanceDynamic* Mat)
+void ARFESingingCut::Slab(const FVector& From, const FVector& To, float Width, float Thick)
 {
 	const FMatrix Axes = FRotationMatrix::MakeFromXZ(To - From, FVector::UpVector);
-	Tilted((From + To) * 0.5f - Axes.GetUnitAxis(EAxis::Z) * Thick * 0.5f, FVector(FVector::Dist(From, To), Width, Thick), Axes.Rotator(), Mat);
+	Tilted((From + To) * 0.5f - Axes.GetUnitAxis(EAxis::Z) * Thick * 0.5f, FVector(FVector::Dist(From, To), Width, Thick), Axes.Rotator());
 }
 
 void ARFESingingCut::Lamp(const FVector& At, float Intensity, float Radius, bool bShadow, const FLinearColor& Tint)
@@ -282,7 +305,13 @@ void ARFESingingCut::Lamp(const FVector& At, float Intensity, float Radius, bool
 	Light->SetRelativeLocation(At);
 	Light->SetMobility(EComponentMobility::Movable);
 	Light->SetIntensity(Intensity);
-	Light->SetLightColor(Tint);
+	// Tungsten, a little paler than the painted amber so steel and shell keep their own colours.
+	Light->SetLightColor(Tint == RFEColor::Amber() ? FLinearColor(1.f, 0.62f, 0.32f) : Tint);
+	Light->SetSourceRadius(7.f);
+	Light->SetSoftSourceRadius(20.f);
+	// The other bunker and the far end of the trench are never lit for nobody.
+	Light->MaxDrawDistance = 3600.f;
+	Light->MaxDistanceFadeRange = 600.f;
 	Light->SetAttenuationRadius(Radius);
 	Light->SetSpecularScale(Tint == RFEColor::Amber() ? 1.f : 0.f);
 	Light->SetCastShadows(bShadow);
@@ -290,9 +319,7 @@ void ARFESingingCut::Lamp(const FVector& At, float Intensity, float Radius, bool
 	Built.Add(Light);
 	// Tinted fills have no visible fitting.
 	if (Tint != RFEColor::Amber()) { return; }
-	UStaticMeshComponent* Bulb = RFEParts::Add(this, RootComponent, ERFEShape::Sphere, At, FVector(13), FRotator::ZeroRotator, Glow);
-	Bulb->SetCastShadow(false);
-	Built.Add(Bulb);
+	Look(TEXT("SM_CageLamp"), At)->SetCastShadow(false);
 }
 
 void ARFESingingCut::Sign(const FVector& At, float Yaw, const FString& Text, float Size, const FColor& Color)
@@ -314,20 +341,23 @@ void ARFESingingCut::Build()
 {
 	for (UActorComponent* C : Built) { if (IsValid(C)) { C->DestroyComponent(); } }
 	Built.Reset();
-	Salt = RFEParts::Material(this, RFEColor::Salt() * 0.8f, 0.f, 0.35f, 0.75f);
-	Rock = RFEParts::Material(this, RFEColor::Basalt() * 2.6f, 0.f, 0.5f, 0.6f);
-	Bone = RFEParts::Material(this, RFEColor::Bone() * 0.85f, 0.f, 0.22f, 0.7f);
-	Teal = RFEParts::Material(this, RFEColor::Petrol(), 0.f, 0.35f, 0.6f);
-	Deck = RFEParts::Material(this, FLinearColor(0.10f, 0.12f, 0.13f), 0.f, 0.4f, 0.55f);
-	Saffron = RFEParts::Material(this, RFEColor::Saffron(), 0.08f);
-	Glow = RFEParts::Material(this, RFEColor::Amber(), 12.f);
 	BuildGround();
 	BuildBunker(Reed(), TEXT("REED"));
 	BuildBunker(Bell(), TEXT("BELL"));
 	BuildCauseway();
 	BuildTrench();
 	BuildCover();
-	BuildRock();
+	// World-space scenery. Rock stops shots and bodies with its own triangles.
+	Look(TEXT("SM_Salt"), FVector::ZeroVector);
+	Look(TEXT("SM_Rock"), FVector::ZeroVector, FRotator::ZeroRotator, true);
+	Look(TEXT("SM_RockFar"), FVector::ZeroVector, FRotator::ZeroRotator, true);
+	Look(TEXT("SM_Dune"), FVector::ZeroVector, FRotator::ZeroRotator, true)->SetVisibility(false);
+	Look(TEXT("SM_Rubble"), FVector::ZeroVector);
+	Look(TEXT("SM_Causeway"), FVector::ZeroVector);
+	Look(TEXT("SM_Trench"), FVector::ZeroVector);
+	Look(TEXT("SM_Cover"), FVector::ZeroVector);
+	Look(TEXT("SM_Peaks"), FVector::ZeroVector)->SetCastShadow(false);
+	if (GetWorld() && !GetWorld()->IsGameWorld()) { Look(TEXT("SM_SkyDome"), FVector::ZeroVector)->SetCastShadow(false); }
 }
 
 namespace
@@ -338,38 +368,49 @@ namespace
 	constexpr float TrenchTop = -420.f;   // Where each ramp leaves the surface.
 	constexpr float TrenchDepth = 240.f;
 	constexpr float RampRun = 600.f;
+
+	/** Every burrow, X and Y in centimetres. Tools/make_art.py reads this list to cut the matching holes in the salt. */
+	const FVector2D Burrows[] = {
+		// Standing targets, 15 to 75 m from Reed's slit.
+		{ 1800, -2670 }, { 3300, -1920 }, { 5300, -2370 }, { 7600, -2050 },
+		// Runners: two behind the fan ridge, two behind Bell's cleft.
+		{ 10400, -3200 }, { 10500, -2300 }, { 5250, 3400 }, { 5650, 3650 },
+		// Practice shooters.
+		{ 4300, -3100 }, { 3500, -1500 }, { 1700, 3830 },
+	};
 }
 
 void ARFESingingCut::BuildGround()
 {
 	const float South = -(TrenchSouth + TrenchHalf);
-	Block(FVector(TrenchTop, -Far, -300), FVector(Far, Far, 0), Salt);
-	Block(FVector(-Far, -Far, -300), FVector(South, Far, 0), Salt);
-	Block(FVector(South, -Far, -300), FVector(TrenchTop, -TrenchY - TrenchHalf, 0), Salt);
-	Block(FVector(South, TrenchY + TrenchHalf, -300), FVector(TrenchTop, Far, 0), Salt);
-	Block(FVector(South + TrenchHalf * 2, -TrenchY + TrenchHalf, -300), FVector(TrenchTop, TrenchY - TrenchHalf, 0), Salt);
+	Block(FVector(TrenchTop, -Far, -300), FVector(Far, Far, 0));
+	Block(FVector(-Far, -Far, -300), FVector(South, Far, 0));
+	Block(FVector(South, -Far, -300), FVector(TrenchTop, -TrenchY - TrenchHalf, 0));
+	Block(FVector(South, TrenchY + TrenchHalf, -300), FVector(TrenchTop, Far, 0));
+	Block(FVector(South + TrenchHalf * 2, -TrenchY + TrenchHalf, -300), FVector(TrenchTop, TrenchY - TrenchHalf, 0));
 }
 
 void ARFESingingCut::BuildTrench()
 {
 	const float South = -(TrenchSouth + TrenchHalf);
-	Block(FVector(South, -TrenchY - TrenchHalf, -300), FVector(TrenchTop, TrenchY + TrenchHalf, -TrenchDepth), Deck);
+	Block(FVector(South, -TrenchY - TrenchHalf, -300), FVector(TrenchTop, TrenchY + TrenchHalf, -TrenchDepth));
 	for (const float Side : { -1.f, 1.f })
 	{
 		const float Y = Side * TrenchY;
-		Slab(FVector(TrenchTop - RampRun, Y, -TrenchDepth), FVector(TrenchTop, Y, 0), TrenchHalf * 2, 30, Deck);
+		Slab(FVector(TrenchTop - RampRun, Y, -TrenchDepth), FVector(TrenchTop, Y, 0), TrenchHalf * 2, 30);
 		// Lids sit flush with the salt. Gaps between them let daylight in.
 		for (float X = TrenchTop - RampRun + 30.f; X > South + 60.f; X -= 330.f)
 		{
-			Block(FVector(FMath::Max(South, X - 270.f), Y - TrenchHalf, -18), FVector(X, Y + TrenchHalf, 0), Bone);
+			Block(FVector(FMath::Max(South, X - 270.f), Y - TrenchHalf, -18), FVector(X, Y + TrenchHalf, 0));
 		}
-		Lamp(FVector(-TrenchSouth, Y, -45), 2600, 700);
+		Lamp(FVector(-TrenchSouth, Y, -45), 6500, 900);
 	}
 	for (float Y = -TrenchY + TrenchHalf + 40.f; Y < TrenchY - TrenchHalf - 60.f; Y += 330.f)
 	{
-		Block(FVector(South, Y, -18), FVector(South + TrenchHalf * 2, FMath::Min(Y + 270.f, TrenchY - TrenchHalf), 0), Bone);
+		Block(FVector(South, Y, -18), FVector(South + TrenchHalf * 2, FMath::Min(Y + 270.f, TrenchY - TrenchHalf), 0));
 	}
-	for (float Y = -900.f; Y <= 900.f; Y += 900.f) { Lamp(FVector(-TrenchSouth, Y, -45), 2600, 700); }
+	for (float Y = -1350.f; Y <= 1350.f; Y += 450.f) { Lamp(FVector(-TrenchSouth, Y, -120), 2600, 520, false, FLinearColor(0.80f, 0.68f, 0.55f)); }
+	for (float Y = -900.f; Y <= 900.f; Y += 900.f) { Lamp(FVector(-TrenchSouth, Y, -45), 6500, 900); }
 }
 
 void ARFESingingCut::BuildCauseway()
@@ -377,161 +418,104 @@ void ARFESingingCut::BuildCauseway()
 	const float End = SiteSpacing * 0.5f - 450.f;
 	const float DeckEnd = End - 600.f;
 	const float West = -300.f, East = -60.f, Mid = (West + East) * 0.5f, Width = East - West;
-	Slab(FVector(Mid, -End, 0), FVector(Mid, -DeckEnd, DeckHeight), Width, 22, Deck);
-	Slab(FVector(Mid, End, 0), FVector(Mid, DeckEnd, DeckHeight), Width, 22, Deck);
-	Block(FVector(West, -DeckEnd, DeckHeight - 22), FVector(East, DeckEnd, DeckHeight), Deck);
+	Slab(FVector(Mid, -End, 0), FVector(Mid, -DeckEnd, DeckHeight), Width, 22);
+	Slab(FVector(Mid, End, 0), FVector(Mid, DeckEnd, DeckHeight), Width, 22);
+	Block(FVector(West, -DeckEnd, DeckHeight - 22), FVector(East, DeckEnd, DeckHeight));
 	for (float Y = -DeckEnd + 60.f; Y <= DeckEnd; Y += (DeckEnd * 2 - 120.f) / 4.f)
 	{
-		Block(FVector(Mid - 35, Y - 30, 0), FVector(Mid + 35, Y + 30, DeckHeight - 22), Teal);
-		Block(FVector(West, Y - 14, DeckHeight), FVector(West + 8, Y + 14, DeckHeight + 100), Teal, false);
+		Block(FVector(Mid - 35, Y - 30, 0), FVector(Mid + 35, Y + 30, DeckHeight - 22));
 		Lamp(FVector(West + 4, Y, DeckHeight + 108), 1500, 500);
 	}
 	// The south edge has a kick rail. North is open except for three broken ribs.
-	Block(FVector(West - 8, -DeckEnd, DeckHeight), FVector(West, DeckEnd, DeckHeight + 22), Saffron);
+	Block(FVector(West - 8, -DeckEnd, DeckHeight), FVector(West, DeckEnd, DeckHeight + 22));
 	for (const float Y : { -760.f, 40.f, 700.f })
 	{
-		Block(FVector(East - 14, Y - 85, DeckHeight), FVector(East, Y + 85, DeckHeight + 112), Bone);
+		Block(FVector(East - 14, Y - 85, DeckHeight), FVector(East, Y + 85, DeckHeight + 112));
 	}
 }
 
 void ARFESingingCut::BuildBunker(const FVector& C, const TCHAR* Label)
 {
-	const bool bReed = C.Y < 0.f;
-	auto Wall = [&](float X0, float X1, float Y0, float Y1, float Z0, float Z1, UMaterialInstanceDynamic* M)
-	{
-		Block(C + FVector(X0, Y0, Z0), C + FVector(X1, Y1, Z1), M);
-	};
+	auto Wall = [&](float X0, float X1, float Y0, float Y1, float Z0, float Z1) { Block(C + FVector(X0, Y0, Z0), C + FVector(X1, Y1, Z1)); };
 	const float Top = 250.f;
-	Wall(-300, 300, -380, 380, 0, 2, Deck);
+	Wall(-300, 300, -380, 380, 0, 2);
 	// North face: one long slit, and a breach low on the right.
-	Wall(270, 300, -380, 205, 0, SillZ - 3, Teal);
-	Wall(270, 300, -380, -310, SillZ - 3, SillZ, Teal);
-	Wall(270, 300, 170, 205, SillZ - 3, SillZ, Teal);
-	Wall(270, 300, 205, 275, 0, 50, Teal);
-	Wall(270, 300, 205, 275, 120, SillZ, Teal);
-	Wall(270, 300, 275, 380, 0, SillZ, Teal);
-	Wall(270, 300, -380, -310, SillZ, LintelZ, Teal);
-	Wall(270, 300, 170, 380, SillZ, LintelZ, Teal);
-	Wall(270, 300, -380, 380, LintelZ + 1, Top, Teal);
-	// Chipped ceramic sill and a dark lintel edge.
-	Wall(264, 306, -310, 170, SillZ - 7, SillZ, Bone);
-	Wall(266, 304, -310, 170, LintelZ, LintelZ + 6, Deck);
+	Wall(270, 300, -380, 205, 0, SillZ - 3);
+	Wall(270, 300, -380, -310, SillZ - 3, SillZ);
+	Wall(270, 300, 170, 205, SillZ - 3, SillZ);
+	Wall(270, 300, 205, 275, 0, 50);
+	Wall(270, 300, 205, 275, 120, SillZ);
+	Wall(270, 300, 275, 380, 0, SillZ);
+	Wall(270, 300, -380, -310, SillZ, LintelZ);
+	Wall(270, 300, 170, 380, SillZ, LintelZ);
+	Wall(270, 300, -380, 380, LintelZ + 1, Top);
+	Wall(264, 306, -310, 170, SillZ - 7, SillZ);
+	Wall(266, 304, -310, 170, LintelZ, LintelZ + 6);
 	for (const float Side : { -1.f, 1.f })
 	{
 		const float Y0 = Side < 0 ? -380.f : 350.f, Y1 = Y0 + 30.f;
-		Wall(-300, 270, Y0, Y1, 0, SillZ, Teal);
-		Wall(-300, -40, Y0, Y1, SillZ, LintelZ, Teal);
-		Wall(210, 270, Y0, Y1, SillZ, LintelZ, Teal);
-		Wall(-300, 270, Y0, Y1, LintelZ, Top, Teal);
+		Wall(-300, 270, Y0, Y1, 0, SillZ);
+		Wall(-300, -40, Y0, Y1, SillZ, LintelZ);
+		Wall(210, 270, Y0, Y1, SillZ, LintelZ);
+		Wall(-300, 270, Y0, Y1, LintelZ, Top);
 		// South wall, either side of the hatch.
-		Wall(-300, -270, FMath::Min(Side * 75.f, Side * 350.f), FMath::Max(Side * 75.f, Side * 350.f), 0, Top, Teal);
-		// Saffron service stripes beside the hatch and on the flank.
-		for (int32 i = 0; i < 3; ++i)
-		{
-			Tilted(C + FVector(-302, Side * (140.f + i * 46.f), 130), FVector(4, 16, 120), FRotator(0, 0, 28), Saffron, false);
-			Tilted(C + FVector(-190.f + i * 46.f, Side * 382.f, 100), FVector(16, 4, 120), FRotator(28, 0, 0), Saffron, false);
-		}
+		Wall(-300, -270, FMath::Min(Side * 75.f, Side * 350.f), FMath::Max(Side * 75.f, Side * 350.f), 0, Top);
 	}
-	Wall(-300, -270, -75, 75, 215, Top, Teal);
-	Wall(-330, 330, -410, 410, Top, Top + 24, Deck);
-	// Overlapping ceramic roof plates. They stop above the lintel so the view stays clear.
-	for (int32 Row = 0; Row < 4; ++Row)
-	{
-		for (int32 Col = 0; Col < 7; ++Col)
-		{
-			for (const float Side : { -1.f, 1.f })
-			{
-				const float Y = -372.f + Col * 124.f + (Row % 2 ? 26.f : -10.f);
-				Tilted(C + FVector(Side * (285.f - Row * 78.f), Y, 292.f + Row * 24.f), FVector(104, 118, 9), FRotator(Side * -19.f, 0, (Col * 7 + Row * 3) % 5 - 2.f), Bone, false);
-			}
-		}
-	}
+	Wall(-300, -270, -75, 75, 215, Top);
+	Wall(-330, 330, -410, 410, Top, Top + 24);
 	// Sloped skirt under the slit, left open around the breach.
-	Tilted(C + FVector(330, -92, 74), FVector(14, 570, 176), FRotator(20, 0, 0), Bone);
-	Tilted(C + FVector(330, 335, 74), FVector(14, 86, 176), FRotator(20, 0, 0), Bone);
+	Tilted(C + FVector(330, -92, 74), FVector(14, 570, 176), FRotator(20, 0, 0));
+	Tilted(C + FVector(330, 335, 74), FVector(14, 86, 176), FRotator(20, 0, 0));
+	Look(TEXT("SM_Bunker"), C);
 
-	Lamp(C + FVector(170, -225, 228), 2600, 650);
-	Lamp(C + FVector(170, 110, 228), 2600, 650);
-	Lamp(C + FVector(-335, 0, 238), 4200, 800, true);
-	// A soft neutral fill, so the racks and walls read without washing out the slit.
-	for (const float Y : { -190.f, 190.f }) { Lamp(C + FVector(-60, Y, 150), 2400, 900, false, FLinearColor(1.f, 0.93f, 0.82f)); }
-	const FColor Ink = RFEColor::Bone().ToFColor(true);
-	Sign(C + FVector(267, -230, 235), 180, Label, 13, Ink);
-	Sign(C + FVector(-304, 0, 236), 180, Label, 26, Ink);
-	Sign(C + FVector(-262, -290, 196), 0, TEXT("TINE"), 16, Ink);
-	Sign(C + FVector(-262, -185, 196), 0, TEXT("KILN"), 16, Ink);
-	Sign(C + FVector(-262, 135, 196), 0, TEXT("SPINDLE"), 16, Ink);
-	Sign(C + FVector(-262, 250, 196), 0, TEXT("PRACTICE FIRE"), 12, Ink);
+	Lamp(C + FVector(170, -225, 222), 4200, 800, true);
+	Lamp(C + FVector(170, 110, 222), 4200, 800, true);
+	Lamp(C + FVector(-120, 0, 222), 6500, 900);
+	Lamp(C + FVector(-335, 0, 238), 5200, 900, true);
+	// Soft fill with no fitting, standing in for light bounced off the pale sill and floor.
+	const FLinearColor Fill(0.86f, 0.70f, 0.55f);
+	Lamp(C + FVector(60, 0, 120), 5200, 800, false, Fill);
+	Lamp(C + FVector(-150, -240, 175), 3000, 420, false, Fill);
+	Lamp(C + FVector(-150, 190, 175), 3000, 420, false, Fill);
+	const FColor Ink = (RFEColor::Bone() * 0.75f).ToFColor(true);
+	Sign(C + FVector(266, -250, 233), 180, Label, 17, Ink);
+	Sign(C + FVector(-309, 0, 234), 180, Label, 24, Ink);
+	Sign(C + FVector(-262, -290, 190), 0, TEXT("TINE"), 14, Ink);
+	Sign(C + FVector(-262, -185, 190), 0, TEXT("KILN"), 14, Ink);
+	Sign(C + FVector(-262, 135, 190), 0, TEXT("SPINDLE"), 14, Ink);
+	Sign(C + FVector(-262, 250, 190), 0, TEXT("PRACTICE FIRE"), 11, Ink);
 }
 
 void ARFESingingCut::BuildCover()
 {
 	const FVector R = Reed(), B = Bell();
-	auto Low = [&](const FVector& At, float Depth, float Wide, float High, UMaterialInstanceDynamic* M)
+	auto Low = [&](const FVector& At, float Depth, float Wide, float High)
 	{
-		Block(At - FVector(Depth, Wide, 0) * 0.5f, At + FVector(Depth * 0.5f, Wide * 0.5f, High), M);
+		Block(At - FVector(Depth, Wide, 0) * 0.5f, At + FVector(Depth * 0.5f, Wide * 0.5f, High));
 	};
 	// Broken ribs to vault, and taller sills to slide behind and peek over.
-	Low(R + FVector(820, -330, 0), 34, 260, 92, Bone);
-	Low(R + FVector(820, 60, 0), 34, 200, 78, Bone);
-	Low(R + FVector(1250, -120, 0), 40, 300, 116, Teal);
-	Low(R + FVector(1250, 420, 0), 40, 200, 116, Teal);
-	Low(R + FVector(-760, -150, 0), 34, 300, 92, Bone);
-	Low(R + FVector(-1080, -150, 0), 40, 300, 116, Teal);
-	Low(B + FVector(620, 420, 0), 34, 240, 92, Bone);
-	Low(B + FVector(760, 0, 0), 40, 260, 116, Teal);
+	Low(R + FVector(820, -330, 0), 34, 260, 92);
+	Low(R + FVector(820, 60, 0), 34, 200, 78);
+	Low(R + FVector(1250, -120, 0), 40, 300, 116);
+	Low(R + FVector(1250, 420, 0), 40, 200, 116);
+	Low(R + FVector(-760, -150, 0), 34, 300, 92);
+	Low(R + FVector(-1080, -150, 0), 40, 300, 116);
+	Low(B + FVector(620, 420, 0), 34, 240, 92);
+	Low(B + FVector(760, 0, 0), 40, 260, 116);
 	// Distance posts on the salt fan.
 	for (const int32 Metres : { 15, 30, 50, 75 })
 	{
-		const FVector At = R + FVector(300.f + Metres * 100.f, -760.f, 0);
-		Block(At + FVector(-6, -6, 0), At + FVector(6, 6, 190), Saffron, false);
-		Sign(At + FVector(-10, 0, 215), 180, FString::Printf(TEXT("%d m"), Metres), 30.f + Metres * 0.9f, RFEColor::Saffron().ToFColor(true));
+		Sign(R + FVector(290.f + Metres * 100.f, -760.f, 215), 180, FString::Printf(TEXT("%d"), Metres), 34.f + Metres * 0.9f, RFEColor::Saffron().ToFColor(true));
 	}
-}
-
-void ARFESingingCut::BuildRock()
-{
-	auto Fin = [&](float X, float Y, float SX, float SY, float H, float Pitch, float Yaw, float RollBy)
-	{
-		Tilted(FVector(X, Y, H * 0.5f - 90.f), FVector(SX, SY, H), FRotator(Pitch, Yaw, RollBy), Rock);
-	};
-	// Rock screen in front of Bell. The only way round is past its east end.
-	Fin(1000, 1330, 260, 470, 760, 9, 14, 7);
-	Fin(1150, 1710, 240, 460, 880, 11, 8, -6);
-	Fin(1250, 2080, 260, 460, 1020, 8, 4, 9);
-	Fin(1310, 2440, 240, 440, 860, 13, -4, 6);
-	Fin(1330, 2790, 230, 400, 700, 10, -10, 12);
-	// East wall of the bend.
-	Fin(300, 3950, 700, 320, 900, 0, 12, -10);
-	Fin(1100, 4230, 800, 360, 1100, 4, -6, -9);
-	Fin(2100, 4400, 900, 380, 950, 0, -14, -12);
-	// Split ridge between the two approaches.
-	Fin(1900, 620, 900, 300, 640, 6, 18, 8);
-	Fin(2900, 900, 1000, 340, 820, -5, 8, -10);
-	Fin(4100, 1250, 1100, 380, 700, 7, 14, 9);
-	Fin(1500, -20, 260, 220, 330, 10, 32, 14);
-	// Scattered fins at the edges of the salt fan.
-	FRandomStream Rand(808);
-	for (int32 i = 0; i < 26; ++i)
-	{
-		const float X = Rand.FRandRange(5200.f, 20000.f);
-		const float Y = (Rand.FRand() < 0.5f ? -1.f : 1.f) * Rand.FRandRange(3200.f, 13000.f) - 1200.f;
-		Fin(X, Y, Rand.FRandRange(200, 700), Rand.FRandRange(140, 300), Rand.FRandRange(300, 1100), Rand.FRandRange(-22, 22), Rand.FRandRange(0, 180), Rand.FRandRange(-22, 22));
-	}
-	for (int32 i = 0; i < 9; ++i)
-	{
-		Fin(Rand.FRandRange(-6000.f, -2800.f), Rand.FRandRange(-6000.f, 6000.f), 300, 200, Rand.FRandRange(260, 560), Rand.FRandRange(-20, 20), Rand.FRandRange(0, 180), Rand.FRandRange(-20, 20));
-	}
-	// The split needle, far to the north.
-	UMaterialInstanceDynamic* Needle = RFEParts::Material(this, FLinearColor(0.14f, 0.18f, 0.24f));
-	Built.Add(RFEParts::Add(this, RootComponent, ERFEShape::Cone, FVector(36000, -3400, 2900), FVector(4200, 4200, 7600), FRotator(0, 0, -5), Needle));
-	Built.Add(RFEParts::Add(this, RootComponent, ERFEShape::Cone, FVector(36400, -700, 2300), FVector(3800, 3800, 6400), FRotator(0, 0, 6), Needle));
-	Built.Add(RFEParts::Add(this, RootComponent, ERFEShape::Cone, FVector(38000, -2100, 300), FVector(17000, 17000, 3600), FRotator::ZeroRotator, Needle));
 }
 
 void ARFESingingCut::BeginPlay()
 {
 	Super::BeginPlay();
+#if WITH_EDITOR
+	// Run from the editor binaries, assets may still be building. Finish first, so no placeholder shows up mid-fight.
+	FAssetCompilingManager::Get().FinishAllCompilation();
+#endif
 	if (Built.IsEmpty()) { Build(); }
 	UWorld* World = GetWorld();
 	const FVector R = Reed(), B = Bell();
@@ -547,30 +531,36 @@ void ARFESingingCut::BeginPlay()
 		Seams.Add(World->SpawnActor<ARFESeam>(C + FVector(285, 240, 85), FRotator::ZeroRotator));
 	}
 
-	auto Skirl = [&](const TArray<FVector>& Route, float Delay)
+	SkyActor = World->SpawnActor<ARFESky>();
+
+	TArray<ARFEBurrow*> Holes;
+	for (const FVector2D& At : Burrows) { Holes.Add(World->SpawnActor<ARFEBurrow>(FVector(At, 0), FRotator(0, Holes.Num() * 37.f, 0))); }
+	auto At = [&](int32 Hole) { return Holes[Hole]->GetActorLocation(); };
+
+	auto Skirl = [&](int32 Hole, TArray<FVector> Rest, float Delay, const FVector& Cue = FVector::ZeroVector)
 	{
-		ARFESkirl* S = World->SpawnActor<ARFESkirl>(Route[0], FRotator(0, 180, 0));
-		S->SetRoute(Route, Delay);
+		Rest.Insert(At(Hole), 0);
+		ARFESkirl* S = World->SpawnActor<ARFESkirl>(At(Hole), FRotator(0, 180, 0));
+		S->SetBurrow(Holes[Hole]);
+		S->SetCue(Cue);
+		S->SetRoute(Rest, Delay);
 		Skirls.Add(S);
 	};
-	// Standing targets at 15, 30, 50 and 75 m from Reed's slit.
-	Skirl({ R + FVector(1800, -420, 0) }, 0);
-	Skirl({ R + FVector(3300, 330, 0) }, 0);
-	Skirl({ R + FVector(5300, -120, 0) }, 0);
-	Skirl({ R + FVector(7800, 200, 0) }, 0);
-	// Runners down the salt fan to Reed's wall.
-	Skirl({ R + FVector(8200, -900, 0), R + FVector(4600, 300, 0), R + FVector(2100, -520, 0), R + FVector(1100, -560, 0), R + FVector(470, -260, 0) }, 1.f);
-	Skirl({ R + FVector(9000, 300, 0), R + FVector(5200, -700, 0), R + FVector(2300, 200, 0), R + FVector(1050, 250, 0), R + FVector(470, 60, 0) }, 3.f);
-	Skirl({ R + FVector(8600, -300, 0), R + FVector(4000, -900, 0), R + FVector(1700, -900, 0), R + FVector(480, -120, 0) }, 6.f);
-	// Runners round Bell's blind bend.
-	Skirl({ B + FVector(4200, 1300, 0), B + FVector(2300, 1250, 0), B + FVector(1250, 1150, 0), B + FVector(700, 900, 0), B + FVector(470, 80, 0) }, 2.f);
-	Skirl({ B + FVector(4800, 1300, 0), B + FVector(2300, 1050, 0), B + FVector(1150, 1000, 0), B + FVector(480, -150, 0) }, 5.f);
+	for (int32 i = 0; i < 4; ++i) { Skirl(i, {}, 0.f); }
+	// Up the back of the fan ridge, over the saddle in a plume of salt and down the lane to Reed's wall.
+	const FVector Saddle(8900, -2750, 270);
+	Skirl(4, { FVector(8900, -2950, 0), R + FVector(4600, 300, 0), R + FVector(2100, -520, 0), R + FVector(1100, -560, 0), R + FVector(470, -260, 0) }, 1.f, Saddle);
+	Skirl(5, { FVector(8900, -2550, 0), R + FVector(5200, -700, 0), R + FVector(2300, 200, 0), R + FVector(1050, 250, 0), R + FVector(470, 60, 0) }, 4.5f, Saddle);
+	Skirl(4, { FVector(8900, -2700, 0), R + FVector(4000, -900, 0), R + FVector(1700, -900, 0), R + FVector(480, -120, 0) }, 9.f, Saddle);
+	// Out through the basalt cleft, round the blind bend and onto Bell.
+	const FVector Cleft(4150, 3500, 40);
+	Skirl(6, { FVector(4150, 3480, 0), B + FVector(2300, 1250, 0), B + FVector(1250, 1150, 0), B + FVector(700, 900, 0), B + FVector(470, 80, 0) }, 2.f, Cleft);
+	Skirl(7, { FVector(4150, 3560, 0), B + FVector(2300, 1050, 0), B + FVector(1150, 1000, 0), B + FVector(480, -150, 0) }, 7.f, Cleft);
 
-	auto Spitter = [&](const FVector& At)
+	for (int32 i = 8; i < 11; ++i)
 	{
-		Spitters.Add(World->SpawnActor<ARFESpitter>(At, FRotator(0, 180, 0)));
-	};
-	Spitter(R + FVector(4300, -850, 0));
-	Spitter(R + FVector(3500, 750, 0));
-	Spitter(B + FVector(1300, 1220, 0));
+		ARFESpitter* S = World->SpawnActor<ARFESpitter>(At(i), FRotator(0, 180, 0));
+		S->SetBurrow(Holes[i]);
+		Spitters.Add(S);
+	}
 }

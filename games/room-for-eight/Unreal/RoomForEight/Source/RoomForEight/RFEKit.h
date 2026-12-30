@@ -27,8 +27,12 @@ public:
 
 	/** Called by the soldier after movement and eyes, so every shot leaves from the current view. */
 	void Advance(float DeltaSeconds);
+	/** Swaps the tool in hand. Rounds, fuel and heat stay with the body, so a swap outside refills nothing. */
 	void Equip(ERFEKit InKind);
-	void Restock();
+	/** Everything a fresh soldier starts with, including a cold Kiln. */
+	void Issue();
+	/** A working bunker's supply: spare rounds and fuel. It leaves the magazine and the heat alone. */
+	void Resupply();
 	void Reload();
 	void Interrupt();
 
@@ -41,6 +45,13 @@ public:
 	float GetAimAlpha() const { return AimAlpha; }
 	int32 GetMagazine() const { return Magazine; }
 	int32 GetReserve() const { return Reserve; }
+	/** 0 to 1. */
+	float GetFuel() const;
+	bool IsSupplied() const { return bSupplied; }
+	/** No rounds or no fuel left, and nothing here to replace them. */
+	bool IsSpent() const;
+	/** Counts down after walking in short of supplies. */
+	float GetResupplyNote() const { return ResupplyNote; }
 	bool IsReloading() const { return ReloadLeft > 0.f; }
 	float GetReloadAlpha() const;
 	float GetHeat() const { return Heat; }
@@ -77,7 +88,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<ARFESeam> Seam;
 
 	ERFEKit Kind = ERFEKit::Tine;
-	int32 Magazine = 30, Reserve = 90;
+	int32 Magazine = 30, Reserve = 150;
+	float Fuel = 24.f, ResupplyNote = 0.f;
+	bool bSupplied = false;
 	float Cooldown = 0.f, ReloadLeft = 0.f, Bloom = 0.f, AimAlpha = 0.f, Heat = 0.f;
 	float BraceHeld = 0.f, FlameTick = 0.f, FlamePuff = 0.f, HitMark = 0.f, WeldPuff = 0.f;
 	bool bOverheated = false, bVenting = false, bFlaming = false, bWelding = false, bHingeMark = false, bDryClick = false, bBraced = false;

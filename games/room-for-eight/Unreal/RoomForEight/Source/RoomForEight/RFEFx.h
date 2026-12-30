@@ -6,6 +6,8 @@
 
 class UStaticMesh;
 class UStaticMeshComponent;
+class UInstancedStaticMeshComponent;
+class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class USoundBase;
 class UPointLightComponent;
@@ -28,18 +30,24 @@ namespace RFEColor
 
 enum class ERFEShape : uint8 { Cube, Sphere, Cylinder, Cone };
 
-/** Engine primitive meshes and tinted material instances for graybox parts. */
+/** Generated meshes and materials, plus engine primitives for collision and small moving parts. */
 namespace RFEParts
 {
 	UStaticMesh* Mesh(ERFEShape Shape);
-	/** Grain adds world-space mottling, for things that never move. */
-	UMaterialInstanceDynamic* Material(UObject* Outer, const FLinearColor& Color, float Glow = 0.f, float Grain = 0.f, float Roughness = 0.8f);
+	/** A mesh from Tools/make_art.py, with its own materials. Solid uses the mesh's triangles. */
+	UStaticMeshComponent* Asset(AActor* Owner, USceneComponent* Parent, const TCHAR* Name, const FVector& Location,
+		const FRotator& Rotation = FRotator::ZeroRotator, const FVector& Scale = FVector::OneVector, bool bSolid = false);
+	UMaterialInterface* Skin(const TCHAR* Name);
+	/** A flat tinted material that can glow. */
+	UMaterialInstanceDynamic* Material(UObject* Outer, const FLinearColor& Color, float Glow = 0.f, float Roughness = 0.8f);
 	/** A 100 cm primitive scaled to Size. Collision is off unless bSolid. */
 	UStaticMeshComponent* Add(AActor* Owner, USceneComponent* Parent, ERFEShape Shape, const FVector& Location, const FVector& Size,
-		const FRotator& Rotation, UMaterialInstanceDynamic* Material, bool bSolid = false);
+		const FRotator& Rotation, UMaterialInterface* Material, bool bSolid = false);
+	/** Camera-facing sprites. Custom data is red, green, blue, opacity and a random picture index. */
+	UInstancedStaticMeshComponent* Sprites(AActor* Owner, const TCHAR* Material, int32 Count);
 }
 
-/** Pooled placeholder particles, tracers, flashes and one-shot sounds. */
+/** Pooled smoke, fire, sparks, chips, spent cases, tracers, light flashes and one-shot sounds. */
 UCLASS(NotPlaceable)
 class ARFEFx : public AActor
 {
@@ -52,7 +60,14 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	void Puff(const FVector& Location, const FVector& Velocity, float StartSize, float EndSize, float Life, const FLinearColor& Color, float Glow, float Gravity = 0.f);
+	/** Soft and lit by its colour. Alpha is the opacity at its thickest. */
+	void Smoke(const FVector& Location, const FVector& Velocity, float StartSize, float EndSize, float Life, const FLinearColor& Color, float Alpha);
+	/** Adds light. White hot when young, orange as it cools. */
+	void Fire(const FVector& Location, const FVector& Velocity, float StartSize, float EndSize, float Life, float Glow);
+	void Spark(const FVector& Location, const FVector& Velocity, float Size, float Life, const FLinearColor& Color, float Glow, float Gravity = 700.f);
+	void Chip(const FVector& Location, const FVector& Velocity, float Size, float Life, const FLinearColor& Color);
+	/** Brass that bounces on the floor at this height and lies there. */
+	void Case(const FVector& Location, const FVector& Velocity, float Floor);
 	void Streak(const FVector& From, const FVector& To, float Width, float Life, const FLinearColor& Color, float Glow);
 	void Impact(const FVector& Location, const FVector& Normal, const FLinearColor& Color, int32 Count = 5);
 	void Flash(const FVector& Location, const FLinearColor& Color, float Intensity, float Life);
@@ -62,20 +77,36 @@ public:
 	static void Play2D(const UObject* Context, const TCHAR* Name, float Volume = 1.f, float Pitch = 1.f);
 
 private:
-	struct FParticle
+	struct FSprite
 	{
-		FVector Velocity = FVector::ZeroVector;
-		float Age = 0.f, Life = 0.f, StartSize = 0.f, EndSize = 0.f, Gravity = 0.f;
-		bool bStreak = false;
-		FVector StreakScale = FVector::OneVector;
+		FVector At = FVector::ZeroVector, Velocity = FVector::ZeroVector;
+		FLinearColor Color = FLinearColor::White;
+		float Age = 0.f, Life = 0.f, StartSize = 0.f, EndSize = 0.f, Alpha = 1.f, Gravity = 0.f, Spin = 0.f, Turn = 0.f, Seed = 0.f;
+		/** Smoke swells in, fire cools through orange, sparks stretch along their path. */
+		enum class EKind : uint8 { Smoke, Fire, Spark } Kind = EKind::Smoke;
 	};
+	struct FSolid
+	{
+		FVector Velocity = FVector::ZeroVector, Scale = FVector::OneVector;
+		FRotator Tumble = FRotator::ZeroRotator;
+		float Age = 0.f, Life = 0.f, Floor = -100000.f;
+		bool bStreak = false;
+	};
+	struct FCloud { TArray<FSprite> Live; int32 Shown = 0; };
 
-	int32 Take(ERFEShape Shape, const FLinearColor& Color, float Glow);
+	FSprite& NewSprite(FCloud& Cloud);
+	void DrawCloud(FCloud& Cloud, UInstancedStaticMeshComponent* Out, const FVector& Eye, float DeltaSeconds);
+	int32 TakeSolid(UStaticMesh* Mesh, const FLinearColor& Color, float Glow);
 
+	FCloud Smokes, Glows;
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> SmokeDraw;
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> GlowDraw;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Pool;
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Mids;
 	UPROPERTY(Transient) TArray<TObjectPtr<UPointLightComponent>> Lights;
-	TArray<FParticle> Particles;
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> ChipMesh;
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> CaseMesh;
+	TArray<FSolid> Solids;
 	TArray<float> LightAge, LightLife, LightPeak;
 	int32 Next = 0, NextLight = 0;
 };

@@ -42,6 +42,10 @@ private:
 	void AddMovement();
 	void AddCombat();
 	void AddTools();
+	void AddSorties();
+	void AddArrivals();
+	void AddFights();
+	void AddFrames();
 	void AddShots();
 	void Check(const FString& Name, TFunction<EResult(float)> Run, float Limit = 20.f);
 	void Shot(const FString& Name, TFunction<void()> Pose, float Settle = 1.2f);
@@ -73,5 +77,11 @@ private:
 	float Time = 0.f, Warmup = 1.f;
 	float A = 0.f, B = 0.f, C = 0.f;
 	FVector Mark = FVector::ZeroVector;
+	TArray<FVector> LastAt;
+	TArray<uint8> LastPhase;
+	TArray<float> Times;
+	double LastTick = 0.0;
+	TArray<FString> Kept;
+	int32 FightShots = 0, FightHits = 0, FightReloads = 0;
 	bool bShots = false, bFresh = true, bTaken = false;
 };

@@ -11,6 +11,61 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
+namespace
+{
+	constexpr int32 PleatCount = 9;
+	/** Deep enough to hide a folded body under the crust plates. */
+	constexpr float PitDepth = 260.f;
+}
+
+// Burrow
+
+ARFEBurrow::ARFEBurrow()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+void ARFEBurrow::BeginPlay()
+{
+	Super::BeginPlay();
+	RFEParts::Asset(this, RootComponent, TEXT("SM_Burrow"), FVector::ZeroVector);
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const FRotator Turn(0, i * 60.f, 0);
+		Plates.Add(RFEParts::Asset(this, RootComponent, TEXT("SM_BurrowPlate"), Turn.RotateVector(FVector(Radius, 0, 0)), Turn));
+	}
+}
+
+void ARFEBurrow::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const float Before = Open;
+	Open = FMath::FInterpTo(Open, Wanted, DeltaSeconds, Wanted > 0.f ? 7.f : 2.2f);
+	Wanted = 0.f;
+	if (Before < 0.03f && Open >= 0.03f) { ARFEFx::Play(this, TEXT("S_Crust"), GetActorLocation(), 1.f, FMath::FRandRange(0.9f, 1.1f)); }
+	if (FMath::Abs(Open - Before) < 0.0005f) { return; }
+	for (int32 i = 0; i < Plates.Num(); ++i)
+	{
+		// Each plate has its own hinge angle and starts a little after its neighbour.
+		const float Lag = FMath::Clamp(Open * 1.25f - (i % 3) * 0.08f, 0.f, 1.f);
+		Plates[i]->SetRelativeRotation(FQuat(FRotator(0, i * 60.f, 0)) * FQuat(FRotator(-(96.f + 11.f * ((i * 5) % 3)) * Lag, 0, 0)));
+	}
+	Shed += DeltaSeconds * (Open - Before > 0.f ? 45.f : 0.f);
+	while (Shed > 1.f)
+	{
+		Shed -= 1.f;
+		if (ARFEFx* Fx = ARFEFx::Get(this))
+		{
+			const FVector Out = FRotator(0, FMath::FRand() * 360.f, 0).Vector();
+			Fx->Smoke(GetActorLocation() + Out * Radius * 0.8f + FVector(0, 0, 15), Out * 90.f + FVector(0, 0, 150), 50.f, 230.f, FMath::FRandRange(1.f, 1.9f), RFEColor::Salt(), 0.4f);
+			Fx->Chip(GetActorLocation() + Out * Radius * 0.6f, Out * 150.f + FVector(0, 0, FMath::FRandRange(220.f, 480.f)), FMath::FRandRange(4.f, 13.f), 1.1f, RFEColor::Salt());
+		}
+	}
+}
+
+// Shared body
+
 ARFETarget::ARFETarget()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -43,16 +98,14 @@ void ARFETarget::BuildHitVolumes(const FVector& BodyExtent, const FVector& BodyA
 
 void ARFETarget::BuildSail(const FVector& Pivot, float Length)
 {
-	PleatLength = Length;
-	SailMid = RFEParts::Material(this, RFEColor::Coral(), 0.4f);
-	for (int32 i = 0; i < 7; ++i)
+	for (int32 i = 0; i < PleatCount; ++i)
 	{
-		USceneComponent* Root = NewObject<USceneComponent>(this);
-		Root->SetupAttachment(Figure);
-		Root->SetRelativeLocation(Pivot);
-		Root->RegisterComponent();
-		const float L = Length * (1.f - 0.05f * FMath::Abs(i - 3));
-		Pleats.Add(RFEParts::Add(this, Root, ERFEShape::Cube, FVector(0, 0, L * 0.5f), FVector(5.f, L * 0.2f, L), FRotator::ZeroRotator, SailMid));
+		const float Side = (i - (PleatCount - 1) * 0.5f) / ((PleatCount - 1) * 0.5f);
+		const float L = Length * (1.f - 0.16f * FMath::Square(Side));
+		UStaticMeshComponent* Pleat = RFEParts::Asset(this, Figure, TEXT("SM_SailPleat"), Pivot, FRotator::ZeroRotator, FVector(L / 100.f));
+		if (!SailMid) { SailMid = Pleat->CreateDynamicMaterialInstance(0); }
+		Pleat->SetMaterial(0, SailMid);
+		Pleats.Add(Pleat);
 	}
 	SetSail(0.f);
 }
@@ -61,11 +114,11 @@ void ARFETarget::SetSail(float Open)
 {
 	for (int32 i = 0; i < Pleats.Num(); ++i)
 	{
-		const float Side = (i - 3) / 3.f;
-		// Closed pleats lie back along the shell. Open pleats stand and spread.
-		Pleats[i]->GetAttachParent()->SetRelativeRotation(FRotator(FMath::Lerp(72.f, 8.f, Open), 0.f, Side * FMath::Lerp(5.f, 68.f, Open)));
+		const float Side = (i - (PleatCount - 1) * 0.5f) / ((PleatCount - 1) * 0.5f);
+		// Closed pleats lie back along the shell. Open pleats stand and spread into one fan.
+		Pleats[i]->SetRelativeRotation(FRotator(FMath::Lerp(76.f, 14.f + 9.f * FMath::Abs(Side), Open), 0.f, Side * FMath::Lerp(6.f, 76.f, Open)));
 	}
-	if (SailMid) { SailMid->SetScalarParameterValue(TEXT("Glow"), FMath::Lerp(0.1f, 0.9f, Open)); }
+	if (SailMid) { SailMid->SetScalarParameterValue(TEXT("Glow"), FMath::Lerp(0.25f, 1.f, Open)); }
 }
 
 bool ARFETarget::IsHinge(const UPrimitiveComponent* Component) const { return Component && Component == Hinge; }
@@ -80,13 +133,16 @@ float ARFETarget::ApplyHit(float Damage, bool bHinge)
 	if (Health <= 0.f)
 	{
 		Health = 0.f;
-		DownTime = 0.f;
 		BurnLeft = 0.f;
-		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Hinge->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Phase = EPhase::Broken;
+		PhaseTime = 0.f;
+		SetHittable(false);
 		ARFEFx::Play(this, TEXT("S_Break"), Center(), 0.9f, FMath::FRandRange(0.92f, 1.08f));
-		if (ARFEFx* Fx = ARFEFx::Get(this)) { Fx->Impact(Center(), FVector::UpVector, RFEColor::Coral(), 12); }
-		OnBroken();
+		if (ARFEFx* Fx = ARFEFx::Get(this))
+		{
+			Fx->Impact(Center(), FVector::UpVector, RFEColor::Coral(), 9);
+			for (int32 i = 0; i < 8; ++i) { Fx->Chip(Center(), FMath::VRand() * 260.f + FVector(0, 0, 260), FMath::FRandRange(4.f, 11.f), 1.2f, RFEColor::Basalt()); }
+		}
 	}
 	return Dealt;
 }
@@ -96,16 +152,60 @@ void ARFETarget::Ignite(float PerSecond, float Seconds)
 	if (IsUp()) { BurnRate = PerSecond; BurnLeft = Seconds; }
 }
 
-void ARFETarget::Revive()
+void ARFETarget::SetHittable(bool bOn)
 {
-	Health = MaxHealth();
+	Body->SetCollisionEnabled(bOn ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+	Hinge->SetCollisionEnabled(bOn ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+}
+
+float ARFETarget::GroundZ(const FVector& At) const
+{
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(RFEGround), false, this);
+	return GetWorld()->LineTraceSingleByObjectType(Hit, FVector(At.X, At.Y, At.Z + Depth + 160.f), FVector(At.X, At.Y, At.Z + Depth - 500.f), FCollisionObjectQueryParams(ECC_WorldStatic), Params) ? Hit.ImpactPoint.Z : 0.f;
+}
+
+void ARFETarget::SetDepth(float NewDepth)
+{
+	AddActorWorldOffset(FVector(0, 0, Depth - NewDepth));
+	Depth = NewDepth;
+}
+
+void ARFETarget::Dust(float DeltaSeconds, float PerSecond, float Size)
+{
+	DustDebt += DeltaSeconds * PerSecond;
+	while (DustDebt > 1.f)
+	{
+		DustDebt -= 1.f;
+		if (ARFEFx* Fx = ARFEFx::Get(this))
+		{
+			const FVector Side = FRotator(0, FMath::FRand() * 360.f, 0).Vector();
+			Fx->Smoke(GetActorLocation() + FVector(0, 0, Depth + 12.f) + Side * 40.f, Side * 45.f + FVector(0, 0, FMath::FRandRange(30.f, 90.f)), Size * 0.35f, Size, FMath::FRandRange(0.8f, 1.7f), RFEColor::Salt(), 0.3f);
+		}
+	}
+}
+
+void ARFETarget::Restart()
+{
+	Depth = 0.f;
 	BurnLeft = 0.f;
-	Body->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	Hinge->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	Figure->SetVisibility(true, true);
-	Figure->SetRelativeScale3D(FVector::OneVector);
+	PhaseTime = 0.f;
+	SetActorLocation(Post());
 	Figure->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
-	OnRevived();
+	const bool bUp = StartsUp();
+	Phase = bUp ? EPhase::Active : EPhase::Under;
+	Health = bUp ? MaxHealth() : 0.f;
+	UnderFor = StartDelay();
+	SetHittable(bUp);
+	Figure->SetVisibility(bUp, true);
+	if (bUp) { OnArrived(); } else { SetDepth(PitDepth); }
+}
+
+void ARFETarget::Leave()
+{
+	Phase = EPhase::Leaving;
+	PhaseTime = 0.f;
+	ARFEFx::Play(this, TEXT("S_Crust"), GetActorLocation(), 0.7f, 0.8f);
 }
 
 void ARFETarget::Tick(float DeltaSeconds)
@@ -113,17 +213,36 @@ void ARFETarget::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (!Body) { return; }
 	HitGlow = FMath::Max(0.f, HitGlow - DeltaSeconds * 7.f);
-	if (BodyMid) { BodyMid->SetScalarParameterValue(TEXT("Glow"), HitGlow * 3.f); }
+	if (BodyMid) { BodyMid->SetScalarParameterValue(TEXT("Glow"), HitGlow * 1.5f); }
+	const URFETuning& T = URFETuning::Get();
+	PhaseTime += DeltaSeconds;
 
-	if (!IsUp())
+	if (Phase == EPhase::Under)
 	{
-		DownTime += DeltaSeconds;
-		const float Fold = FMath::Clamp(DownTime / 0.35f, 0.f, 1.f);
-		Figure->SetRelativeScale3D(FVector(1.f, 1.f, FMath::Lerp(1.f, 0.18f, Fold)));
-		Figure->SetRelativeRotation(FRotator(0.f, 0.f, 25.f * Fold));
-		SetSail(0.f);
-		if (DownTime > 1.4f) { Figure->SetVisibility(false, true); }
-		if (DownTime > URFETuning::Get().TargetReturnTime) { Revive(); }
+		if (PhaseTime < UnderFor || (Burrow && !Burrow->IsClosed())) { return; }
+		// Out of sight below closed plates, so this is the one place it may move.
+		Depth = 0.f;
+		SetActorLocation(Post());
+		SetDepth(PitDepth);
+		Health = MaxHealth();
+		Phase = EPhase::Emerging;
+		PhaseTime = 0.f;
+		OnArrived();
+		Figure->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
+		Figure->SetVisibility(true, true);
+		SetHittable(true);
+	}
+	if (Phase == EPhase::Broken)
+	{
+		// Fold, lie still, then settle into the salt.
+		constexpr float Lie = 1.6f, Sink = 2.2f;
+		PoseUnder(DeltaSeconds, 1.f - FMath::Clamp(PhaseTime / 0.35f, 0.f, 1.f));
+		if (PhaseTime > Lie)
+		{
+			SetDepth(FMath::Max(Depth, FMath::Square(FMath::Clamp((PhaseTime - Lie) / Sink, 0.f, 1.f)) * PitDepth));
+			if (Depth < 110.f) { Dust(DeltaSeconds, 14.f, 130.f); }
+		}
+		if (PhaseTime > Lie + Sink) { Phase = EPhase::Under; PhaseTime = 0.f; UnderFor = T.TargetReturnTime; Figure->SetVisibility(false, true); }
 		return;
 	}
 	if (BurnLeft > 0.f)
@@ -132,14 +251,40 @@ void ARFETarget::Tick(float DeltaSeconds)
 		BurnPuff -= DeltaSeconds;
 		if (BurnPuff <= 0.f)
 		{
-			BurnPuff = 0.07f;
+			BurnPuff = 0.05f;
 			if (ARFEFx* Fx = ARFEFx::Get(this))
 			{
-				Fx->Puff(Center() + FMath::VRand() * 35.f, FVector(0, 0, 160.f), 18.f, 4.f, 0.4f, RFEColor::Amber(), 5.f);
+				Fx->Fire(Center() + FMath::VRand() * 35.f, FVector(0, 0, 170.f), 55.f, 20.f, 0.4f, 1.2f);
+				Fx->Smoke(Center() + FVector(0, 0, 50), FVector(0, 0, 200.f), 30.f, 120.f, 0.9f, FLinearColor(0.05f, 0.05f, 0.055f), 0.3f);
 			}
 		}
 		ApplyHit(BurnRate * DeltaSeconds, false);
 		if (!IsUp()) { return; }
+	}
+	if (Phase == EPhase::Emerging)
+	{
+		if (Burrow && PhaseTime < T.EmergeTime * 0.95f) { Burrow->HoldOpen(); }
+		const float A = FMath::Clamp((PhaseTime / T.EmergeTime - 0.25f) / 0.75f, 0.f, 1.f);
+		SetDepth(PitDepth * (1.f - FMath::InterpEaseInOut(0.f, 1.f, A, 1.7f)));
+		PoseUnder(DeltaSeconds, A);
+		if (A >= 1.f) { Phase = EPhase::Active; PhaseTime = 0.f; }
+		return;
+	}
+	if (Phase == EPhase::Leaving)
+	{
+		const float A = FMath::Clamp(PhaseTime / T.DigInTime, 0.f, 1.f);
+		SetDepth(PitDepth * FMath::Square(A));
+		PoseUnder(DeltaSeconds, 1.f - A);
+		if (Depth < 150.f) { Dust(DeltaSeconds, 40.f, 170.f); }
+		if (A >= 1.f)
+		{
+			Phase = EPhase::Under;
+			PhaseTime = Health = 0.f;
+			UnderFor = T.TargetReturnTime;
+			SetHittable(false);
+			Figure->SetVisibility(false, true);
+		}
+		return;
 	}
 	TickUp(DeltaSeconds);
 }
@@ -148,47 +293,87 @@ void ARFETarget::Tick(float DeltaSeconds)
 
 float ARFESkirl::MaxHealth() const { return URFETuning::Get().SkirlHealth; }
 
+namespace
+{
+	constexpr float ThighLength = 74.f, ShinLength = 118.f;
+}
+
 void ARFESkirl::BeginPlay()
 {
 	Super::BeginPlay();
-	BodyMid = RFEParts::Material(this, RFEColor::Basalt(), 0.f, 0.f, 0.45f);
-	RFEParts::Add(this, Figure, ERFEShape::Sphere, FVector(0, 0, 78), FVector(120, 44, 40), FRotator(-8, 0, 0), BodyMid);
-	RFEParts::Add(this, Figure, ERFEShape::Cone, FVector(66, 0, 64), FVector(30, 30, 62), FRotator(-108, 0, 0), BodyMid);
-	RFEParts::Add(this, Figure, ERFEShape::Cone, FVector(-78, 0, 96), FVector(14, 14, 90), FRotator(58, 0, 0), BodyMid);
-	RFEParts::Add(this, Figure, ERFEShape::Sphere, FVector(-8, 0, 101), FVector(26), FRotator::ZeroRotator, RFEParts::Material(this, FLinearColor(1.f, 0.93f, 0.8f), 1.6f));
+	UStaticMeshComponent* Shell = RFEParts::Asset(this, Figure, TEXT("SM_SkirlBody"), FVector(0, 0, 78));
+	BodyMid = Shell->CreateDynamicMaterialInstance(0);
 	for (int32 i = 0; i < 4; ++i)
 	{
-		USceneComponent* Hip = NewObject<USceneComponent>(this);
-		Hip->SetupAttachment(Figure);
-		Hip->SetRelativeLocation(FVector(i < 2 ? 32.f : -28.f, i % 2 ? 18.f : -18.f, 78.f));
-		Hip->RegisterComponent();
-		const float Out = i % 2 ? 1.f : -1.f;
-		RFEParts::Add(this, Hip, ERFEShape::Cube, FVector(0, Out * 26.f, 14.f), FVector(7, 62, 7), FRotator(0, 0, Out * -32.f), BodyMid);
-		RFEParts::Add(this, Hip, ERFEShape::Cube, FVector(0, Out * 62.f, -26.f), FVector(6, 6, 108), FRotator(0, 0, Out * 14.f), BodyMid);
-		Legs.Add(Hip);
+		const float Front = i < 2 ? 1.f : -1.f, Out = i % 2 ? 1.f : -1.f;
+		FLimb L;
+		L.Hip = FVector(Front > 0.f ? 34.f : -26.f, Out * 17.f, 80.f);
+		L.Rest = FVector(Front > 0.f ? 82.f : -72.f, Out * 92.f, 0.f);
+		L.Phase = (i == 0 || i == 3) ? 0.f : 0.5f;
+		L.Thigh = RFEParts::Asset(this, Figure, TEXT("SM_SkirlThigh"), FVector::ZeroVector);
+		L.Shin = RFEParts::Asset(this, Figure, TEXT("SM_SkirlShin"), FVector::ZeroVector);
+		for (UStaticMeshComponent* Part : { L.Thigh.Get(), L.Shin.Get() }) { Part->SetMaterial(0, BodyMid); LegParts.Add(Part); }
+		Limbs.Add(L);
 	}
-	BuildSail(FVector(-8, 0, 92), 105.f);
+	BuildSail(FVector(-10, 0, 96), 138.f);
 	BuildHitVolumes(FVector(62, 24, 24), FVector(4, 0, 76), 15.f, FVector(-8, 0, 103));
-	Revive();
+	PoseLegs(0.f, 0.f);
+}
+
+/** Two bone legs. Feet plant on the salt and push back, then swing high and forward. */
+void ARFESkirl::PoseLegs(float Reach, float Fold)
+{
+	for (const FLimb& L : Limbs)
+	{
+		const float T = FMath::Frac(Stride + L.Phase);
+		const float Swing = T < 0.55f ? 1.f - 2.f * T / 0.55f : -1.f + 2.f * (T - 0.55f) / 0.45f;
+		const float Lift = T < 0.55f ? 0.f : FMath::Sin((T - 0.55f) / 0.45f * PI);
+		FVector Foot = L.Rest + FVector(Swing * Reach, 0, Lift * Reach * 0.75f) - FVector(0, 0, Figure->GetRelativeLocation().Z);
+		// Folded legs tuck in tight, for the burrow and for a broken body.
+		Foot = FMath::Lerp(Foot, FVector(L.Hip.X * 1.3f, L.Hip.Y * 2.2f, 24.f), Fold);
+		const FVector To = Foot - L.Hip;
+		const float D = FMath::Clamp(static_cast<float>(To.Size()), ShinLength - ThighLength + 4.f, ShinLength + ThighLength - 4.f);
+		const FVector Dir = To.GetSafeNormal();
+		const float Along = (D * D + ThighLength * ThighLength - ShinLength * ShinLength) / (2.f * D);
+		const float Side = FMath::Sqrt(FMath::Max(0.f, ThighLength * ThighLength - Along * Along));
+		const FVector Pole = FVector(0, FMath::Sign(L.Hip.Y) * 0.35f, 1.f);
+		const FVector Knee = L.Hip + Dir * Along + (Pole - Dir * FVector::DotProduct(Pole, Dir)).GetSafeNormal() * Side;
+		L.Thigh->SetRelativeLocationAndRotation(L.Hip, FRotationMatrix::MakeFromXZ(Knee - L.Hip, FVector::UpVector).Rotator());
+		L.Shin->SetRelativeLocationAndRotation(Knee, FRotationMatrix::MakeFromXZ(L.Hip + Dir * D - Knee, FVector(L.Hip.X, L.Hip.Y, 0)).Rotator());
+	}
 }
 
 void ARFESkirl::SetRoute(const TArray<FVector>& InRoute, float StartDelay)
 {
 	Route = InRoute;
-	OnRevived();
-	Wait = StartDelay;
+	Delay = StartDelay;
+	Restart();
 }
 
-void ARFESkirl::OnRevived()
+void ARFESkirl::OnArrived()
 {
 	Leg = 1;
-	Wait = 0.f;
+	Wait = Run = 0.f;
 	Open = 0.f;
-	if (Route.Num() > 0) { SetActorLocation(Route[0]); }
 	if (Route.Num() > 1) { SetActorRotation((Route[1] - Route[0]).GetSafeNormal2D().Rotation()); }
 }
 
-void ARFESkirl::OnBroken() {}
+void ARFESkirl::PoseUnder(float DeltaSeconds, float Alpha)
+{
+	Open = FMath::FInterpTo(Open, 0.f, DeltaSeconds, 8.f);
+	SetSail(Open);
+	Stride += DeltaSeconds * 1.6f;
+	if (Phase == EPhase::Broken)
+	{
+		Figure->SetRelativeLocationAndRotation(FVector(0, 0, -46.f * (1.f - Alpha)), FRotator(-6.f * (1.f - Alpha), 0, 24.f * (1.f - Alpha)));
+		PoseLegs(0.f, (1.f - Alpha) * 0.8f);
+		return;
+	}
+	// Nose up on the way out, nose down on the way in.
+	const float Steep = 1.f - FMath::Square(Alpha);
+	Figure->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator((Phase == EPhase::Emerging ? 62.f : -50.f) * Steep, 0, 0));
+	PoseLegs(22.f, FMath::Clamp(Steep * 1.4f, 0.f, 1.f));
+}
 
 void ARFESkirl::TickUp(float DeltaSeconds)
 {
@@ -202,36 +387,47 @@ void ARFESkirl::TickUp(float DeltaSeconds)
 	else if (Wait > 0.f)
 	{
 		Wait -= DeltaSeconds;
-		Target = Leg >= Route.Num() ? 1.f : 0.f;
-		if (Wait <= 0.f && Leg >= Route.Num()) { OnRevived(); }
+		Target = 1.f;
+		if (Wait <= 0.f) { Leave(); return; }
 	}
 	else if (Leg < Route.Num())
 	{
 		bRunning = true;
-		const FVector To = Route[Leg] - GetActorLocation();
+		FVector At = GetActorLocation();
+		const FVector To = (Route[Leg] - At) * FVector(1, 1, 0);
 		const float Step = URFETuning::Get().SkirlSpeed * DeltaSeconds;
-		if (To.Size() <= Step)
-		{
-			SetActorLocation(Route[Leg]);
-			if (++Leg >= Route.Num()) { Wait = 3.f; }
-		}
-		else
-		{
-			SetActorLocation(GetActorLocation() + To.GetSafeNormal() * Step);
-			SetActorRotation(FMath::RInterpTo(GetActorRotation(), To.GetSafeNormal2D().Rotation(), DeltaSeconds, 9.f));
-		}
+		At += To.GetSafeNormal() * FMath::Min(Step, static_cast<float>(To.Size()));
+		// Reads the ground a stride ahead, so it climbs onto cover instead of popping up when it arrives.
+		const float Floor = FMath::Max(GroundZ(At), GroundZ(At + To.GetSafeNormal() * 170.f));
+		At.Z += FMath::Clamp(FMath::FInterpTo(At.Z, Floor, DeltaSeconds, 18.f) - At.Z, -520.f * DeltaSeconds, 520.f * DeltaSeconds);
+		SetActorLocation(At);
+		if (To.Size() <= Step) { if (++Leg >= Route.Num()) { Wait = 3.f; } }
+		else { SetActorRotation(FMath::RInterpTo(GetActorRotation(), To.Rotation(), DeltaSeconds, 9.f)); }
 		// The sail lifts on the last stretch, just before the leap.
-		Target = (Leg >= Route.Num() - 1 && FVector::Dist(GetActorLocation(), Route.Last()) < 900.f) ? 1.f : 0.25f;
+		Target = (Leg >= Route.Num() - 1 && FVector::Dist2D(At, Route.Last()) < 900.f) ? 1.f : 0.3f;
+		if (!Cue.IsZero() && Leg <= 2)
+		{
+			// The plume climbs over the crest a moment before the runner does.
+			CuePuff += DeltaSeconds;
+			ARFEFx* Fx = ARFEFx::Get(this);
+			while (CuePuff > 0.08f)
+			{
+				CuePuff -= 0.08f;
+				if (Fx && FVector::DistSquared2D(At, Cue) < FMath::Square(1300.f))
+				{
+					Fx->Smoke(Cue + FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-320.f, 320.f), 20.f), FVector(-140.f, FMath::FRandRange(-60.f, 60.f), FMath::FRandRange(120.f, 240.f)), 130.f, 620.f, FMath::FRandRange(1.6f, 2.8f), RFEColor::Salt(), 0.32f);
+				}
+			}
+		}
+		Dust(DeltaSeconds, 16.f, 150.f);
 	}
+	Run = FMath::FInterpTo(Run, bRunning ? 1.f : 0.f, DeltaSeconds, 8.f);
 	Open = FMath::FInterpTo(Open, Target, DeltaSeconds, 7.f);
 	SetSail(Open);
-	Stride += DeltaSeconds * (bRunning ? 17.f : 1.5f);
-	for (int32 i = 0; i < Legs.Num(); ++i)
-	{
-		const float Phase = Stride + (i == 0 || i == 3 ? 0.f : PI);
-		Legs[i]->SetRelativeRotation(FRotator(FMath::Sin(Phase) * (bRunning ? 30.f : 3.f), 0.f, 0.f));
-	}
-	Figure->SetRelativeLocation(FVector(0, 0, bRunning ? FMath::Abs(FMath::Sin(Stride)) * 9.f : 0.f));
+	Stride += DeltaSeconds * FMath::Lerp(0.25f, 3.3f, Run);
+	const float Beat = Stride * 2.f * PI * 2.f;
+	Figure->SetRelativeLocationAndRotation(FVector(0, 0, FMath::Lerp(2.f * FMath::Sin(Stride * 2.f), 5.f * FMath::Sin(Beat) - 6.f, Run)), FRotator(FMath::Lerp(4.f * Open, -5.f + 2.f * FMath::Cos(Beat), Run), 0, 2.5f * Run * FMath::Sin(Beat * 0.5f)));
+	PoseLegs(FMath::Lerp(3.f, 58.f, Run), 0.f);
 }
 
 // Spitter
@@ -242,23 +438,25 @@ FVector ARFESpitter::Muzzle() const { return GetActorLocation() + FVector(0, 0, 
 void ARFESpitter::BeginPlay()
 {
 	Super::BeginPlay();
-	BodyMid = RFEParts::Material(this, RFEColor::Basalt(), 0.f, 0.f, 0.45f);
-	for (int32 i = 0; i < 3; ++i)
-	{
-		const FRotator Spread(0, i * 120.f, 0);
-		RFEParts::Add(this, Figure, ERFEShape::Cube, Spread.RotateVector(FVector(45, 0, 75)), FVector(12, 12, 175), FRotator(28, i * 120.f, 0), BodyMid);
-	}
-	RFEParts::Add(this, Figure, ERFEShape::Sphere, FVector(0, 0, 185), FVector(70, 70, 95), FRotator::ZeroRotator, BodyMid);
-	RFEParts::Add(this, Figure, ERFEShape::Sphere, FVector(0, 0, 215), FVector(44), FRotator::ZeroRotator, RFEParts::Material(this, FLinearColor(1.f, 0.93f, 0.8f), 2.f));
-	BuildSail(FVector(0, 0, 205), 170.f);
+	Home = GetActorLocation();
+	UStaticMeshComponent* Shell = RFEParts::Asset(this, Figure, TEXT("SM_Spitter"), FVector::ZeroVector);
+	BodyMid = Shell->CreateDynamicMaterialInstance(0);
+	BuildSail(FVector(-6, 0, 208), 190.f);
 	BuildHitVolumes(FVector(32, 32, 48), FVector(0, 0, 178), 26.f, FVector(0, 0, 220));
-	Revive();
+	Restart();
 }
 
-void ARFESpitter::OnRevived()
+void ARFESpitter::OnArrived()
 {
 	Windup = -1.f;
 	Rest = FMath::FRandRange(2.f, 4.f);
+}
+
+void ARFESpitter::PoseUnder(float DeltaSeconds, float Alpha)
+{
+	SetSail(0.f);
+	Windup = -1.f;
+	if (Phase == EPhase::Broken) { Figure->SetRelativeLocationAndRotation(FVector(0, 0, -20.f * (1.f - Alpha)), FRotator(0, 0, 78.f * FMath::Square(1.f - Alpha))); }
 }
 
 bool ARFESpitter::CanHit(const ARFESoldier& Soldier, FVector& OutAim) const
@@ -317,6 +515,8 @@ void ARFESpitter::TickUp(float DeltaSeconds)
 		return;
 	}
 	SetSail(0.f);
+	Breath += DeltaSeconds;
+	Figure->SetRelativeRotation(FRotator(1.2f * FMath::Sin(Breath * 1.3f), 0, 0.8f * FMath::Cos(Breath * 0.9f)));
 	Rest = FMath::Max(0.f, Rest - DeltaSeconds);
 	if (Rest <= 0.f && bSees && Game->IsIncomingFireOn())
 	{
@@ -336,7 +536,7 @@ ARFESpike::ARFESpike()
 void ARFESpike::BeginPlay()
 {
 	Super::BeginPlay();
-	RFEParts::Add(this, RootComponent, ERFEShape::Cone, FVector::ZeroVector, FVector(9, 9, 75), FRotator(-90, 0, 0), RFEParts::Material(this, RFEColor::Coral(), 7.f));
+	RFEParts::Asset(this, RootComponent, TEXT("SM_Spike"), FVector::ZeroVector);
 }
 
 void ARFESpike::Tick(float DeltaSeconds)

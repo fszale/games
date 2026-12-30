@@ -1,6 +1,6 @@
-"""Generates the placeholder materials, sounds and map for the firing lane.
+"""Builds every material, mesh asset, sound and the map from generated files.
 
-Run it with the project closed. Materials need a renderer, so NullRHI will not do:
+Run Tools/make_art.py first, then this with the project closed. Materials need a renderer, so NullRHI will not do:
   UnrealEditor-Cmd.exe RoomForEight.uproject -ExecutePythonScript=Tools/make_content.py -unattended -RenderOffscreen -NoSound
 Every sound is synthesised here from noise and sine waves. Nothing is sampled or downloaded.
 """
@@ -19,56 +19,343 @@ library = unreal.EditorAssetLibrary
 edit = unreal.MaterialEditingLibrary
 
 
-def material(name, grain):
+ART = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "GeneratedArt")
+MP = unreal.MaterialProperty
+# Colours match RFEColor in RoomForEight.h, as linear values.
+
+
+def rgb(h, k=1.0):
+    c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    c = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return unreal.LinearColor(c[0] * k, c[1] * k, c[2] * k, 1)
+
+
+def import_textures():
+    names = sorted(f[:-4] for f in os.listdir(ART) if f.startswith("T_") and f.endswith(".png"))
+    names.remove("T_Moon")  # Already baked into the sky.
+    tasks = []
+    for name in names:
+        t = unreal.AssetImportTask()
+        t.filename, t.destination_path, t.destination_name = os.path.join(ART, name + ".png"), "/Game/Textures", name
+        t.automated = t.replace_existing = t.save = True
+        tasks.append(t)
+    assets.import_asset_tasks(tasks)
+    for name in names:
+        t = library.load_asset("/Game/Textures/" + name)
+        normal, sky = name.endswith("_N"), name == "T_Sky"
+        t.set_editor_property("srgb", sky)
+        t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP if normal else unreal.TextureCompressionSettings.TC_BC7)
+        t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_SKYBOX if sky else unreal.TextureGroup.TEXTUREGROUP_WORLD_NORMAL_MAP if normal else unreal.TextureGroup.TEXTUREGROUP_WORLD)
+        if sky:
+            t.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
+        library.save_asset("/Game/Textures/" + name, False)
+    unreal.log("RFE_CONTENT textures %d" % len(names))
+
+
+class Graph:
+    """A material whose shading lives in one block of HLSL. Inputs are named, extra outputs go straight to material pins."""
+
+    def __init__(self, name, **settings):
+        self.path = "/Game/Materials/" + name
+        if library.does_asset_exist(self.path):
+            library.delete_asset(self.path)
+        self.m = assets.create_asset(name, "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
+        for k, v in settings.items():
+            self.m.set_editor_property(k, v)
+        self.inputs, self.y = [], -900
+
+    def node(self, kind, **settings):
+        self.y += 130
+        n = edit.create_material_expression(self.m, getattr(unreal, "MaterialExpression" + kind), -900, self.y)
+        for k, v in settings.items():
+            n.set_editor_property(k, v)
+        return n
+
+    def feed(self, name, node, pin=""):
+        self.inputs.append((name, node, pin))
+        return self
+
+    def scalar(self, **values):
+        for k, v in values.items():
+            self.feed(k, self.node("ScalarParameter", parameter_name=k, default_value=v))
+        return self
+
+    def color(self, **values):
+        for k, v in values.items():
+            self.feed(k, self.node("VectorParameter", parameter_name=k, default_value=v))
+        return self
+
+    def texture(self, name, asset, normal=False):
+        kind = unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL if normal else unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
+        if asset == "T_Sky":
+            kind = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
+        return self.feed(name, self.node("TextureObjectParameter", parameter_name=name, texture=library.load_asset("/Game/Textures/" + asset), sampler_type=kind))
+
+    def world(self):
+        cut = self.node("TruncateLWC")
+        edit.connect_material_expressions(self.node("WorldPosition"), "", cut, "")
+        return self.feed("P", cut).feed("Up", self.node("VertexNormalWS"))
+
+    def vertex(self):
+        """Vertex colour with its alpha, as VC."""
+        c, a = self.node("VertexColor"), self.node("AppendVector")
+        edit.connect_material_expressions(c, "", a, "A")
+        edit.connect_material_expressions(c, "A", a, "B")
+        return self.feed("VC", a)
+
+    def shade(self, code, outputs):
+        """outputs: list of (HLSL name, width, material property). The first is the return value."""
+        kinds = {1: unreal.CustomMaterialOutputType.CMOT_FLOAT1, 3: unreal.CustomMaterialOutputType.CMOT_FLOAT3}
+        c = edit.create_material_expression(self.m, unreal.MaterialExpressionCustom, -300, 0)
+        c.set_editor_property("code", code)
+        c.set_editor_property("output_type", kinds[outputs[0][1]])
+        pins = []
+        for name, _, _ in self.inputs:
+            pin = unreal.CustomInput()
+            pin.set_editor_property("input_name", name)
+            pins.append(pin)
+        c.set_editor_property("inputs", pins)
+        extra = []
+        for name, width, _ in outputs[1:]:
+            out = unreal.CustomOutput()
+            out.set_editor_property("output_name", name)
+            out.set_editor_property("output_type", kinds[width])
+            extra.append(out)
+        c.set_editor_property("additional_outputs", extra)
+        for name, node, pin in self.inputs:
+            if not edit.connect_material_expressions(node, pin, c, name):
+                unreal.log_error("RFE_CONTENT could not connect %s" % name)
+        for i, (name, _, target) in enumerate(outputs):
+            if target is None:
+                continue
+            if not edit.connect_material_property(c, "return" if i == 0 and extra else "" if i == 0 else name, target):
+                unreal.log_error("RFE_CONTENT could not output %s" % name)
+        self.code = c
+        return self
+
+    def done(self):
+        edit.recompile_material(self.m)
+        library.save_asset(self.path, False)
+        return self.m
+
+
+def instance(name, parent, scalars=(), colors=(), textures=()):
     path = "/Game/Materials/" + name
     if library.does_asset_exist(path):
         library.delete_asset(path)
-    m = assets.create_asset(name, "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
-    color = edit.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -900, 0)
-    color.set_editor_property("parameter_name", "Color")
-    color.set_editor_property("default_value", unreal.LinearColor(0.5, 0.5, 0.5, 1))
-    rough = edit.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 500)
-    rough.set_editor_property("parameter_name", "Roughness")
-    rough.set_editor_property("default_value", 0.8)
-    glow = edit.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 300)
-    glow.set_editor_property("parameter_name", "Glow")
-    glow.set_editor_property("default_value", 0.0)
-    emit = edit.create_material_expression(m, unreal.MaterialExpressionMultiply, -500, 250)
-    edit.connect_material_expressions(color, "", emit, "A")
-    edit.connect_material_expressions(glow, "", emit, "B")
-    base = color
-    if grain:
-        # World-space mottling at two scales, so bare ground still shows how fast you are moving.
-        amount = edit.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, -300)
-        amount.set_editor_property("parameter_name", "Grain")
-        amount.set_editor_property("default_value", 0.3)
-        total = None
-        for i, scale in enumerate((0.004, 0.03)):
-            noise = edit.create_material_expression(m, unreal.MaterialExpressionNoise, -900, -700 + i * 200)
-            noise.set_editor_property("scale", scale)
-            noise.set_editor_property("levels", 3)
-            noise.set_editor_property("output_min", 0.0)
-            noise.set_editor_property("output_max", 0.5)
-            if total is None:
-                total = noise
-            else:
-                add = edit.create_material_expression(m, unreal.MaterialExpressionAdd, -650, -600)
-                edit.connect_material_expressions(total, "", add, "A")
-                edit.connect_material_expressions(noise, "", add, "B")
-                total = add
-        dark = edit.create_material_expression(m, unreal.MaterialExpressionMultiply, -500, -450)
-        edit.connect_material_expressions(total, "", dark, "A")
-        edit.connect_material_expressions(amount, "", dark, "B")
-        keep = edit.create_material_expression(m, unreal.MaterialExpressionOneMinus, -380, -350)
-        edit.connect_material_expressions(dark, "", keep, "")
-        base = edit.create_material_expression(m, unreal.MaterialExpressionMultiply, -250, -100)
-        edit.connect_material_expressions(color, "", base, "A")
-        edit.connect_material_expressions(keep, "", base, "B")
-    edit.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    edit.connect_material_property(emit, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    edit.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    edit.recompile_material(m)
-    library.save_asset(path)
+    i = assets.create_asset(name, "/Game/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    edit.set_material_instance_parent(i, parent)
+    for k, v in dict(scalars).items():
+        edit.set_material_instance_scalar_parameter_value(i, k, v)
+    for k, v in dict(colors).items():
+        edit.set_material_instance_vector_parameter_value(i, k, v)
+    for k, v in dict(textures).items():
+        edit.set_material_instance_texture_parameter_value(i, k, library.load_asset("/Game/Textures/" + v))
+    edit.update_material_instance(i)
+    library.save_asset(path, False)
+
+
+SURFACE = """
+float2 uv = UV / Tile;
+float4 k = Texture2DSample(Mask, MaskSampler, uv);
+float4 big = Texture2DSample(Mask, MaskSampler, uv * 0.23 + 0.37);
+float2 nxy = (Texture2DSample(Relief, ReliefSampler, uv).xy * 2 - 1) * Bump;
+Normal = normalize(float3(nxy, sqrt(saturate(1 - dot(nxy, nxy)))));
+float edge = VC.r, open = VC.g, tint = VC.b;
+// Bare material shows where an edge is rubbed or the pattern says the coat has gone.
+float bare = smoothstep(0.42, 0.62, Wear * (edge * (0.35 + 0.9 * big.r) + k.b * 0.85 + (big.b - 0.4) * 0.35));
+float halo = saturate(smoothstep(0.22, 0.5, Wear * (edge * 0.7 + k.b * 0.85 + (big.b - 0.4) * 0.5)) - bare);
+float3 coat = Color.rgb * lerp(1 - Vary, 1 + Vary, tint) * lerp(0.82, 1.14, big.r);
+coat = lerp(coat, Stain.rgb, saturate((k.b * 0.7 + big.b * 0.7 - 0.38) * Dirt));
+coat = lerp(coat, Rust.rgb * (0.6 + 0.8 * k.r), halo * RustAmount);
+float3 base = lerp(coat, Bare.rgb * (0.7 + 0.5 * k.r), bare);
+base *= lerp(0.45, 1, open);
+Rough = saturate(lerp(Roughness + (k.g - 0.5) * RoughVary + (1 - open) * 0.2, BareRough + (k.g - 0.5) * 0.35, bare));
+Metal = lerp(Metallic, BareMetal, bare);
+Emit = GlowColor.rgb * (Glow * (0.25 + k.b) + Seam * pow(saturate(k.b), 3));
+Occ = lerp(0.35, 1, open) * lerp(0.75, 1, k.r);
+return base;
+"""
+
+TRIPLANAR = """
+float3 w = pow(abs(Up), 6); w /= dot(w, 1);
+float3 q = P / (Tile * 100);
+float3 s = sign(Up);
+float2 uvx = float2(q.y, -q.z), uvy = float2(q.x, -q.z), uvz = q.xy;
+#define PICK(T, S, m) (Texture2DSample(T, S, uvx * m) * w.x + Texture2DSample(T, S, uvy * m) * w.y + Texture2DSample(T, S, uvz * m) * w.z)
+float4 k = PICK(Mask, MaskSampler, 1);
+float4 big = PICK(Mask, MaskSampler, 0.17);
+#define NXY(uv, m) ((Texture2DSample(Relief, ReliefSampler, uv * m).xy * 2 - 1))
+float2 a = NXY(uvx, 1) + NXY(uvx, 0.23), b = NXY(uvy, 1) + NXY(uvy, 0.23), c = NXY(uvz, 1) + NXY(uvz, 0.23);
+float3 n = Up + Bump * (float3(0, a.x, -a.y) * w.x + float3(b.x, 0, -b.y) * w.y + float3(c.x, c.y, 0) * w.z);
+n = normalize(n);
+Normal = n;
+float3 base = lerp(Low.rgb, High.rgb, saturate(k.r * 0.55 + big.r * 0.6 - 0.1 + VC.r * 0.5)) * lerp(0.8, 1.2, VC.b);
+base = lerp(base, Stain.rgb, saturate(big.b * 1.4 - 0.75) * 0.6);
+// Salt settles on ledges and rides up from the foot.
+float lie = smoothstep(CapFrom, CapFrom + 0.22, n.z + (k.r - 0.5) * 0.35 + (big.b - 0.5) * 0.3);
+lie = max(lie, smoothstep(60, -10, P.z + big.r * 60) * 0.75) * Cap;
+base = lerp(base, CapColor.rgb * (0.8 + 0.3 * k.b), lie);
+base *= lerp(0.4, 1, VC.g);
+Rough = saturate(lerp(Roughness + (k.g - 0.6) * 0.6, 0.9, lie));
+Occ = lerp(0.4, 1, VC.g) * lerp(0.6, 1, k.r);
+return base;
+"""
+
+SALT = """
+float2 uv = P.xy / (Tile * 100);
+float4 k = Texture2DSample(Mask, MaskSampler, uv);
+float4 far1 = Texture2DSample(Mask, MaskSampler, uv.yx * 0.137 + 0.21);
+float4 far2 = Texture2DSample(Mask, MaskSampler, uv * 0.021 + 0.57);
+float2 fine = Texture2DSample(Relief, ReliefSampler, uv).xy * 2 - 1;
+float2 wide = Texture2DSample(Relief, ReliefSampler, uv.yx * 0.137 + 0.21).yx * 2 - 1;
+float dist = length(P - Eye);
+float2 nxy = (fine * lerp(0.62, 0.04, saturate(dist / 5000)) + wide * lerp(0.42, 0.10, saturate((dist - 3000) / 30000))) * Bump;
+Normal = normalize(Up + float3(nxy, 0));
+float3 base = lerp(Low.rgb, High.rgb, saturate(0.18 + k.r * 0.75 + (far2.b - 0.5) * 0.9 + (far1.r - 0.35) * 0.5));
+base = lerp(base, Stain.rgb, saturate((far1.b - 0.52) * 2.2 + (k.b - 0.5) * 0.5) * 0.55);
+base *= lerp(0.6, 1, VC.g);
+// Damp hollows hold a skin of brine that mirrors the bright gap in the sky.
+float damp = smoothstep(0.50, 0.66, far2.b + (0.4 - k.r) * 0.35 + (far1.g - 0.8) * -0.25) * saturate(1 - abs(1 - Up.z) * 40);
+base *= 1 - damp * 0.38;
+Rough = saturate(lerp(0.80 + (k.g - 0.8) * 0.5, 0.22 + k.r * 0.35, damp));
+Occ = lerp(0.8, 1, k.r);
+return base;
+"""
+
+
+def materials():
+    lit = [("Base", 3, MP.MP_BASE_COLOR), ("Normal", 3, MP.MP_NORMAL), ("Rough", 1, MP.MP_ROUGHNESS), ("Occ", 1, MP.MP_AMBIENT_OCCLUSION)]
+    g = Graph("M_Flat", used_with_instanced_static_meshes=True, used_with_nanite=True)
+    g.color(Color=unreal.LinearColor(0.5, 0.5, 0.5, 1)).scalar(Glow=0.0, Roughness=0.8, Body=1.0, Metallic=0.0)
+    g.shade("Emit = Color.rgb * Glow; Rough = Roughness; Metal = Metallic; return Color.rgb * Body;",
+            [("Base", 3, MP.MP_BASE_COLOR), ("Emit", 3, MP.MP_EMISSIVE_COLOR), ("Rough", 1, MP.MP_ROUGHNESS), ("Metal", 1, MP.MP_METALLIC)])
+    flat = g.done()
+    for name, color, glow, body, rough in (
+            ("M_Lamp", unreal.LinearColor(1, 0.56, 0.20, 1), 6, 0.5, 0.3), ("M_Coral", rgb("FF6A58"), 3.2, 0.6, 0.3), ("M_Hinge", rgb("F4E3CF"), 0.55, 0.9, 0.35),
+            ("M_Heat", unreal.LinearColor(1, 0.22, 0.04, 1), 0.05, 0.10, 0.45), ("M_Weld", unreal.LinearColor(1, 0.30, 0.06, 1), 0.05, 0.10, 0.6),
+            ("M_Exhaust", unreal.LinearColor(0.55, 0.75, 1, 1), 1.6, 0.1, 0.5), ("M_NavLight", rgb("FFB564"), 7, 0.3, 0.4), ("M_Mint", rgb("A5F2DC"), 3, 0.4, 0.4)):
+        instance(name, flat, dict(Glow=glow, Body=body, Roughness=rough), dict(Color=color))
+
+    g = Graph("M_Surface", used_with_nanite=True)
+    g.texture("Relief", "T_Paint_N", True).texture("Mask", "T_Paint_M")
+    g.feed("UV", g.node("TextureCoordinate")).vertex()
+    g.color(Color=rgb("245456"), Bare=unreal.LinearColor(0.30, 0.29, 0.27, 1), Stain=unreal.LinearColor(0.035, 0.028, 0.022, 1), Rust=unreal.LinearColor(0.17, 0.065, 0.025, 1), GlowColor=rgb("FF806F"))
+    g.scalar(Tile=1.6, Bump=0.45, Wear=0.9, Dirt=1.0, RustAmount=0.9, Vary=0.15, Roughness=0.55, RoughVary=0.6, BareRough=0.38, Metallic=0.1, BareMetal=1.0, Glow=0.0, Seam=0.0)
+    g.shade(SURFACE, lit + [("Metal", 1, MP.MP_METALLIC), ("Emit", 3, MP.MP_EMISSIVE_COLOR)])
+    surface = g.done()
+    dark = unreal.LinearColor(0.045, 0.047, 0.052, 1)
+    ceramic, weave, shell = [dict(Relief="T_%s_N" % n, Mask="T_%s_M" % n) for n in ("Ceramic", "Weave", "Shell")]
+    instance("M_Petrol", surface, dict(Metallic=0.15, Roughness=0.58), dict(Color=unreal.LinearColor(0.020, 0.062, 0.062, 1)))
+    instance("M_Steel", surface, dict(Metallic=0.8, Roughness=0.50, Dirt=0.8, RustAmount=0.7), dict(Color=dark, Bare=unreal.LinearColor(0.26, 0.25, 0.23, 1)))
+    instance("M_Deck", surface, dict(Metallic=0.8, Roughness=0.52, Dirt=1.1, Wear=1.05, Vary=0.25), dict(Color=unreal.LinearColor(0.075, 0.075, 0.078, 1)))
+    instance("M_Rust", surface, dict(Metallic=0.4, Roughness=0.75, Dirt=0.9, Wear=0.75, Tile=2.2), dict(Color=unreal.LinearColor(0.12, 0.075, 0.045, 1), Bare=unreal.LinearColor(0.22, 0.12, 0.06, 1)))
+    instance("M_Saffron", surface, dict(Metallic=0.0, Roughness=0.55, Wear=1.0, Dirt=0.7), dict(Color=rgb("F2AA26", 0.85), Bare=rgb("245456", 0.6)))
+    instance("M_Copper", surface, dict(Metallic=1.0, Roughness=0.32, Wear=0.7, Dirt=0.7, RustAmount=0.5, Tile=0.5), dict(Color=unreal.LinearColor(0.50, 0.25, 0.13, 1), Bare=unreal.LinearColor(0.80, 0.42, 0.22, 1), Stain=unreal.LinearColor(0.07, 0.04, 0.03, 1), Rust=unreal.LinearColor(0.06, 0.12, 0.10, 1)))
+    instance("M_Rubber", surface, dict(Metallic=0.0, Roughness=0.72, Wear=0.55, BareMetal=0.0, BareRough=0.6, RustAmount=0.1), dict(Color=unreal.LinearColor(0.022, 0.021, 0.021, 1), Bare=unreal.LinearColor(0.07, 0.065, 0.06, 1)))
+    instance("M_Ceramic", surface, dict(Tile=1.0, Bump=0.9, Metallic=0.0, Roughness=0.48, Wear=0.72, BareMetal=0.0, BareRough=0.85, Dirt=1.15, RustAmount=0.75, Vary=0.18, RoughVary=0.5),
+             dict(Color=unreal.LinearColor(0.50, 0.44, 0.34, 1), Bare=unreal.LinearColor(0.20, 0.17, 0.14, 1), Stain=unreal.LinearColor(0.20, 0.15, 0.10, 1), Rust=unreal.LinearColor(0.24, 0.17, 0.11, 1)), ceramic)
+    instance("M_Weave", surface, dict(Tile=0.16, Metallic=0.0, Roughness=0.88, Wear=0.0, Dirt=0.35, RoughVary=0.2, Bump=1.3), dict(Color=rgb("2A2628", 1.9), Stain=unreal.LinearColor(0.075, 0.055, 0.042, 1)), weave)
+    instance("M_Glove", surface, dict(Tile=0.10, Metallic=0.0, Roughness=0.70, Wear=0.25, BareMetal=0.0, BareRough=0.6, Dirt=0.6, RoughVary=0.4, Bump=0.8), dict(Color=unreal.LinearColor(0.036, 0.030, 0.027, 1), Bare=unreal.LinearColor(0.12, 0.09, 0.07, 1)), weave)
+    instance("M_Shell", surface, dict(Tile=0.55, Metallic=0.35, Roughness=0.36, Wear=0.45, BareMetal=0.2, BareRough=0.35, Dirt=0.3, RustAmount=0.0, Bump=0.8, Seam=0.03),
+             dict(Color=unreal.LinearColor(0.040, 0.050, 0.066, 1), Bare=unreal.LinearColor(0.20, 0.20, 0.24, 1), Stain=unreal.LinearColor(0.10, 0.045, 0.05, 1)), shell)
+
+    g = Graph("M_Rock", used_with_nanite=True, tangent_space_normal=False)
+    g.texture("Relief", "T_Rock_N", True).texture("Mask", "T_Rock_M").world().vertex()
+    g.color(Low=unreal.LinearColor(0.022, 0.026, 0.034, 1), High=unreal.LinearColor(0.150, 0.162, 0.185, 1), Stain=unreal.LinearColor(0.07, 0.055, 0.045, 1), CapColor=rgb("C9D3DC", 0.62))
+    g.scalar(Tile=4.5, Bump=0.9, Roughness=0.62, CapFrom=0.62, Cap=1.0)
+    g.shade(TRIPLANAR, lit)
+    rock = g.done()
+    salt = dict(Relief="T_Salt_N", Mask="T_Salt_M")
+    instance("M_SaltChunk", rock, dict(Tile=3.0, Roughness=0.85, Cap=0.0), dict(Low=rgb("8E9AA6", 0.5), High=rgb("D6DEE5", 0.62), Stain=rgb("7F8A94", 0.55)), salt)
+    instance("M_Peaks", rock, dict(Tile=70.0, Bump=1.0, CapFrom=0.66, Roughness=0.8), dict(Low=unreal.LinearColor(0.03, 0.036, 0.048, 1), High=unreal.LinearColor(0.11, 0.13, 0.16, 1)))
+
+    g = Graph("M_Salt", used_with_nanite=True, tangent_space_normal=False)
+    eye = g.node("TruncateLWC")
+    edit.connect_material_expressions(g.node("CameraPositionWS"), "", eye, "")
+    g.texture("Relief", "T_Salt_N", True).texture("Mask", "T_Salt_M").world().vertex().feed("Eye", eye)
+    g.color(Low=rgb("8C98A6", 0.50), High=rgb("DCE4EA", 0.66), Stain=rgb("7C828A", 0.50)).scalar(Tile=7.0, Bump=1.0)
+    g.shade(SALT, lit)
+    g.done()
+
+    g = Graph("M_Sail", two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    g.vertex().feed("UV", g.node("TextureCoordinate")).texture("Mask", "T_Shell_M")
+    g.color(Color=rgb("FF806F")).scalar(Glow=0.4, Roughness=0.42)
+    g.shade("""
+float4 k = Texture2DSample(Mask, MaskSampler, UV * float2(0.6, 1.3));
+float vein = saturate(VC.a), tip = VC.r;
+float3 skin = Color.rgb * lerp(0.10, 0.42, UV.y) * (0.6 + 0.7 * k.r) * float3(1, 0.85, 0.9);
+Through = lerp(skin * 1.3, Color.rgb * 0.3, vein * 0.6);
+Emit = Color.rgb * Glow * (0.02 + 0.05 * UV.y + 1.5 * vein * (0.25 + 0.75 * UV.y) + 0.35 * tip);
+Rough = Roughness + 0.2 * k.g;
+return lerp(skin, float3(0.85, 0.50, 0.42), vein * 0.7);
+""", [("Base", 3, MP.MP_BASE_COLOR), ("Through", 3, MP.MP_SUBSURFACE_COLOR), ("Emit", 3, MP.MP_EMISSIVE_COLOR), ("Rough", 1, MP.MP_ROUGHNESS)])
+    g.done()
+
+    for name, blend in (("M_Smoke", unreal.BlendMode.BLEND_TRANSLUCENT), ("M_Fire", unreal.BlendMode.BLEND_ALPHA_COMPOSITE)):
+        g = Graph(name, blend_mode=blend, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, used_with_instanced_static_meshes=True)
+        g.feed("UV", g.node("TextureCoordinate")).texture("Sheet", "T_Puffs")
+        for i, k in enumerate(("R", "G", "B", "A", "Pick")):
+            g.feed(k, g.node("PerInstanceCustomData", data_index=i, const_default_value=1.0 if i < 4 else 0.0))
+        g.scalar(Light=0.40 if name == "M_Smoke" else 1.0)
+        fade = g.node("DepthFade", fade_distance_default=60.0)
+        g.feed("Soft", fade)
+        code = """
+float2 uv = (saturate(UV) * 0.985 + 0.0075 + float2(fmod(Pick, 4), floor(Pick / 4))) / float2(4, 2);
+float4 t = Texture2DSample(Sheet, SheetSampler, uv);
+"""
+        if name == "M_Smoke":
+            g.shade(code + "Alpha = saturate(t.a * A * Soft); return float3(R, G, B) * lerp(0.55, 1.15, t.r) * Light;", [("Emit", 3, MP.MP_EMISSIVE_COLOR), ("Alpha", 1, MP.MP_OPACITY)])
+        else:
+            # Premultiplied: it glows, and it also covers what is behind it, so it still reads against bright salt.
+            g.shade(code + "Alpha = saturate(t.a * min(A, 1.2) * 0.6 * Soft); return lerp(float3(R, G, B), float3(1, 0.5, 0.16), t.g * 0.3) * (t.a * (0.7 + 2.2 * t.g * t.g) * A * Soft * Light);", [("Emit", 3, MP.MP_EMISSIVE_COLOR), ("Alpha", 1, MP.MP_OPACITY)])
+        g.done()
+
+    # Craft are over 300 m out. Scene fog would erase them, so they carry their own light and a fixed share of haze.
+    g = Graph("M_Hull", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, use_translucency_vertex_fog=False)
+    g.world().vertex().scalar(Haze=0.22)
+    g.shade("""
+float sun = saturate(dot(Up, normalize(float3(0.81, 0.51, 0.29))));
+float sky = 0.5 + 0.5 * Up.z;
+float3 lit = float3(0.030, 0.052, 0.058) * (0.5 + 1.6 * sky) + float3(0.42, 0.34, 0.26) * sun * 0.55;
+Alpha = 1;
+return lerp(lit * (0.7 + 0.5 * VC.g), float3(0.40, 0.42, 0.46), Haze);""", [("Emit", 3, MP.MP_EMISSIVE_COLOR), ("Alpha", 1, MP.MP_OPACITY)])
+    g.done()
+
+    g = Graph("M_Sky", shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+    g.feed("UV", g.node("TextureCoordinate")).texture("Sky", "T_Sky").scalar(Light=1.15)
+    g.shade("return Texture2DSampleLevel(Sky, SkySampler, UV, 0).rgb * Light;", [("Emit", 3, MP.MP_EMISSIVE_COLOR)])
+    g.done()
+    g = Graph("M_CloudLayer", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, use_translucency_vertex_fog=False)
+    g.feed("UV", g.node("TextureCoordinate")).vertex().feed("Time", g.node("Time")).texture("Clouds", "T_Clouds")
+    g.color(Dark=unreal.LinearColor(0.10, 0.12, 0.16, 1), Bright=unreal.LinearColor(0.42, 0.44, 0.48, 1)).scalar(Cover=0.55)
+    g.shade("""
+float4 a = Texture2DSample(Clouds, CloudsSampler, UV + Time * float2(0.0011, 0.0005));
+float4 b = Texture2DSample(Clouds, CloudsSampler, UV * 2.7 - Time * float2(0.0004, 0.0013));
+Alpha = saturate(a.a * (0.45 + 0.75 * b.a)) * VC.a * Cover;
+return lerp(Dark.rgb, Bright.rgb, saturate(a.r * 0.7 + b.r * 0.4 - 0.15));
+""", [("Emit", 3, MP.MP_EMISSIVE_COLOR), ("Alpha", 1, MP.MP_OPACITY)])
+    g.done()
+    unreal.log("RFE_CONTENT materials")
+
+
+def meshes():
+    # Large still things use Nanite. Held, moving and see-through things do not.
+    nanite = {"SM_Bunker", "SM_Causeway", "SM_Trench", "SM_Cover", "SM_Salt", "SM_Rock", "SM_RockFar", "SM_Rubble", "SM_Peaks", "SM_Rack", "SM_Switch"}
+    solid = {"SM_Rock", "SM_RockFar", "SM_Dune"}
+    made = 0
+    for f in sorted(os.listdir(ART)):
+        if not f.endswith(".rfemesh"):
+            continue
+        name = f[:-8]
+        path = "/Game/Art/" + name
+        mesh = library.load_asset(path) if library.does_asset_exist(path) else assets.create_asset(name, "/Game/Art", unreal.StaticMesh, None)
+        if unreal.RFEArt.build_mesh(mesh, os.path.join(ART, f), name in nanite, name in solid):
+            library.save_asset(path, False)
+            made += 1
+        else:
+            unreal.log_error("RFE_CONTENT failed mesh " + name)
+    unreal.log("RFE_CONTENT meshes %d" % made)
 
 
 def low(samples, cutoff):
@@ -131,7 +418,13 @@ def sounds():
     thud = lambda s, d, c: shape(low(noise(s), c), 0.001, d)
     yield "S_Shot", mix((shape(noise(0.12), 0.0002, 0.012), 0.9, 0), (thud(0.35, 0.06, 1400), 1.6, 0), (tone(0.2, 170, 48, 0.05), 1.1, 0), (thud(0.5, 0.16, 500), 0.8, 0.02), (click(2600), 0.18, 0.045)), 0.95
     yield "S_Dry", mix((click(1800), 1, 0)), 0.5
-    yield "S_Reload", mix((click(900, 0.02), 0.8, 0.28), (thud(0.12, 0.03, 900), 0.8, 0.3), (click(700, 0.02), 1.0, 1.36), (thud(0.15, 0.04, 700), 1.2, 1.38), (click(1500, 0.02), 0.9, 1.66), (click(1100, 0.02), 0.9, 1.76)), 0.7
+    # Magazine out, fresh one home, bolt back and forward. Timed to the 1.5 second reload.
+    yield "S_Reload", mix((click(900, 0.02), 0.8, 0.22), (thud(0.12, 0.03, 900), 0.8, 0.24), (click(700, 0.02), 1.0, 1.07), (thud(0.15, 0.04, 700), 1.2, 1.09), (click(1500, 0.02), 0.9, 1.31), (click(1100, 0.02), 0.9, 1.39)), 0.7
+    yield "S_Jump", mix((shape(low(noise(0.2), 900), 0.02, 0.05), 1.0, 0), (thud(0.1, 0.025, 320), 1.0, 0)), 0.4
+    yield "S_Shrug", mix((tone(0.3, 980, 940, 0.08), 0.5, 0), (tone(0.3, 1470, 1450, 0.05), 0.3, 0), (thud(0.1, 0.02, 1600), 0.8, 0)), 0.55
+    yield "S_Resupply", mix((click(1000, 0.03), 0.8, 0), (click(1250, 0.03), 0.8, 0.09), (tone(0.35, 620, 620, 0.1), 0.35, 0.16), (tone(0.4, 930, 930, 0.12), 0.35, 0.22)), 0.5
+    yield "S_Case", mix((tone(0.18, 4100, 4050, 0.03), 0.6, 0), (tone(0.14, 6300, 6250, 0.02), 0.4, 0.004), (click(2800), 0.3, 0)), 0.4
+    yield "S_Crust", mix((shape(low(high(noise(0.9), 300), 2600), 0.02, 0.22), 1.0, 0), (thud(0.6, 0.14, 200), 1.8, 0), *[(click(random.uniform(500, 1600), 0.02), 0.5, random.uniform(0, 0.6)) for _ in range(14)]), 0.8
     yield "S_HitBody", mix((thud(0.09, 0.02, 1800), 1.0, 0), (tone(0.07, 420, 260, 0.02), 0.6, 0)), 0.6
     yield "S_HitHinge", mix((tone(0.35, 1320, 1290, 0.09), 0.7, 0), (tone(0.35, 2090, 2070, 0.06), 0.4, 0), (thud(0.08, 0.015, 3000), 0.8, 0)), 0.7
     yield "S_Break", mix((thud(0.4, 0.09, 900), 1.2, 0), (tone(0.5, 900, 180, 0.12, 0.08), 0.5, 0.01), *[(click(random.uniform(1200, 3200), 0.02), 0.35, random.uniform(0.02, 0.3)) for _ in range(9)]), 0.8
@@ -157,7 +450,21 @@ def sounds():
     yield "S_FlameLoop", loop([a * 2.4 + b * 0.5 * (1 + 0.3 * math.sin(i / 900)) for i, (a, b) in enumerate(zip(rumble, crackle))]), 0.75
     arc = high(noise(1.6), 2200)
     gate = low([1.0 if random.random() < 0.55 else 0.15 for _ in range(len(arc) // 220 + 1) for _ in range(220)], 900)
+    yield "S_Flyby", flyby(), 0.6
     yield "S_WeldLoop", loop([x * g * 0.7 + 0.22 * math.copysign(1, math.sin(2 * math.pi * 100 * i / RATE)) * g for i, (x, g) in enumerate(zip(arc, gate))]), 0.55
+
+
+def flyby():
+    """Two beating low rotors under filtered wind. Kept dull and steady so it never reads as a warning."""
+    n = int(RATE * 6.15)
+    air = low(low(noise(n / RATE), 260), 260)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        # Every frequency fits whole cycles into the six second loop.
+        hum = 0.5 * math.sin(2 * math.pi * 46 * t) + 0.4 * math.sin(2 * math.pi * 47.5 * t) + 0.2 * math.sin(2 * math.pi * 92 * t) + 0.08 * math.sin(2 * math.pi * 139.5 * t)
+        out.append(air[i] * 7 + hum * (0.8 + 0.2 * math.sin(2 * math.pi * t / 3)))
+    return loop(out)
 
 
 def import_sounds():
@@ -178,7 +485,7 @@ def import_sounds():
         task.automated = task.replace_existing = task.save = True
         tasks.append(task)
     assets.import_asset_tasks(tasks)
-    for name in ("S_FlameLoop", "S_WeldLoop"):
+    for name in ("S_FlameLoop", "S_WeldLoop", "S_Flyby"):
         sound = library.load_asset("/Game/Audio/" + name)
         sound.set_editor_property("looping", True)
         library.save_asset("/Game/Audio/" + name)
@@ -201,9 +508,9 @@ def make_map():
     unreal.log("RFE_CONTENT map saved")
 
 
-material("M_Flat", False)
-material("M_Grain", True)
-import_sounds()
-make_map()
+# RFE_PARTS=materials,meshes redoes only those. Meshes look up their materials, so do both after a material change.
+steps = dict(textures=import_textures, materials=materials, meshes=meshes, sounds=import_sounds, map=make_map)
+for step in os.environ.get("RFE_PARTS", ",".join(steps)).split(","):
+    steps[step]()
 unreal.log("RFE_CONTENT done")
 unreal.SystemLibrary.quit_editor()

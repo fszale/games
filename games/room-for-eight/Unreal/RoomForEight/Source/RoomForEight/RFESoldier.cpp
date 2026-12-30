@@ -91,13 +91,42 @@ FKey ARFESoldier::DefaultKey(ERFEAction Action)
 	case ERFEAction::Right: return EKeys::D;
 	case ERFEAction::Sprint: return EKeys::LeftShift;
 	case ERFEAction::Crouch: return EKeys::LeftControl;
-	case ERFEAction::Vault: return EKeys::SpaceBar;
+	case ERFEAction::Jump: return EKeys::SpaceBar;
+	case ERFEAction::Vault: return EKeys::C;
 	case ERFEAction::Peek: return EKeys::V;
 	case ERFEAction::Fire: return EKeys::LeftMouseButton;
 	case ERFEAction::Alternate: return EKeys::RightMouseButton;
 	case ERFEAction::Reload: return EKeys::R;
 	case ERFEAction::Interact: return EKeys::E;
 	default: return EKeys::Invalid;
+	}
+}
+
+const TCHAR* ARFESoldier::ActionName(ERFEAction Action)
+{
+	static const TCHAR* Names[] = { TEXT("Move forward"), TEXT("Move left"), TEXT("Move back"), TEXT("Move right"), TEXT("Sprint"), TEXT("Crouch or slide"),
+		TEXT("Jump"), TEXT("Vault"), TEXT("Peek"), TEXT("Fire"), TEXT("Aim, vent or brace"), TEXT("Reload or cool"), TEXT("Interact") };
+	static_assert(UE_ARRAY_COUNT(Names) == static_cast<int32>(ERFEAction::Count));
+	return Names[static_cast<int32>(Action)];
+}
+
+void ARFESoldier::ApplyBindings()
+{
+	if (!Mapping) { return; }
+	Mapping->UnmapAll();
+	for (int32 i = 0; i < Actions.Num(); ++i)
+	{
+		const FKey Key = URFEProfile::Get().KeyFor(static_cast<ERFEAction>(i));
+		if (Key.IsValid()) { Mapping->MapKey(Actions[i], Key); }
+	}
+	Mapping->MapKey(LookAction, EKeys::Mouse2D);
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (PC && PC->GetLocalPlayer())
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+		{
+			Subsystem->RequestRebuildControlMappings();
+		}
 	}
 }
 
@@ -113,14 +142,13 @@ void ARFESoldier::SetupPlayerInputComponent(UInputComponent* Input)
 		UInputAction* Action = NewObject<UInputAction>(this);
 		Action->ValueType = EInputActionValueType::Boolean;
 		Actions.Add(Action);
-		Mapping->MapKey(Action, DefaultKey(Which));
 		Enhanced->BindActionValueLambda(Action, ETriggerEvent::Started, [this, Which](const FInputActionValue&) { OnPressed(Which); });
 		Enhanced->BindActionValueLambda(Action, ETriggerEvent::Completed, [this, Which](const FInputActionValue&) { OnReleased(Which); });
 	}
 	LookAction = NewObject<UInputAction>(this);
 	LookAction->ValueType = EInputActionValueType::Axis2D;
-	Mapping->MapKey(LookAction, EKeys::Mouse2D);
 	Enhanced->BindAction(LookAction, ETriggerEvent::Triggered, this, &ARFESoldier::OnLook);
+	ApplyBindings();
 }
 
 void ARFESoldier::PawnClientRestart()
@@ -140,11 +168,15 @@ void ARFESoldier::PawnClientRestart()
 void ARFESoldier::OnPressed(ERFEAction Action)
 {
 	bHeld[static_cast<int32>(Action)] = true;
-	if (IsDown()) { return; }
+	// An exchange takes both hands. Letting go of Interact ends it and gives everything back.
+	if (IsDown() || (IsExchanging() && Action != ERFEAction::Interact)) { return; }
 	switch (Action)
 	{
 	case ERFEAction::Crouch:
 		if (bSprinting && SlideRest <= 0.f && GetCharacterMovement()->IsMovingOnGround()) { StartSlide(); }
+		break;
+	case ERFEAction::Jump:
+		TryJump();
 		break;
 	case ERFEAction::Vault:
 		TryVault();
@@ -164,7 +196,11 @@ void ARFESoldier::OnPressed(ERFEAction Action)
 	}
 }
 
-void ARFESoldier::OnReleased(ERFEAction Action) { bHeld[static_cast<int32>(Action)] = false; }
+void ARFESoldier::OnReleased(ERFEAction Action)
+{
+	bHeld[static_cast<int32>(Action)] = false;
+	if (Action == ERFEAction::Interact) { bExchanging = false; }
+}
 
 void ARFESoldier::OnLook(const FInputActionValue& Value)
 {
@@ -180,6 +216,7 @@ void ARFESoldier::OnLook(const FInputActionValue& Value)
 
 FVector2D ARFESoldier::MoveInput() const
 {
+	if (IsExchanging()) { return FVector2D::ZeroVector; }
 	return FVector2D(
 		(Held(ERFEAction::Forward) ? 1.f : 0.f) - (Held(ERFEAction::Back) ? 1.f : 0.f),
 		(Held(ERFEAction::Right) ? 1.f : 0.f) - (Held(ERFEAction::Left) ? 1.f : 0.f));
@@ -189,11 +226,24 @@ bool ARFESoldier::IsAiming() const { return Kit->GetKind() == ERFEKit::Tine && K
 
 bool ARFESoldier::WantsPeek() const
 {
-	return !IsDown() && !bSprinting && !bSliding && !IsVaulting()
+	return !IsDown() && !bSprinting && !bSliding && !IsVaulting() && !IsAirborne() && !IsExchanging()
 		&& (URFEProfile::Get().bPeekToggle ? bPeekToggled : Held(ERFEAction::Peek));
 }
 
 // Body
+
+bool ARFESoldier::IsAirborne() const { return GetCharacterMovement()->IsFalling(); }
+
+int32 ARFESoldier::GetShelter() const
+{
+	const ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>();
+	return Game && Game->GetMap() ? Game->GetMap()->ShelterAt(Feet()) : 0;
+}
+
+bool ARFESoldier::IsExchanging() const
+{
+	return bExchanging && Held(ERFEAction::Interact) && !IsDown() && Focus && Focus->IsExchange() && IsSupplied();
+}
 
 FVector ARFESoldier::Feet() const { return GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight()); }
 FVector ARFESoldier::HeadPoint() const { return HeadHit->GetComponentLocation(); }
@@ -230,6 +280,7 @@ void ARFESoldier::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Hurt = FMath::Max(0.f, Hurt - DeltaSeconds * 1.6f);
+	Shrug = FMath::Max(0.f, Shrug - DeltaSeconds * 2.5f);
 	if (IsDown())
 	{
 		DownTime += DeltaSeconds;
@@ -267,6 +318,7 @@ void ARFESoldier::TickMove(float DeltaSeconds)
 	LandDip = FMath::FInterpTo(LandDip, 0.f, DeltaSeconds, 9.f);
 
 	if (bSliding) { TickSlide(DeltaSeconds); }
+	if (IsExchanging()) { bSprinting = false; UnCrouch(); return; }
 
 	// Aiming, firing and timed work all end a sprint on the frame they start.
 	bSprinting = Held(ERFEAction::Sprint) && Input.X > 0.f && !bSliding && !bIsCrouched && !Held(ERFEAction::Crouch)
@@ -322,7 +374,11 @@ void ARFESoldier::TickSlide(float DeltaSeconds)
 	SlideTime += DeltaSeconds;
 	if (ARFEFx* Fx = ARFEFx::Get(this); Fx && SlideTime < 0.6f && FMath::FRand() < DeltaSeconds * 40.f)
 	{
-		Fx->Puff(Feet() + FVector(0, 0, 6), FMath::VRand() * 70.f + FVector(0, 0, 90), 8.f, 26.f, 0.45f, RFEColor::Salt(), 0.f, 200.f);
+		if (Feet().Z < 40.f)
+		{
+			Fx->Smoke(Feet() + FVector(0, 0, 8), GetVelocity() * 0.35f + FMath::VRand() * 60.f + FVector(0, 0, 70), 20.f, 110.f, 0.8f, RFEColor::Salt(), 0.4f);
+			Fx->Chip(Feet() + FVector(0, 0, 5), GetVelocity() * 0.5f + FMath::VRand() * 150.f + FVector(0, 0, 190), FMath::FRandRange(1.5f, 4.f), 0.7f, RFEColor::Salt());
+		}
 	}
 	if (SlideTime > T.SlideMaxTime || SpeedXY() < T.SlideEndSpeed || (SlideTime > 0.25f && !Held(ERFEAction::Crouch)) || !GetCharacterMovement()->IsMovingOnGround())
 	{
@@ -337,6 +393,26 @@ void ARFESoldier::StopSlide()
 	SlideRest = URFETuning::Get().SlideCooldown;
 	GetCharacterMovement()->GroundFriction = 9.f;
 	GetCharacterMovement()->BrakingDecelerationWalking = URFETuning::Get().Braking;
+}
+
+bool ARFESoldier::TryJump()
+{
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (IsVaulting() || !Move->IsMovingOnGround()) { return false; }
+	if (bIsCrouched)
+	{
+		// Only a slide jumps from a crouch, and only with room to stand.
+		if (!bSliding) { return false; }
+		Move->bWantsToCrouch = false;
+		Move->UnCrouch(false);
+		if (bIsCrouched) { return false; }
+	}
+	StopSlide();
+	// Forward speed carries through. The press does nothing again until the boots are down.
+	Move->Velocity.Z = FMath::Sqrt(2.f * FMath::Abs(Move->GetGravityZ()) * URFETuning::Get().JumpHeight);
+	Move->SetMovementMode(MOVE_Falling);
+	ARFEFx::Play2D(this, TEXT("S_Jump"), 0.45f);
+	return true;
 }
 
 bool ARFESoldier::TryVault()
@@ -509,15 +585,35 @@ void ARFESoldier::TickInteract(float DeltaSeconds)
 	{
 		Focus = Best;
 		InteractTime = 0.f;
+		bExchanging = false;
 	}
 	if (!Held(ERFEAction::Interact) || !Focus || bInteractSpent)
 	{
 		if (!Held(ERFEAction::Interact)) { InteractTime = 0.f; }
+		bExchanging = false;
 		return;
 	}
-	if (HitCount != InteractHits)
+	if (Focus->HoldTime() > 0.f && Focus->Refusal(*this).Len() > 0)
 	{
-		// A hit drops the exchange. The old kit stays and the key has to be pressed again.
+		bInteractSpent = true;
+		ARFEFx::Play2D(this, TEXT("S_Deny"), 0.5f);
+		return;
+	}
+	if (Focus->IsExchange())
+	{
+		// Boots on the floor of a working shelter. The structure around the soldier can still be hit.
+		if (IsVaulting() || IsAirborne() || !IsSupplied()) { bExchanging = false; InteractTime = 0.f; return; }
+		if (!bExchanging)
+		{
+			bExchanging = true;
+			StopSlide();
+			Kit->Interrupt();
+			GetCharacterMovement()->StopMovementImmediately();
+		}
+	}
+	else if (HitCount != InteractHits)
+	{
+		// Unprotected timed work drops on a hit and has to be started again.
 		bInteractSpent = true;
 		InteractTime = 0.f;
 		ARFEFx::Play2D(this, TEXT("S_Deny"), 0.6f);
@@ -527,6 +623,7 @@ void ARFESoldier::TickInteract(float DeltaSeconds)
 	if (InteractTime >= Focus->HoldTime())
 	{
 		bInteractSpent = true;
+		bExchanging = false;
 		InteractTime = 0.f;
 		Focus->Use(*this);
 	}
@@ -541,6 +638,12 @@ float ARFESoldier::GetInteractAlpha() const
 void ARFESoldier::TakeSpike(float Damage, const FVector& From)
 {
 	if (IsDown()) { return; }
+	if (IsExchanging())
+	{
+		if (Shrug <= 0.f) { ARFEFx::Play2D(this, TEXT("S_Shrug"), 0.6f); }
+		Shrug = 1.f;
+		return;
+	}
 	Health = FMath::Max(0.f, Health - Damage);
 	Hurt = 1.f;
 	HurtFrom = From;
@@ -554,6 +657,7 @@ void ARFESoldier::TakeSpike(float Damage, const FVector& From)
 		StopSlide();
 		if (IsVaulting()) { VaultAlpha = -1.f; GetCharacterMovement()->SetMovementMode(MOVE_Falling); }
 		bSprinting = false;
+		bExchanging = false;
 		Kit->Interrupt();
 		GetCharacterMovement()->StopMovementImmediately();
 		ARFEFx::Play2D(this, TEXT("S_Down"), 0.9f);
@@ -575,8 +679,9 @@ void ARFESoldier::ResetAt(const FTransform& Where)
 	EyeHeight = URFETuning::Get().StandEye;
 	PeekAlpha = 0.f;
 	bPeekToggled = false;
+	bExchanging = false;
 	KickPending = FVector2D::ZeroVector;
 	KickToRecover = 0.f;
-	Kit->Restock();
+	Kit->Issue();
 	PlaceEyes();
 }

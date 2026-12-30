@@ -21,6 +21,46 @@
 #include "Rendering/SlateRenderer.h"
 #include "UObject/ConstructorHelpers.h"
 
+// Profile
+
+namespace
+{
+	FString ActionId(ERFEAction Action) { return StaticEnum<ERFEAction>()->GetNameStringByValue(static_cast<int64>(Action)); }
+}
+
+FKey URFEProfile::KeyFor(ERFEAction Action) const
+{
+	const FString Id = ActionId(Action) + TEXT("=");
+	for (const FString& Entry : Bindings)
+	{
+		if (Entry.StartsWith(Id)) { return FKey(*Entry.RightChop(Id.Len())); }
+	}
+	return ARFESoldier::DefaultKey(Action);
+}
+
+FString URFEProfile::KeyName(ERFEAction Action) const
+{
+	const FKey Key = KeyFor(Action);
+	return Key.IsValid() ? Key.GetDisplayName().ToString() : TEXT("Unbound");
+}
+
+void URFEProfile::Bind(ERFEAction Action, const FKey& Key)
+{
+	const FString Id = ActionId(Action) + TEXT("=");
+	Bindings.RemoveAll([&Id](const FString& Entry) { return Entry.StartsWith(Id); });
+	if (Key != ARFESoldier::DefaultKey(Action)) { Bindings.Add(Id + (Key.IsValid() ? Key.ToString() : FString())); }
+}
+
+ERFEAction URFEProfile::ActionUsing(const FKey& Key, ERFEAction Except) const
+{
+	for (int32 i = 0; i < static_cast<int32>(ERFEAction::Count); ++i)
+	{
+		const ERFEAction Action = static_cast<ERFEAction>(i);
+		if (Action != Except && KeyFor(Action) == Key) { return Action; }
+	}
+	return ERFEAction::Count;
+}
+
 // Game mode
 
 ARFEGameMode::ARFEGameMode()
@@ -62,8 +102,8 @@ void ARFEGameMode::ResetLane()
 	if (Map)
 	{
 		for (ARFESeam* Seam : Map->Seams) { Seam->Break(); }
-		for (ARFESkirl* Skirl : Map->Skirls) { Skirl->Revive(); }
-		for (ARFESpitter* Spitter : Map->Spitters) { Spitter->Revive(); }
+		for (ARFESkirl* Skirl : Map->Skirls) { Skirl->Restart(); }
+		for (ARFESpitter* Spitter : Map->Spitters) { Spitter->Restart(); }
 	}
 	bCrossing = false;
 	for (float& T : Last) { T = 0.f; }
@@ -128,47 +168,137 @@ void ARFEPlayerController::BeginPlay()
 void ARFEPlayerController::SetPaused(bool bNow)
 {
 	UGameplayStatics::SetGamePaused(this, bNow);
-	if (bNow) { FlushPressedKeys(); }
-	else { URFEProfile::Get().SaveConfig(); }
+	Ask = EAsk::None;
+	bShowMouseCursor = bNow;
+	if (bNow)
+	{
+		FlushPressedKeys();
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(false);
+		SetInputMode(Mode);
+	}
+	else
+	{
+		SetInputMode(FInputModeGameOnly());
+		URFEProfile::Get().SaveConfig();
+	}
+}
+
+void ARFEPlayerController::Apply()
+{
+	Ask = EAsk::None;
+	URFEProfile::Get().SaveConfig();
+	if (ARFESoldier* Soldier = Cast<ARFESoldier>(GetPawn())) { Soldier->ApplyBindings(); }
+}
+
+void ARFEPlayerController::Nudge(int32 D)
+{
+	URFEProfile& P = URFEProfile::Get();
+	switch (Row)
+	{
+	case Look: P.LookSensitivity = FMath::Clamp(P.LookSensitivity + D * 0.05f, 0.05f, 5.f); break;
+	case Aim: P.AimSensitivity = FMath::Clamp(P.AimSensitivity + D * 0.05f, 0.05f, 5.f); break;
+	case View: P.FieldOfView = FMath::Clamp(P.FieldOfView + D, 70.f, 115.f); break;
+	case Peek: P.bPeekToggle = !P.bPeekToggle; break;
+	case Motion: P.CameraMotion = FMath::Clamp(P.CameraMotion + D * 0.5f, 0.f, 1.f); break;
+	case Invert: P.bInvertLook = !P.bInvertLook; break;
+	default: break;
+	}
+}
+
+void ARFEPlayerController::Choose()
+{
+	if (Row == Restore) { Ask = EAsk::Restore; }
+	else if (Row >= FirstBinding) { Ask = EAsk::Key; }
+	else { Nudge(1); }
+}
+
+/** One press while paused. Repeats only move and nudge. */
+bool ARFEPlayerController::MenuKey(const FKey& Key, bool bRepeat)
+{
+	URFEProfile& P = URFEProfile::Get();
+	const ERFEAction Action = static_cast<ERFEAction>(FMath::Clamp(Row - FirstBinding, 0, static_cast<int32>(ERFEAction::Count) - 1));
+	if (Ask == EAsk::Key)
+	{
+		if (bRepeat) { return true; }
+		if (Key == EKeys::Escape) { Ask = EAsk::None; return true; }
+		// Escape and F1 belong to the menus, so there is always a way back here.
+		if (Key == EKeys::F1 || Key.IsAxis1D() || Key.IsAxis2D()) { return true; }
+		Proposed = Key;
+		Displaced = P.ActionUsing(Key, Action);
+		if (Displaced != ERFEAction::Count) { Ask = EAsk::Conflict; return true; }
+		P.Bind(Action, Key);
+		Apply();
+		return true;
+	}
+	if (Ask == EAsk::Conflict)
+	{
+		if (Key == EKeys::S || Key == EKeys::R)
+		{
+			const FKey Old = P.KeyFor(Action);
+			P.Bind(Displaced, Key == EKeys::S ? Old : FKey());
+			P.Bind(Action, Proposed);
+			Apply();
+		}
+		else if (Key == EKeys::Escape) { Ask = EAsk::None; }
+		return true;
+	}
+	if (Ask == EAsk::Restore)
+	{
+		if (Key == EKeys::Enter)
+		{
+			P.Bindings.Reset();
+			P.LookSensitivity = P.AimSensitivity = 1.f;
+			Apply();
+		}
+		else if (Key == EKeys::Escape) { Ask = EAsk::None; }
+		return true;
+	}
+
+	if (Key == EKeys::Up) { Row = (Row + Rows - 1) % Rows; }
+	else if (Key == EKeys::Down) { Row = (Row + 1) % Rows; }
+	else if (Key == EKeys::Left) { Nudge(-1); }
+	else if (Key == EKeys::Right) { Nudge(1); }
+	else if (bRepeat) { return true; }
+	else if (Key == EKeys::Escape) { SetPaused(false); }
+	else if (Key == EKeys::Enter) { Choose(); }
+	else if (Key == EKeys::LeftMouseButton)
+	{
+		float X = 0.f, Y = 0.f;
+		const ARFEHUD* Hud = Cast<ARFEHUD>(MyHUD);
+		if (Hud && GetMousePosition(X, Y))
+		{
+			for (int32 i = 0; i < Hud->RowBoxes.Num(); ++i)
+			{
+				if (Hud->RowBoxes[i].IsInside(FVector2D(X, Y))) { Row = i; Choose(); break; }
+			}
+		}
+	}
+	else if (Key == EKeys::BackSpace)
+	{
+		SetPaused(false);
+		if (ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>()) { Game->ResetLane(); }
+	}
+	else if (Key == EKeys::End)
+	{
+		P.SaveConfig();
+		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+	}
+	return true;
 }
 
 bool ARFEPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
-	const FKey Key = Params.Key;
-	const bool bDown = Params.Event == IE_Pressed;
-	const bool bPausedNow = IsPaused();
-	if (bDown && Key == EKeys::Escape) { SetPaused(!bPausedNow); return true; }
-	if (bDown && Key == EKeys::F1) { bShowHelp = !bShowHelp; return true; }
-	if (!bPausedNow) { return Super::InputKey(Params); }
-	if (bDown || Params.Event == IE_Repeat)
+	const bool bDown = Params.Event == IE_Pressed || Params.Event == IE_DoubleClick;
+	if (IsPaused())
 	{
-		URFEProfile& P = URFEProfile::Get();
-		if (Key == EKeys::Right) { P.LookSensitivity = FMath::Min(5.f, P.LookSensitivity + 0.05f); }
-		else if (Key == EKeys::Left) { P.LookSensitivity = FMath::Max(0.05f, P.LookSensitivity - 0.05f); }
-		else if (Key == EKeys::PageUp) { P.AimSensitivity = FMath::Min(5.f, P.AimSensitivity + 0.05f); }
-		else if (Key == EKeys::PageDown) { P.AimSensitivity = FMath::Max(0.05f, P.AimSensitivity - 0.05f); }
-		else if (Key == EKeys::Up) { P.FieldOfView = FMath::Min(115.f, P.FieldOfView + 1.f); }
-		else if (Key == EKeys::Down) { P.FieldOfView = FMath::Max(70.f, P.FieldOfView - 1.f); }
+		// Releases still reach the soldier, so nothing sticks after resuming.
+		if (Params.Event == IE_Released) { return Super::InputKey(Params); }
+		return bDown || Params.Event == IE_Repeat ? MenuKey(Params.Key, !bDown) : true;
 	}
-	if (bDown)
-	{
-		URFEProfile& P = URFEProfile::Get();
-		if (Key == EKeys::P) { P.bPeekToggle = !P.bPeekToggle; }
-		else if (Key == EKeys::I) { P.bInvertLook = !P.bInvertLook; }
-		else if (Key == EKeys::M) { P.CameraMotion = P.CameraMotion > 0.75f ? 0.5f : P.CameraMotion > 0.25f ? 0.f : 1.f; }
-		else if (Key == EKeys::BackSpace)
-		{
-			SetPaused(false);
-			if (ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>()) { Game->ResetLane(); }
-		}
-		else if (Key == EKeys::End)
-		{
-			P.SaveConfig();
-			UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
-		}
-	}
-	// Releases still reach the soldier, so nothing sticks after resuming.
-	return Params.Event == IE_Released ? Super::InputKey(Params) : true;
+	if (bDown && Params.Key == EKeys::Escape) { SetPaused(true); return true; }
+	if (bDown && Params.Key == EKeys::F1) { bShowHelp = !bShowHelp; return true; }
+	return Super::InputKey(Params);
 }
 
 // HUD
@@ -264,12 +394,16 @@ void ARFEHUD::DrawHUD()
 
 	if (Soldier->GetHurt() > 0.f)
 	{
-		const FLinearColor C(0.7f, 0.06f, 0.03f, Soldier->GetHurt() * 0.35f);
-		const float E = 70.f * S;
-		DrawRect(C, 0, 0, W, E);
-		DrawRect(C, 0, H - E, W, E);
-		DrawRect(C, 0, E, E, H - E * 2);
-		DrawRect(C, W - E, E, E, H - E * 2);
+		// Thin nested frames add up to a soft edge.
+		const FLinearColor C(0.55f, 0.03f, 0.02f, Soldier->GetHurt() * 0.05f);
+		for (int32 i = 1; i <= 10; ++i)
+		{
+			const float E = H * 0.012f * i;
+			DrawRect(C, 0, 0, W, E);
+			DrawRect(C, 0, H - E, W, E);
+			DrawRect(C, 0, E, E, H - E * 2);
+			DrawRect(C, W - E, E, E, H - E * 2);
+		}
 		// A wedge that points at whoever fired.
 		const FVector To = (Soldier->GetHurtFrom() - Soldier->GetActorLocation()).GetSafeNormal2D();
 		const float Angle = FMath::Atan2(FVector::DotProduct(To, Soldier->GetActorRightVector()), FVector::DotProduct(To, Soldier->GetActorForwardVector()));
@@ -300,20 +434,43 @@ void ARFEHUD::DrawHUD()
 	// Kit, low right.
 	const float KX = W - 56.f * S;
 	Text(FString(URFEKit::Name(Kit.GetKind())).ToUpper(), KX, H - 122.f * S, 17, Ink, 1.f);
+	const float KY = H - 94.f * S;
+	auto Bar = [&](float Alpha, const FLinearColor& Color)
+	{
+		DrawRect(Shade, KX - 190.f * S, H - 46.f * S, 190.f * S, 5.f * S);
+		DrawRect(Color, KX - 190.f * S, H - 46.f * S, 190.f * S * FMath::Clamp(Alpha, 0.f, 1.f), 5.f * S);
+	};
 	if (Kit.GetKind() == ERFEKit::Tine)
 	{
+		// The magazine stays honest during a reload. The bar shows how long is left.
 		const bool bLow = Kit.GetMagazine() <= URFETuning::Get().TineMagazine / 4;
-		Text(Kit.IsReloading() ? FString(TEXT("RELOADING")) : FString::Printf(TEXT("%d / %d"), Kit.GetMagazine(), Kit.GetReserve()), KX, H - 94.f * S, 34, bLow ? RFEColor::Saffron() : Ink, 1.f, true);
+		const FLinearColor C = Kit.IsSpent() ? RFEColor::Coral() : bLow ? RFEColor::Saffron() : Ink;
+		if (Kit.IsSupplied())
+		{
+			Infinity(KX, KY + 21.f * S, 34.f * S, Ink);
+			Text(FString::Printf(TEXT("%d /"), Kit.GetMagazine()), KX - 52.f * S, KY, 34, C, 1.f, true);
+		}
+		else { Text(FString::Printf(TEXT("%d / %d"), Kit.GetMagazine(), Kit.GetReserve()), KX, KY, 34, C, 1.f, true); }
+		if (Kit.IsReloading()) { Bar(Kit.GetReloadAlpha(), RFEColor::Saffron()); }
 	}
 	else if (Kit.GetKind() == ERFEKit::Kiln)
 	{
-		Text(Kit.IsOverheated() ? FString(TEXT("OVERHEATED")) : FString::Printf(TEXT("HEAT %d"), FMath::RoundToInt32(Kit.GetHeat())), KX, H - 94.f * S, 34, Kit.IsOverheated() ? RFEColor::Coral() : Ink, 1.f, true);
+		if (Kit.IsSupplied())
+		{
+			Infinity(KX, KY + 21.f * S, 34.f * S, Ink);
+			Text(TEXT("FUEL"), KX - 52.f * S, KY, 34, Ink, 1.f, true);
+		}
+		else { Text(FString::Printf(TEXT("FUEL %d%%"), FMath::CeilToInt32(Kit.GetFuel() * 100.f)), KX, KY, 34, Kit.GetFuel() < 0.25f ? RFEColor::Saffron() : Ink, 1.f, true); }
+		Bar(Kit.GetHeat() / 100.f, Kit.IsOverheated() ? RFEColor::Coral() : RFEColor::Amber());
+		Text(Kit.IsOverheated() ? TEXT("OVERHEATED") : TEXT("HEAT"), KX - 200.f * S, H - 55.f * S, 14, Kit.IsOverheated() ? RFEColor::Coral() : Faint, 1.f);
 	}
 	else
 	{
 		const ARFESeam* Seam = Kit.GetSeam();
-		Text(!Seam ? TEXT("FIND A BREACH") : Seam->GetIntegrity() >= 100.f ? TEXT("SEALED") : Seam->HasPlate() ? *FString::Printf(TEXT("PLATE %.0f s"), Seam->GetPlateLeft()) : TEXT("SEAM OPEN"), KX, H - 94.f * S, 30, Ink, 1.f, true);
+		Text(!Seam ? TEXT("FIND A BREACH") : Seam->GetIntegrity() >= 100.f ? TEXT("SEALED") : Seam->HasPlate() ? *FString::Printf(TEXT("PLATE %.0f s"), Seam->GetPlateLeft()) : TEXT("SEAM OPEN"), KX, KY, 30, Ink, 1.f, true);
 	}
+	if (Kit.IsSpent()) { Text(Kit.GetKind() == ERFEKit::Tine ? TEXT("OUT OF ROUNDS   Return to a bunker") : TEXT("OUT OF FUEL   Return to a bunker"), W * 0.5f, H * 0.68f, 22, RFEColor::Coral(), 0.5f, true); }
+	else if (Kit.GetResupplyNote() > 0.f) { Text(TEXT("Resupplied"), W * 0.5f, H * 0.68f, 20, Ink.CopyWithNewOpacity(FMath::Min(1.f, Kit.GetResupplyNote())), 0.5f); }
 
 	// Crossing clock, top centre.
 	if (Game->IsCrossing()) { Text(FString::Printf(TEXT("%.1f"), Game->GetCrossingTime()), W * 0.5f, 36.f * S, 30, Ink, 0.5f, true); }
@@ -328,41 +485,112 @@ void ARFEHUD::DrawHUD()
 	{
 		Text(Focus->Prompt(*Soldier), W * 0.5f, H * 0.62f, 21, Ink, 0.5f);
 		if (Soldier->GetInteractAlpha() > 0.f) { Ring(W * 0.5f, H * 0.5f, 46.f * S, Soldier->GetInteractAlpha(), RFEColor::Saffron()); }
+		if (Soldier->IsExchanging())
+		{
+			// Two mint brackets around the timer. They thicken when a shot is turned away.
+			const float Glow = 0.75f + 0.25f * Soldier->GetShrug(), R = 64.f * S, Tall = 40.f * S;
+			for (const float Side : { -1.f, 1.f })
+			{
+				const float BX = W * 0.5f + Side * R;
+				DrawLine(BX, H * 0.5f - Tall, BX, H * 0.5f + Tall, RFEColor::Mint().CopyWithNewOpacity(Glow), (3.f + 5.f * Soldier->GetShrug()) * S);
+				for (const float End : { -1.f, 1.f }) { DrawLine(BX, H * 0.5f + End * Tall, BX - Side * 14.f * S, H * 0.5f + End * (Tall + 12.f * S), RFEColor::Mint().CopyWithNewOpacity(Glow), 3.f * S); }
+			}
+			const float Left = Focus->HoldTime() * (1.f - Soldier->GetInteractAlpha());
+			Text(FString::Printf(TEXT("%.1f"), Left), W * 0.5f, H * 0.5f - 16.f * S, 22, Ink, 0.5f, true);
+			Text(TEXT("PROTECTED"), W * 0.5f, H * 0.5f - 98.f * S, 18, RFEColor::Mint(), 0.5f, true);
+		}
 	}
 
 	const ARFEPlayerController* PC = Cast<ARFEPlayerController>(PlayerOwner);
-	if (PC && PC->IsPaused()) { DrawPause(); return; }
-	if (PC && PC->bShowHelp)
+	if (PC && PC->IsPaused()) { DrawPause(*PC); return; }
+	if (PC && PC->bShowHelp) { DrawHelp(); }
+}
+
+/** Drawn as two loops, because the sign is missing from some fonts. */
+void ARFEHUD::Infinity(float Right, float Y, float Size, const FLinearColor& Color)
+{
+	const float R = Size * 0.27f, Mid = Right - Size * 0.62f;
+	FVector2D Last(Mid, Y);
+	for (int32 i = 1; i <= 32; ++i)
 	{
-		static const TCHAR* Lines[] = {
-			TEXT("W A S D   Move      Shift   Sprint"), TEXT("Ctrl   Crouch, or slide from a sprint"), TEXT("Space   Vault a low wall"),
-			TEXT("V hold   Peek up into the slit"), TEXT("Left mouse   Fire, flame or weld"), TEXT("Right mouse   Aim, vent or brace a plate"),
-			TEXT("R   Reload or cool"), TEXT("E   Use, hold at a rack to swap kit"), TEXT("Esc   Pause and settings      F1   Hide this") };
-		const float BX = 40.f * S, BY = 40.f * S;
-		DrawRect(Shade, BX, BY, 430.f * S, (UE_ARRAY_COUNT(Lines) * 27.f + 24.f) * S);
-		for (int32 i = 0; i < UE_ARRAY_COUNT(Lines); ++i) { Text(Lines[i], BX + 16.f * S, BY + (12.f + i * 27.f) * S, 17, Ink); }
+		const float A = i * 2.f * PI / 32.f;
+		const FVector2D Now(Mid + FMath::Sin(A) * R * 2.1f, Y + FMath::Sin(A * 2.f) * R * 0.85f);
+		DrawLine(Last.X, Last.Y, Now.X, Now.Y, Color, 3.6f * S);
+		Last = Now;
 	}
 }
 
-void ARFEHUD::DrawPause()
+void ARFEHUD::DrawHelp()
 {
+	const URFEProfile& P = URFEProfile::Get();
+	auto K = [&P](ERFEAction Action) { return P.KeyName(Action); };
+	const TPair<FString, FString> Lines[] = {
+		{ FString::Printf(TEXT("%s %s %s %s"), *K(ERFEAction::Forward), *K(ERFEAction::Left), *K(ERFEAction::Back), *K(ERFEAction::Right)), TEXT("Move") },
+		{ K(ERFEAction::Sprint), TEXT("Sprint") },
+		{ K(ERFEAction::Crouch), TEXT("Crouch, or slide from a sprint") },
+		{ K(ERFEAction::Jump), TEXT("Jump") },
+		{ K(ERFEAction::Vault), TEXT("Vault a low wall") },
+		{ K(ERFEAction::Peek), P.bPeekToggle ? TEXT("Peek up into the slit") : TEXT("Hold to peek up into the slit") },
+		{ K(ERFEAction::Fire), TEXT("Fire, flame or weld") },
+		{ K(ERFEAction::Alternate), TEXT("Aim, vent or brace a plate") },
+		{ K(ERFEAction::Reload), TEXT("Reload or cool") },
+		{ K(ERFEAction::Interact), TEXT("Use, or hold at a rack to swap kit") },
+		{ TEXT("Esc   F1"), TEXT("Pause and controls, hide this list") } };
+	const float BX = 40.f * S, BY = 40.f * S;
+	DrawRect(Shade, BX, BY, 520.f * S, (UE_ARRAY_COUNT(Lines) * 27.f + 24.f) * S);
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Lines); ++i)
+	{
+		const float Y = BY + (12.f + i * 27.f) * S;
+		Text(Lines[i].Key, BX + 16.f * S, Y, 17, RFEColor::Saffron());
+		Text(Lines[i].Value, BX + 210.f * S, Y, 17, Ink);
+	}
+}
+
+void ARFEHUD::DrawPause(const ARFEPlayerController& PC)
+{
+	using EAsk = ARFEPlayerController::EAsk;
 	const float W = Canvas->ClipX, H = Canvas->ClipY;
 	const URFEProfile& P = URFEProfile::Get();
-	DrawRect(FLinearColor(0.01f, 0.015f, 0.02f, 0.82f), 0, 0, W, H);
-	Text(TEXT("PAUSED"), W * 0.5f, H * 0.2f, 46, Ink, 0.5f, true);
-	const TPair<FString, FString> Rows[] = {
-		{ TEXT("Look sensitivity    Left / Right"), FString::Printf(TEXT("%.2f"), P.LookSensitivity) },
-		{ TEXT("Aimed sensitivity    Page Down / Page Up"), FString::Printf(TEXT("%.2f"), P.AimSensitivity) },
-		{ TEXT("Field of view    Down / Up"), FString::Printf(TEXT("%.0f"), P.FieldOfView) },
-		{ TEXT("Peek    P"), P.bPeekToggle ? TEXT("Toggle") : TEXT("Hold") },
-		{ TEXT("Camera motion    M"), FString::Printf(TEXT("%.0f%%"), P.CameraMotion * 100.f) },
-		{ TEXT("Invert look    I"), P.bInvertLook ? TEXT("On") : TEXT("Off") } };
-	float Y = H * 0.32f;
-	for (const TPair<FString, FString>& Row : Rows)
+	DrawRect(FLinearColor(0.01f, 0.015f, 0.02f, 0.86f), 0, 0, W, H);
+	Text(TEXT("PAUSED"), W * 0.5f, 60.f * S, 46, Ink, 0.5f, true);
+	RowBoxes.SetNum(ARFEPlayerController::Rows);
+	auto DrawRow = [&](int32 Index, float X, float Y, const FString& Name, const FString& Value)
 	{
-		Text(Row.Key, W * 0.5f - 300.f * S, Y, 21, Ink);
-		Text(Row.Value, W * 0.5f + 300.f * S, Y, 21, RFEColor::Saffron(), 1.f, true);
-		Y += 40.f * S;
+		const float Wide = 600.f * S, High = 40.f * S;
+		RowBoxes[Index] = FBox2D(FVector2D(X, Y), FVector2D(X + Wide, Y + High));
+		const bool bOn = PC.Row == Index;
+		if (bOn) { DrawRect(FLinearColor(1.f, 0.7f, 0.2f, 0.13f), X, Y, Wide, High); DrawRect(RFEColor::Saffron(), X, Y, 4.f * S, High); }
+		Text(Name, X + 20.f * S, Y + 8.f * S, 20, bOn ? Ink : Faint);
+		Text(Value, X + Wide - 20.f * S, Y + 8.f * S, 20, bOn ? RFEColor::Saffron() : Ink, 1.f, true);
+	};
+	const float L = W * 0.5f - 640.f * S, R = W * 0.5f + 40.f * S, Top = 200.f * S;
+	Text(TEXT("SETTINGS"), L + 20.f * S, Top - 44.f * S, 22, Ink, 0.f, true);
+	Text(TEXT("CONTROLS"), R + 20.f * S, Top - 44.f * S, 22, Ink, 0.f, true);
+	const TPair<const TCHAR*, FString> Settings[] = {
+		{ TEXT("Look sensitivity"), FString::Printf(TEXT("%.2f"), P.LookSensitivity) },
+		{ TEXT("Aimed sensitivity"), FString::Printf(TEXT("%.2f"), P.AimSensitivity) },
+		{ TEXT("Field of view"), FString::Printf(TEXT("%.0f"), P.FieldOfView) },
+		{ TEXT("Peek"), P.bPeekToggle ? TEXT("Toggle") : TEXT("Hold") },
+		{ TEXT("Camera motion"), FString::Printf(TEXT("%.0f%%"), P.CameraMotion * 100.f) },
+		{ TEXT("Invert look"), P.bInvertLook ? TEXT("On") : TEXT("Off") } };
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Settings); ++i) { DrawRow(i, L, Top + i * 44.f * S, Settings[i].Key, Settings[i].Value); }
+	for (int32 i = 0; i < static_cast<int32>(ERFEAction::Count); ++i)
+	{
+		const int32 Index = ARFEPlayerController::FirstBinding + i;
+		const bool bAsking = PC.Row == Index && PC.Ask == EAsk::Key;
+		DrawRow(Index, R, Top + i * 44.f * S, ARFESoldier::ActionName(static_cast<ERFEAction>(i)), bAsking ? TEXT("Press a key") : P.KeyName(static_cast<ERFEAction>(i)));
 	}
-	Text(TEXT("Esc   Resume        Backspace   Restart lane        End   Quit"), W * 0.5f, H * 0.68f, 21, Faint, 0.5f);
+	DrawRow(ARFEPlayerController::Restore, L, Top + 8 * 44.f * S, TEXT("Restore default controls"), PC.Ask == EAsk::Restore ? TEXT("Enter to confirm") : TEXT(""));
+
+	FString Hint = TEXT("Up and Down   Choose        Left and Right   Change        Enter or click   Rebind");
+	const ERFEAction Action = static_cast<ERFEAction>(FMath::Clamp(PC.Row - ARFEPlayerController::FirstBinding, 0, static_cast<int32>(ERFEAction::Count) - 1));
+	if (PC.Ask == EAsk::Key) { Hint = FString::Printf(TEXT("%s is on %s. Press its new key, or Esc to keep it."), ARFESoldier::ActionName(Action), *P.KeyName(Action)); }
+	else if (PC.Ask == EAsk::Conflict)
+	{
+		Hint = FString::Printf(TEXT("%s already uses %s.   S   Swap the two keys      R   Move it here and unbind %s      Esc   Cancel"),
+			ARFESoldier::ActionName(PC.Displaced), *PC.Proposed.GetDisplayName().ToString(), ARFESoldier::ActionName(PC.Displaced));
+	}
+	else if (PC.Ask == EAsk::Restore) { Hint = TEXT("This puts every key and both sensitivities back.   Enter   Restore      Esc   Keep mine"); }
+	Text(Hint, W * 0.5f, H - 150.f * S, 21, PC.Ask == EAsk::None ? Faint : RFEColor::Saffron(), 0.5f);
+	Text(TEXT("Esc   Resume        Backspace   Restart lane        End   Quit"), W * 0.5f, H - 100.f * S, 21, Faint, 0.5f);
 }

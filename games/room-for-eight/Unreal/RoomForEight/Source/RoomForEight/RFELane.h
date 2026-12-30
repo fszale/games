@@ -9,6 +9,7 @@
 class ARFESoldier;
 class ARFESkirl;
 class ARFESpitter;
+class ARFESky;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 
@@ -24,13 +25,17 @@ public:
 	bool LookedAt(const FVector& From, const FVector& Direction, float MaxDistance, float& OutDistance) const;
 	virtual bool CanUse(const ARFESoldier& Soldier) const { return true; }
 	virtual float HoldTime() const { return 0.f; }
+	/** An indoor kit exchange. Holding one protects the soldier. Outdoor lockers must leave this false. */
+	virtual bool IsExchange() const { return false; }
+	/** Why holding would do nothing. Empty when it would work. */
+	virtual FString Refusal(const ARFESoldier& Soldier) const { return FString(); }
 	virtual FString Prompt(const ARFESoldier& Soldier) const { return FString(); }
 	virtual void Use(ARFESoldier& Soldier) {}
 
 	FVector HalfSize = FVector(20, 45, 45);
 };
 
-/** Powered rack holding one kit type. Three seconds to swap, and a hit cancels it. */
+/** Powered indoor rack holding one kit type. Three protected seconds to swap. The old kit goes back only at the end. */
 UCLASS(NotPlaceable)
 class ARFERack : public ARFEInteractable
 {
@@ -39,6 +44,9 @@ class ARFERack : public ARFEInteractable
 public:
 	void Setup(ERFEKit InKit);
 	virtual float HoldTime() const override;
+	virtual bool IsExchange() const override { return true; }
+	virtual bool CanUse(const ARFESoldier& Soldier) const override;
+	virtual FString Refusal(const ARFESoldier& Soldier) const override;
 	virtual FString Prompt(const ARFESoldier& Soldier) const override;
 	virtual void Use(ARFESoldier& Soldier) override;
 	ERFEKit Kit = ERFEKit::Tine;
@@ -86,14 +94,17 @@ private:
 	void Refresh();
 	static constexpr int32 Slats = 6;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Strips;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> StripLooks;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Plate;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> PlateLook;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Edge;
 	float Integrity = Start, PlateLeft = 0.f, Heat = 0.f;
 };
 
 /**
- * The Singing Cut graybox. Place one in a level and it builds the terrain, both bunkers, both crossings
- * and the light. X is north, Y is east. It also spawns the practice targets when play starts.
+ * The Singing Cut. Place one in a level and it builds the terrain, both bunkers, both crossings and the light.
+ * X is north, Y is east. Simple hidden boxes carry most of the collision under the generated meshes, so
+ * Tools/make_art.py repeats these layout numbers. Change both together. It also spawns the burrows and practice targets.
  */
 UCLASS()
 class ARFESingingCut : public AActor
@@ -106,13 +117,22 @@ public:
 	virtual void BeginPlay() override;
 
 	/** Centre to centre distance between Reed and Bell. */
-	UPROPERTY(EditAnywhere, Category = "Layout") float SiteSpacing = 4500.f;
+	UPROPERTY(VisibleAnywhere, Category = "Layout") float SiteSpacing = 4500.f;
 	/** How far south the covered trench runs. Sets its crossing time. */
-	UPROPERTY(EditAnywhere, Category = "Layout") float TrenchSouth = 1770.f;
-	UPROPERTY(EditAnywhere, Category = "Layout") float DeckHeight = 240.f;
+	UPROPERTY(VisibleAnywhere, Category = "Layout") float TrenchSouth = 1770.f;
+	UPROPERTY(VisibleAnywhere, Category = "Layout") float DeckHeight = 240.f;
 
 	FVector Reed() const { return FVector(0, -SiteSpacing * 0.5f, 0); }
 	FVector Bell() const { return FVector(0, SiteSpacing * 0.5f, 0); }
+
+	/** Which working shelter these feet stand inside: -1 Reed, 1 Bell, 0 neither. Doorways count from the inner face of the wall. */
+	int32 ShelterAt(const FVector& Feet) const;
+	/**
+	 * The one switch between a shelter and its services. Supply, fuel and exchange protection all ask ShelterAt, and that asks here.
+	 * Structure damage will call SetWorking(Site, false) on collapse and true after a rebuild. Nothing calls it yet outside the checks.
+	 */
+	bool IsWorking(int32 Site) const { return bWorking[Site > 0 ? 1 : 0]; }
+	void SetWorking(int32 Site, bool bNow) { bWorking[Site > 0 ? 1 : 0] = bNow; }
 
 	static constexpr float SillZ = 182.f;
 	static constexpr float LintelZ = 214.f;
@@ -120,33 +140,27 @@ public:
 	UPROPERTY(Transient) TArray<TObjectPtr<ARFESkirl>> Skirls;
 	UPROPERTY(Transient) TArray<TObjectPtr<ARFESpitter>> Spitters;
 	UPROPERTY(Transient) TArray<TObjectPtr<ARFESeam>> Seams;
+	UPROPERTY(Transient) TObjectPtr<ARFESky> SkyActor;
 
 private:
+	bool bWorking[2] = { true, true };
 	void Build();
 	void BuildGround();
 	void BuildBunker(const FVector& At, const TCHAR* Label);
 	void BuildCauseway();
 	void BuildTrench();
 	void BuildCover();
-	void BuildRock();
 
-	void Block(const FVector& Min, const FVector& Max, UMaterialInstanceDynamic* Mat, bool bSolid = true);
-	void Slab(const FVector& From, const FVector& To, float Width, float Thick, UMaterialInstanceDynamic* Mat);
-	void Tilted(const FVector& Center, const FVector& Size, const FRotator& Rotation, UMaterialInstanceDynamic* Mat, bool bSolid = true);
+	UStaticMeshComponent* Look(const TCHAR* Name, const FVector& At, const FRotator& Turn = FRotator::ZeroRotator, bool bSolid = false);
+	void Block(const FVector& Min, const FVector& Max);
+	void Slab(const FVector& From, const FVector& To, float Width, float Thick);
+	void Tilted(const FVector& Center, const FVector& Size, const FRotator& Rotation);
 	void Lamp(const FVector& At, float Intensity, float Radius, bool bShadow = false, const FLinearColor& Tint = RFEColor::Amber());
 	void Sign(const FVector& At, float Yaw, const FString& Text, float Size, const FColor& Color);
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UDirectionalLightComponent> Sun;
-	UPROPERTY(VisibleAnywhere) TObjectPtr<class USkyAtmosphereComponent> Sky;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class USkyLightComponent> SkyFill;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UExponentialHeightFogComponent> Haze;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UPostProcessComponent> Grade;
 	UPROPERTY(Transient) TArray<TObjectPtr<UActorComponent>> Built;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Salt;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Rock;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Bone;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Teal;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Saffron;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Deck;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Glow;
 };

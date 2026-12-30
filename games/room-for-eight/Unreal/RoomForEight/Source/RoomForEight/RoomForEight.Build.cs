@@ -6,7 +6,7 @@ public class RoomForEight : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] {
-			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "DeveloperSettings", "Slate", "SlateCore"
+			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "DeveloperSettings", "Slate", "SlateCore", "MeshDescription", "StaticMeshDescription"
 		});
 	}
 }
