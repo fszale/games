@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Suncrest Duel</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse,#37223b,#110f20 75%);color:#fff1cd;height:100vh;display:grid;place-items:center;font: bold 13px Menlo,monospace;user-select:none;-webkit-user-select:none}
+main{width:min(96vw,147vh);container-type:inline-size}
+header,footer,nav,section{display:flex;align-items:center;justify-content:space-between}
+header{height:6cqw}
+h1{margin:0;font:italic 900 3.55cqw/.92 Impact,sans-serif;letter-spacing:.035em;text-shadow:0 .23cqw #a13450;transform:skew(-6deg)}
+em{color:#ff975c}
+button{cursor:pointer;font:inherit;letter-spacing:.07em;border:0;color:#ffedcf;background:transparent;padding:.65cqw 1.3cqw}
+button:hover,button:focus-visible{color:#fff;background:#623750}
+nav{font-size:1.14cqw;gap:.5cqw}
+nav button{border:1px solid #684356}
+nav [aria-pressed=true]{color:#211631;background:#ffb664;border-color:#ffbf76}
+nav button:disabled{cursor:default}
+#sound{font-size:1.12cqw}
+article{position:relative;box-shadow:0 0 0 2px #6e4356,0 10px 50px #070610}
+canvas{display:block;width:100%;image-rendering:pixelated}
+article:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(#17072312 0 1px,transparent 1px 4px)}
+section{position:absolute;bottom:3.5%;width:100%;justify-content:center;gap:1cqw}
+section button{font-size:1.5cqw;background:#221832;border:2px solid #ffcc85;box-shadow:0 .35cqw #9b3957;padding:.85cqw 2.2cqw}
+#start{background:#ffca72;color:#21142c}
+#start:hover{background:#ffebaa}
+footer{height:6cqw;font-size:1.16cqw;color:#d7bcd0;line-height:1.7}
+b{color:#ffc977} footer div:last-child{text-align:right}
+[hidden]{display:none}
+</style>
+<main>
+<header><h1>SUNCREST <em>DUEL</em></h1>
+<nav><button id="solo" aria-pressed="true">1 PLAYER</button><button id="duo" aria-pressed="false">2 PLAYERS</button></nav>
+<button id="sound">♪ SOUND ON · M</button></header>
+<article><canvas width="480" height="264" aria-label="Two karate fighters on a terrace overlooking Mount Fuji"></canvas>
+<section><button id="start">FIGHT  ↵</button><button id="menu" hidden>MAIN MENU</button></section></article>
+<footer><div><b>REN · P1</b>　A D move · W jump · S guard<br>F punch · G kick · S + G sweep</div>
+<center>First to two rounds<br>P pause · Esc menu</center>
+<div><b>KAI · P2</b>　← → move · ↑ jump · ↓ guard<br>K punch · L kick · ↓ + L sweep</div></footer>
+</main><script src="vista.js"></script><script src="duel.js"></script></html>
