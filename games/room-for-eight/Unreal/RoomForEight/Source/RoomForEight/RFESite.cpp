@@ -18,7 +18,7 @@ namespace
 {
 	ARFEGameMode* GameOf(const AActor* A) { return A->GetWorld()->GetAuthGameMode<ARFEGameMode>(); }
 	void Say(const AActor* A, const FString& Line, const FLinearColor& Color) { if (ARFEGameMode* G = GameOf(A)) { G->Say(Line, Color); } }
-	bool HasSpindle(const ARFESoldier& S) { return S.Kit->GetKind() == ERFEKit::Spindle; }
+	bool HasPatcher(const ARFESoldier& S) { return S.Kit->GetKind() == ERFEKit::Patcher; }
 	FString Key(ERFEAction A) { return URFEProfile::Get().KeyName(A); }
 }
 
@@ -112,7 +112,7 @@ bool ARFEJunction::CanUse(const ARFESoldier&) const { const ARFEGameMode* Game =
 FString ARFEJunction::Refusal(const ARFESoldier& Soldier) const
 {
 	const ARFEGameMode* Game = GameOf(this);
-	if (!HasSpindle(Soldier)) { return !Site->IsStanding() ? TEXT("Bring a Spindle to rebuild") : TEXT("Bring a Spindle"); }
+	if (!HasPatcher(Soldier)) { return !Site->IsStanding() ? TEXT("Bring a Patcher to rebuild") : TEXT("Bring a Patcher"); }
 	if (!Site->IsStanding()) { return FString::Printf(TEXT("Hold %s to rebuild %s"), *Key(ERFEAction::Fire), Site->GetName2()); }
 	if (Game->Upgrades <= 0) { return FString::Printf(TEXT("Hold %s to recharge the shield"), *Key(ERFEAction::Fire)); }
 	if (Site->GetLevel() >= 2) { return FString::Printf(TEXT("%s already has both shield levels"), Site->GetName2()); }
@@ -169,17 +169,17 @@ void ARFELocker::BeginPlay()
 }
 
 float ARFELocker::HoldTime() const { return URFETuning::Get().RackExchangeTime; }
-FString ARFELocker::Refusal(const ARFESoldier& Soldier) const { return HasSpindle(Soldier) ? FString(TEXT("Spindle rig already in hand")) : FString(); }
+FString ARFELocker::Refusal(const ARFESoldier& Soldier) const { return HasPatcher(Soldier) ? FString(TEXT("Patcher already in hand")) : FString(); }
 
 FString ARFELocker::Prompt(const ARFESoldier& Soldier) const
 {
 	const FString No = Refusal(Soldier);
-	return No.Len() > 0 ? No : FString::Printf(TEXT("Hold %s   Take Spindle rig   No cover here"), *Key(ERFEAction::Interact));
+	return No.Len() > 0 ? No : FString::Printf(TEXT("Hold %s   Take the Patcher   Same tool as inside. No cover out here"), *Key(ERFEAction::Interact));
 }
 
 void ARFELocker::Use(ARFESoldier& Soldier)
 {
-	Soldier.Kit->Equip(ERFEKit::Spindle);
+	Soldier.Kit->Equip(ERFEKit::Patcher);
 	ARFEFx::Play2D(this, TEXT("S_Equip"), 0.8f);
 }
 
@@ -219,6 +219,16 @@ void ARFESite::Setup(ARFESingingCut* InMap, int32 InSide)
 	Skin = RFEParts::Add(this, RootComponent, ERFEShape::Cube, FVector(0, 0, 150), FVector(780, 930, 340), FRotator::ZeroRotator, RFEParts::Skin(TEXT("M_Shield")));
 	Skin->SetCastShadow(false);
 	for (const float Y : { -340.f, 340.f }) { Emitters.Add(RFEParts::Asset(this, RootComponent, TEXT("SM_Emitter"), FVector(250, Y, 272))); }
+	// A lamp on the roof tells its state from across the field: mint, amber, or beating coral.
+	Bulb = RFEParts::Material(this, RFEColor::Mint(), 6.f, 0.3f);
+	RFEParts::Add(this, RootComponent, ERFEShape::Cylinder, FVector(-230, 330, 345), FVector(7, 7, 130), FRotator::ZeroRotator, RFEParts::Material(this, RFEColor::Basalt()));
+	RFEParts::Add(this, RootComponent, ERFEShape::Sphere, FVector(-230, 330, 418), FVector(26), FRotator::ZeroRotator, Bulb);
+	BulbLight = NewObject<UPointLightComponent>(this);
+	BulbLight->SetupAttachment(RootComponent);
+	BulbLight->SetRelativeLocation(FVector(-230, 330, 440));
+	BulbLight->SetAttenuationRadius(700.f);
+	BulbLight->SetCastShadows(false);
+	BulbLight->RegisterComponent();
 	WreckLook = RFEParts::Asset(this, RootComponent, TEXT("SM_Wreck"), FVector::ZeroVector);
 	WreckSolid.Add(RFEParts::Add(this, RootComponent, ERFEShape::Cube, FVector(-290, 0, 108), FVector(60, 160, 216), FRotator::ZeroRotator, nullptr, true));
 	WreckSolid.Add(RFEParts::Add(this, RootComponent, ERFEShape::Cube, FVector(290, -70, 198), FVector(24, 480, 36), FRotator::ZeroRotator, nullptr, true));
@@ -340,7 +350,7 @@ void ARFESite::Collapse()
 	SetWreck(true);
 	for (ARFEPatch* P : Patches) { P->Show(0.f); }
 	ARFEFx::Play2D(this, TEXT("S_Collapse"), 0.9f);
-	Say(this, FString::Printf(TEXT("%s has fallen. Clear the ground and rebuild it with a Spindle"), GetName2()), RFEColor::Coral());
+	Say(this, FString::Printf(TEXT("%s has fallen. Clear the ground and rebuild it with a Patcher"), GetName2()), RFEColor::Coral());
 	if (ARFEFx* Fx = ARFEFx::Get(this))
 	{
 		for (int32 i = 0; i < 40; ++i)
@@ -398,6 +408,15 @@ void ARFESite::Tick(float DeltaSeconds)
 	const URFETuning& T = URFETuning::Get();
 	HitAge += DeltaSeconds;
 	SoundRest = FMath::Max(0.f, SoundRest - DeltaSeconds);
+	{
+		const int32 Now = Need();
+		const FLinearColor C = Now == 2 ? RFEColor::Coral() : Now == 1 ? RFEColor::Saffron() : RFEColor::Mint();
+		const float Beat = Now == 2 ? 0.5f + 0.5f * FMath::Sin(GetWorld()->GetTimeSeconds() * 8.f) : Now == 1 ? 0.75f + 0.25f * FMath::Sin(GetWorld()->GetTimeSeconds() * 3.f) : 0.6f;
+		Bulb->SetVectorParameterValue(TEXT("Color"), C);
+		Bulb->SetScalarParameterValue(TEXT("Glow"), 12.f * Beat);
+		BulbLight->SetLightColor(C);
+		BulbLight->SetIntensity(4200.f * Beat);
+	}
 	Flash = FMath::Max(0.f, Flash - DeltaSeconds * 2.2f);
 
 	// Each extra pair of hands helps less than the one before.

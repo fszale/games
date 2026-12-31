@@ -54,11 +54,11 @@ void ARFERack::Setup(ERFEKit InKit)
 	// The stocked tool is the same mesh the soldier carries, hung with its muzzle to the right.
 	switch (Kit)
 	{
-	case ERFEKit::Tine:
+	case ERFEKit::Rattler:
 		RFEParts::Asset(this, RootComponent, TEXT("SM_Tine"), FVector(9, -4, 2), FRotator(0, 90, 0), FVector(0.82f));
 		RFEParts::Asset(this, RootComponent, TEXT("SM_TineMagazine"), FVector(9, -0.7f, -5.4f), FRotator(0, 90, 0), FVector(0.82f));
 		break;
-	case ERFEKit::Kiln: RFEParts::Asset(this, RootComponent, TEXT("SM_Kiln"), FVector(11, -10, 4), FRotator(0, 90, 0), FVector(0.88f)); break;
+	case ERFEKit::Scorcher: RFEParts::Asset(this, RootComponent, TEXT("SM_Kiln"), FVector(11, -10, 4), FRotator(0, 90, 0), FVector(0.88f)); break;
 	default: RFEParts::Asset(this, RootComponent, TEXT("SM_Spindle"), FVector(11, -6, 4), FRotator(0, 90, 0), FVector(0.95f)); break;
 	}
 }
@@ -554,9 +554,9 @@ void ARFESingingCut::BuildBunker(const FVector& C, const TCHAR* Label)
 	const FColor Ink = (RFEColor::Bone() * 0.75f).ToFColor(true);
 	Sign(C + FVector(266, -250, 233), 180, Label, 17, Ink);
 	Sign(C + FVector(-309, 0, 234), 180, Label, 24, Ink);
-	Sign(C + FVector(-262, -290, 190), 0, TEXT("TINE"), 14, Ink);
-	Sign(C + FVector(-262, -185, 190), 0, TEXT("KILN"), 14, Ink);
-	Sign(C + FVector(-262, 135, 190), 0, TEXT("SPINDLE"), 14, Ink);
+	Sign(C + FVector(-262, -290, 190), 0, TEXT("RATTLER"), 14, Ink);
+	Sign(C + FVector(-262, -185, 190), 0, TEXT("SCORCHER"), 14, Ink);
+	Sign(C + FVector(-262, 135, 190), 0, TEXT("PATCHER"), 14, Ink);
 	Sign(C + FVector(-262, 250, 190), 0, TEXT("PRACTICE FIRE"), 11, Ink);
 }
 
@@ -596,7 +596,7 @@ void ARFESingingCut::BeginPlay()
 
 	for (const FVector& C : { R, B })
 	{
-		const TPair<ERFEKit, float> Racks[] = { { ERFEKit::Tine, -290.f }, { ERFEKit::Kiln, -185.f }, { ERFEKit::Spindle, 135.f } };
+		const TPair<ERFEKit, float> Racks[] = { { ERFEKit::Rattler, -290.f }, { ERFEKit::Scorcher, -185.f }, { ERFEKit::Patcher, 135.f } };
 		for (const TPair<ERFEKit, float>& Entry : Racks)
 		{
 			World->SpawnActor<ARFERack>(C + FVector(-262, Entry.Value, 125), FRotator::ZeroRotator)->Setup(Entry.Key);

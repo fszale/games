@@ -80,6 +80,11 @@ public:
 	bool IsDormant() const { return bDormant; }
 	/** Whether the player landed the last hit. For the count at the end. */
 	bool bByPlayer = false;
+	/** Which way the last hit pushed. Long for explosions. Used once and forgotten. */
+	FVector Blow = FVector::ZeroVector;
+	/** How it went down. */
+	enum class EEnd : uint8 { Fold, Topple, Fling, Slide, Shudder, Burst };
+	EEnd GetEnd() const { return End; }
 	/** The last hit was turned by armour. */
 	bool WasArmoured() const { return bArmoured; }
 	/** Flame only. Some shells take it badly. */
@@ -112,8 +117,16 @@ protected:
 	/** Waits for closed plates before the next one uses the same burrow. */
 	virtual bool WaitsForPlates() const { return true; }
 	void Leave();
+	/** Things that hang in the air only shudder, fall or burst. */
+	virtual bool CanTumble() const { return true; }
+	virtual bool IsMetal() const { return false; }
+	void ChooseEnd();
+	void PoseEnd(float DeltaSeconds);
+	void Splatter();
 
 	UPROPERTY() TObjectPtr<USceneComponent> Base;
+	/** Flinches and tumbles, between the path and the pose, so neither has to know. */
+	UPROPERTY() TObjectPtr<USceneComponent> Jolt;
 	/** Visual root, so a broken target can fold without moving its path. */
 	UPROPERTY() TObjectPtr<USceneComponent> Figure;
 	UPROPERTY(Transient) TObjectPtr<UBoxComponent> Body;
@@ -134,6 +147,10 @@ protected:
 	float PhaseTime = 0.f, UnderFor = 0.f, Depth = 0.f, DustDebt = 0.f;
 	bool bDormant = false, bArmoured = false;
 	float Health = 0.f, ShownGlow = 0.f, BurnLeft = 0.f, BurnRate = 0.f, HitGlow = 0.f, BurnPuff = 0.f;
+	EEnd End = EEnd::Fold;
+	FVector EndPush = FVector::ZeroVector, Knock = FVector::ZeroVector;
+	float EndSpin = 0.f, Hop = 0.f, HopSpeed = 0.f, Slid = 0.f;
+	bool bScorched = false;
 };
 
 /** Practice Skirl. It follows a fixed route or stands still, and never thinks. */

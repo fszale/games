@@ -13,6 +13,7 @@ import wave
 import unreal
 
 RATE = 44100
+ONLY = [n for n in os.environ.get("RFE_ONLY", "").split(",") if n]
 random.seed(808)
 assets = unreal.AssetToolsHelpers.get_asset_tools()
 library = unreal.EditorAssetLibrary
@@ -440,7 +441,7 @@ def meshes():
               "SM_Barracks", "SM_Wreck", "SM_Locker", "SM_Sandbags", "SM_StriderHull", "SM_AnchorHull", "SM_SkiffHull", "SM_SkiffRing", "SM_LethariPilot"}
     solid = {"SM_Rock", "SM_RockFar", "SM_Dune"}
     # RFE_ONLY=SM_Skirl,SM_Rock redoes just those.
-    only = [n for n in os.environ.get("RFE_ONLY", "").split(",") if n]
+    only = ONLY
     made = 0
     for f in sorted(os.listdir(ART)):
         name = f[:-8]
@@ -576,6 +577,20 @@ def sounds():
     yield "S_HornSwarm", mix(*[(tone(3.0, f, f * 1.12, 1.6, 0.05), g, 0) for f, g in ((73, 0.8), (110, 0.6), (147, 0.4), (221, 0.25))], (shape(low(noise(3.0), 700), 0.6, 1.2), 0.8, 0)), 0.85
     yield "S_HornLethari", mix(*[(tone(3.2, f, f, 1.5), g, at) for f, g, at in ((146.8, 0.8, 0), (220, 0.6, 0.25), (311, 0.45, 0.5), (622, 0.2, 0.75))], (clank(98, 0.6), 0.8, 0)), 0.8
 
+    # Fourth iteration.
+    yield "S_Kill", mix((tone(0.16, 1240, 1220, 0.04), 0.5, 0), (tone(0.22, 1860, 1850, 0.06), 0.5, 0.05), (thud(0.12, 0.03, 700), 0.9, 0)), 0.5
+    yield "S_Throw", mix((shape(low(high(noise(0.3), 500), 3200), 0.05, 0.08), 0.9, 0), (click(2100, 0.015), 0.35, 0.0)), 0.5
+    yield "S_Grenade", mix((shape(noise(0.25), 0.0004, 0.03), 1.1, 0), (thud(1.1, 0.2, 600), 2.6, 0), (tone(0.7, 95, 32, 0.2), 1.5, 0), (thud(1.6, 0.5, 220), 1.2, 0.05)), 0.95
+    yield "S_PeekUp", mix((shape(low(high(noise(0.42), 350), 2400), 0.16, 0.10), 1.0, 0), (click(760, 0.02), 0.25, 0.34)), 0.35
+    yield "S_PeekDown", mix((shape(low(high(noise(0.3), 250), 1700), 0.06, 0.08), 1.0, 0), (thud(0.12, 0.03, 380), 0.8, 0.16)), 0.35
+    yield "S_Splat", mix((shape(low(noise(0.7), 1100), 0.003, 0.13), 1.5, 0), (thud(0.4, 0.08, 300), 1.6, 0), *[(shape(low(high(noise(0.09), 400), 2600), 0.004, 0.02), 0.5, random.uniform(0.08, 0.75)) for _ in range(16)]), 0.85
+    yield "S_Heart", mix((tone(0.22, 74, 46, 0.07), 1.0, 0), (thud(0.12, 0.03, 180), 0.8, 0), (tone(0.22, 66, 42, 0.07), 0.8, 0.24)), 0.7
+    yield "S_Tick", mix((tone(0.09, 760, 750, 0.03), 0.7, 0), (click(1500, 0.01), 0.3, 0)), 0.4
+    yield "S_Cannon", mix((shape(noise(0.5), 0.0003, 0.045), 1.5, 0), (thud(3.6, 0.9, 260), 3.4, 0), (tone(2.8, 62, 21, 0.9), 2.4, 0), (tone(1.2, 130, 38, 0.25), 1.4, 0), (shape(low(noise(3.6), 900), 0.02, 1.1), 0.8, 0.12), (clank(210, 0.5), 0.5, 0.30), (shape(low(noise(2.4), 400), 0.4, 0.8), 1.0, 0.7)), 0.98
+    yield "S_CannonHit", mix((shape(noise(0.35), 0.0004, 0.05), 1.0, 0), (thud(2.4, 0.6, 320), 3.0, 0), (tone(1.6, 78, 24, 0.5), 2.0, 0), *[(click(random.uniform(400, 1500), 0.02), 0.3, random.uniform(0.3, 1.8)) for _ in range(22)]), 0.95
+    yield "S_CannonLoad", mix((clank(180, 0.12), 0.9, 0), (thud(0.4, 0.1, 500), 1.2, 0.02), (clank(260, 0.1), 0.7, 0.42), (tone(0.5, 120, 210, 0.3), 0.35, 0.45)), 0.55
+    yield "S_CannonUnfold", mix(*[(clank(f, 0.2), 0.9, at) for f, at in ((150, 0), (190, 0.55), (170, 0.95), (120, 1.7))], (shape(low(noise(2.2), 700), 0.2, 0.9), 0.9, 0), (thud(1.0, 0.25, 220), 3.0, 1.7)), 0.85
+
     arc = high(noise(1.6), 2200)
     gate = low([1.0 if random.random() < 0.55 else 0.15 for _ in range(len(arc) // 220 + 1) for _ in range(220)], 900)
     yield "S_Flyby", flyby(), 0.6
@@ -600,6 +615,8 @@ def import_sounds():
     os.makedirs(folder, exist_ok=True)
     tasks = []
     for name, samples, level in sounds():
+        if ONLY and name not in ONLY:
+            continue
         peak = max(abs(x) for x in samples) or 1
         data = array.array("h", (int(max(-1, min(1, x / peak * level)) * 32000) for x in samples))
         path = os.path.join(folder, name + ".wav")
@@ -614,6 +631,8 @@ def import_sounds():
         tasks.append(task)
     assets.import_asset_tasks(tasks)
     for name in ("S_FlameLoop", "S_WeldLoop", "S_Flyby"):
+        if ONLY and name not in ONLY:
+            continue
         sound = library.load_asset("/Game/Audio/" + name)
         sound.set_editor_property("looping", True)
         library.save_asset("/Game/Audio/" + name)

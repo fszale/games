@@ -53,6 +53,9 @@ private:
 	void AddSites();
 	void AddSquad();
 	void AddHunters();
+	// RFEFieldTest.cpp
+	void AddWeapons();
+	void AddFeel();
 	void AddNight();
 	void AddSiegeFrames();
 	void AddSiegeShots();

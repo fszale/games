@@ -41,7 +41,7 @@ void ARFESelfTest::AddSites()
 		return Expect(Left == 12.f && S.GetShield() == 0.f && S.GetStructure() == 92.f && Near(Sum, 8.f, 0.01f), FString::Printf(TEXT("12 shield and a 20 hit leave %.0f and %.0f, %.0f marked on the walls"), S.GetShield(), S.GetStructure(), Sum));
 	});
 
-	Check(TEXT("The Spindle mends a wall at 5 a second inside and 10 outside"), [this](float T)
+	Check(TEXT("The Patcher mends a wall at 5 a second inside and 10 outside"), [this](float T)
 	{
 		ARFESite& S = *Map->Site(-1);
 		const ARFEPatch& P = *S.GetPatches()[3];
@@ -49,7 +49,7 @@ void ARFESelfTest::AddSites()
 		{
 			Game->GetSiege()->BeginEmpty();
 			S.Hit(48.f, P.GetActorLocation());
-			Me->Kit->Equip(ERFEKit::Spindle);
+			Me->Kit->Equip(ERFEKit::Patcher);
 			Place(P.GetActorLocation() - P.GetActorForwardVector() * 130.f - FVector(0, 0, 100), P.GetActorRotation().Yaw);
 		}
 		if (Phase == 0 || Phase == 2) { LookAt(P.GetActorLocation()); }
@@ -59,7 +59,7 @@ void ARFESelfTest::AddSites()
 		if (Phase == 3 && T > C + 2.f)
 		{
 			Mark.X = (S.GetStructure() - Mark.X) / (T - C);
-			Me->Kit->Equip(ERFEKit::Tine);
+			Me->Kit->Equip(ERFEKit::Rattler);
 			return Expect(Near(A, 5.f, 0.4f) && Near(Mark.X, 10.f, 0.8f), FString::Printf(TEXT("%.1f a second inside, %.1f outside"), A, Mark.X));
 		}
 		return EResult::Running;
@@ -67,10 +67,10 @@ void ARFESelfTest::AddSites()
 
 	Check(TEXT("Every damage spot can be reached from inside and outside"), [this](float T)
 	{
-		if (T == 0.f) { Game->GetSiege()->BeginEmpty(); Me->Kit->Equip(ERFEKit::Spindle); for (ARFESite* S : Map->Sites) { for (ARFEPatch* P : S->GetPatches()) { P->Damage = 1.f; } S->Hit(30.f, S->GetActorLocation()); } Waypoint = 0; }
+		if (T == 0.f) { Game->GetSiege()->BeginEmpty(); Me->Kit->Equip(ERFEKit::Patcher); for (ARFESite* S : Map->Sites) { for (ARFEPatch* P : S->GetPatches()) { P->Damage = 1.f; } S->Hit(30.f, S->GetActorLocation()); } Waypoint = 0; }
 		const int32 Per = Map->Site(-1)->GetPatches().Num(), All = Per * 4;
 		const int32 Step = FMath::FloorToInt32(T / 0.25f);
-		if (Step >= All) { Me->Kit->Equip(ERFEKit::Tine); return Expect(Phase >= All, FString::Printf(TEXT("%d of %d places. Missing: %s"), Phase, All, *Detail)); }
+		if (Step >= All) { Me->Kit->Equip(ERFEKit::Rattler); return Expect(Phase >= All, FString::Printf(TEXT("%d of %d places. Missing: %s"), Phase, All, *Detail)); }
 		if (T == 0.f) { Detail = TEXT("none"); }
 		const ARFEPatch& P = *Map->Sites[Step / (Per * 2)]->GetPatches()[(Step / 2) % Per];
 		const float Out = Step % 2 ? 1.f : -1.f;
@@ -88,7 +88,7 @@ void ARFESelfTest::AddSites()
 		{
 			Game->GetSiege()->BeginEmpty();
 			Game->Upgrades = 3;
-			Me->Kit->Equip(ERFEKit::Spindle);
+			Me->Kit->Equip(ERFEKit::Patcher);
 			Place(S.GetJunction()->GetActorLocation() + FVector(-140, 0, -118), 0);
 		}
 		LookAt(S.GetJunction()->GetActorLocation());
@@ -104,7 +104,7 @@ void ARFESelfTest::AddSites()
 		if (Phase == 9 && T > C + 4.f)
 		{
 			Game->Upgrades = 0;
-			Me->Kit->Equip(ERFEKit::Tine);
+			Me->Kit->Equip(ERFEKit::Rattler);
 			return Expect(A == 1.f && B == 50.f && Mark.X == 70.f && Mark.Y == 1.f && S.GetShield() == 100.f, FString::Printf(TEXT("a hit wastes no award %d, level one charges %.0f, level two adds to %.0f, third refused %d, recharged to %.0f"), A == 1.f, B, Mark.X, Mark.Y == 1.0, S.GetShield()));
 		}
 		return EResult::Running;
@@ -118,7 +118,7 @@ void ARFESelfTest::AddSites()
 		{
 			G.BeginEmpty();
 			Place(Map->Reed(), 0);
-			for (int32 i = 0; i < 7; ++i) { if (ARFETrooper* M = G.Recruit(ERFEKit::Tine)) { M->Station(-1); } }
+			for (int32 i = 0; i < 7; ++i) { if (ARFETrooper* M = G.Recruit(ERFEKit::Rattler)) { M->Station(-1); } }
 			return EResult::Running;
 		}
 		if (Phase == 0 && T > 2.2f)
@@ -153,7 +153,7 @@ void ARFESelfTest::AddSites()
 			S.Install();
 			S.Hit(400.f, S.GetActorLocation());
 			// Damage beyond the shield spills over in one hit.
-			Me->Kit->Equip(ERFEKit::Spindle);
+			Me->Kit->Equip(ERFEKit::Patcher);
 			Place(S.GetJunction()->GetActorLocation() + FVector(-140, 0, -118), 0);
 			A = B = -1.f;
 		}
@@ -166,7 +166,7 @@ void ARFESelfTest::AddSites()
 		if (Phase == 3 && Me->IsDown()) { return Expect(false, TEXT("the player went down")); }
 		if (Phase == 3 && S.IsStanding())
 		{
-			Me->Kit->Equip(ERFEKit::Tine);
+			Me->Kit->Equip(ERFEKit::Rattler);
 			return Expect(Near(A, 3.f, 0.35f) && Mark.X > 0.2 && Mark.X == Mark.Y && Mark.Z == 1.0 && S.GetStructure() == 40.f && S.GetLevel() == 1 && S.GetShield() == 0.f,
 				FString::Printf(TEXT("welding counted from %.1f s, frozen at %.0f%% with an enemy there, back %.1f s after it left at %.0f structure, shield level %d, empty"), A, Mark.X * 100.0, T - C, S.GetStructure(), S.GetLevel()));
 		}
@@ -228,7 +228,7 @@ void ARFESelfTest::AddSquad()
 		{
 			G.BeginEmpty();
 			Place(Map->Reed() + FVector(-60, 0, 0), 0);
-			G.Recruit(ERFEKit::Tine)->Station(-1);
+			G.Recruit(ERFEKit::Rattler)->Station(-1);
 			return EResult::Running;
 		}
 		ARFETrooper* M = nullptr;
@@ -252,10 +252,10 @@ void ARFESelfTest::AddSquad()
 		return EResult::Running;
 	}, 60.f);
 
-	Check(TEXT("A Spindle soldier repairs unasked, and soldiers heal like the player"), [this](float T)
+	Check(TEXT("A Patcher soldier repairs unasked, and soldiers heal like the player"), [this](float T)
 	{
 		ARFESiege& G = *Game->GetSiege();
-		if (T == 0.f) { G.BeginEmpty(); Place(Map->Bell(), 0); G.Recruit(ERFEKit::Spindle)->Station(-1); Map->Site(-1)->Hit(20.f, Map->Reed() + FVector(0, 380, 100)); G.GetSquad()[0]->Hurt(50.f, FVector::ZeroVector); return EResult::Running; }
+		if (T == 0.f) { G.BeginEmpty(); Place(Map->Bell(), 0); G.Recruit(ERFEKit::Patcher)->Station(-1); Map->Site(-1)->Hit(20.f, Map->Reed() + FVector(0, 380, 100)); G.GetSquad()[0]->Hurt(50.f, FVector::ZeroVector); return EResult::Running; }
 		ARFETrooper* M = nullptr;
 		for (ARFETrooper* X : G.GetSquad()) { if (X->IsAlive()) { M = X; } }
 		if (Phase == 0 && M && T > 1.8f) { A = M->GetHealth(); Phase = 1; }
@@ -362,8 +362,8 @@ void ARFESelfTest::AddHunters()
 		if (Phase == 0 && T > 1.f) { for (ARFEFoe* F : G.GetFoes()) { if (F->IsUp()) { A += F->GetActorLocation().Z > 400.f; F->ApplyHit(5000.f, true); } } Phase = 1; }
 		if (T < 2.6f) { return EResult::Running; }
 		int32 Low = 0;
-		for (const ARFEFoe* F : G.GetFoes()) { Low += F->GetPhase() == ARFETarget::EPhase::Broken && F->GetActorLocation().Z < 160.f; }
-		return Expect(A == 2.f && Low == 2, FString::Printf(TEXT("%d of 2 on the salt 1.6 s later"), Low));
+		for (const ARFEFoe* F : G.GetFoes()) { Low += F->GetPhase() == ARFETarget::EPhase::Broken && (F->GetEnd() == ARFETarget::EEnd::Burst || F->GetActorLocation().Z < 160.f); }
+		return Expect(A == 2.f && Low == 2, FString::Printf(TEXT("%d of 2 on the salt or in pieces 1.6 s later"), Low));
 	});
 
 	Check(TEXT("Acid pools burn whoever stands in them and dry up in four seconds"), [this](float T)
@@ -574,8 +574,8 @@ void ARFESelfTest::AddSiegeShots()
 		G.Begin(ERFEDifficulty::Medium);
 		G.SetClock(3.f);
 		Place(Map->Bell() + FVector(-150, 0, 0), 180);
-		G.Recruit(ERFEKit::Spindle)->Station(-1);
-		G.Recruit(ERFEKit::Kiln)->Station(-1);
+		G.Recruit(ERFEKit::Patcher)->Station(-1);
+		G.Recruit(ERFEKit::Scorcher)->Station(-1);
 		Map->Site(-1)->Hit(12.f, Map->Reed() + FVector(0, -380, 100));
 		Observer(Map->Reed() + FVector(-245, 230, 205), Map->Reed() + FVector(180, -120, 120), 82);
 	}, 11.f);
@@ -584,7 +584,7 @@ void ARFESelfTest::AddSiegeShots()
 		// One of each kit, out on the salt in front of Reed.
 		ARFESiege& G = *Game->GetSiege();
 		G.BeginEmpty();
-		const ERFEKit Kits[] = { ERFEKit::Kiln, ERFEKit::Tine, ERFEKit::Spindle };
+		const ERFEKit Kits[] = { ERFEKit::Scorcher, ERFEKit::Rattler, ERFEKit::Patcher };
 		for (int32 i = 0; i < 3; ++i)
 		{
 			const FVector At = Map->Reed() + FVector(800.f + 60.f * (i == 1), -130.f + 130.f * i, 0);
@@ -620,7 +620,7 @@ void ARFESelfTest::AddSiegeShots()
 		ARFESiege& G = *Game->GetSiege();
 		G.BeginEmpty();
 		Game->Upgrades = 1;
-		for (int32 i = 0; i < 3; ++i) { G.Recruit(i == 2 ? ERFEKit::Kiln : ERFEKit::Tine)->Station(-1); }
+		for (int32 i = 0; i < 3; ++i) { G.Recruit(i == 2 ? ERFEKit::Scorcher : ERFEKit::Rattler)->Station(-1); }
 		Place(Map->Reed() + FVector(-120, 60, 0), -20);
 		for (const ARFETrooper* M : G.GetSquad()) { if (M->IsAlive()) { LookAt(M->Chest()); } }
 		Press(EKeys::T);
@@ -630,7 +630,7 @@ void ARFESelfTest::AddSiegeShots()
 		Own();
 		ARFESiege& G = *Game->GetSiege();
 		G.BeginEmpty();
-		Me->Kit->Equip(ERFEKit::Spindle);
+		Me->Kit->Equip(ERFEKit::Patcher);
 		Map->Site(-1)->Install();
 		Map->Site(-1)->Hit(120.f, Map->Reed() + FVector(300, -100, 100));
 		const ARFEPatch& P = *Map->Site(-1)->WorstPatch();
@@ -648,7 +648,7 @@ void ARFESelfTest::AddSiegeShots()
 	}, 3.f);
 	Shot(TEXT("s11_overview"), [this, Observer]()
 	{
-		Me->Kit->Equip(ERFEKit::Tine);
+		Me->Kit->Equip(ERFEKit::Rattler);
 		Game->GetSiege()->Begin(ERFEDifficulty::Medium);
 		Game->GetSiege()->SetClock(255.f);
 		Observer(Map->Reed() + FVector(1500, -1500, 520), Map->Reed() + FVector(200, 200, 100), 65);

@@ -6,7 +6,7 @@
 
 class ARFESite;
 
-/** One damaged spot on a bunker wall. A Spindle works on it from either side. */
+/** One damaged spot on a bunker wall. A Patcher works on it from either side. */
 UCLASS(NotPlaceable)
 class ARFEPatch : public ARFEInteractable
 {
@@ -59,7 +59,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> Beacon;
 };
 
-/** An outdoor stand that always holds a Spindle, so a fallen bunker can be raised again. Nobody is protected here. */
+/** An outdoor stand that always holds a Patcher, so a fallen bunker can be raised again. Nobody is protected here. */
 UCLASS(NotPlaceable)
 class ARFELocker : public ARFEInteractable
 {
@@ -96,6 +96,8 @@ public:
 	int32 GetSide() const { return Side; }
 	const TCHAR* GetName2() const { return Side < 0 ? TEXT("Reed") : TEXT("Bell"); }
 	float SinceHit() const { return HitAge; }
+	/** 0 fine, 1 worth a repair, 2 urgent. */
+	int32 Need() const { return !bStanding || Structure <= 35.f ? 2 : Structure < 75.f || (Level > 0 && Shield < ShieldMax() * 0.35f) ? 1 : 0; }
 	FVector LastHitAt() const { return HitAt; }
 
 	/** Work from builders, summed at the end of the frame with the builder rates. */
@@ -128,6 +130,8 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Emitters;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> WreckLook;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> WreckSolid;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Bulb;
+	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> BulbLight;
 	int32 Side = -1, Level = 0;
 	float Structure = 100.f, Shield = 0.f, Flash = 0.f, HitAge = 100.f, Clear = 0.f, Built = 0.f, Puff = 0.f, SoundRest = 0.f;
 	bool bStanding = true;

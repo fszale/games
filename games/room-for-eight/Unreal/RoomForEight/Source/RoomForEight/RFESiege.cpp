@@ -76,6 +76,19 @@ int32 ARFESiege::GetWave() const
 	return 0;
 }
 
+void ARFESiege::ScanBreaks(TArray<float>& Out) const
+{
+	for (int32 i = 1; i < Arrivals.Num(); ++i) { for (int32 w = 1; w < Waves; ++w) { if (Arrivals[i].At >= Starts[w] && Arrivals[i - 1].At < Starts[w]) { Out.Add(Arrivals[i].At - Arrivals[i - 1].At); } } }
+}
+
+float ARFESiege::GetBreak() const
+{
+	if (!bWaves || !Arrivals.IsValidIndex(NextArrival)) { return 0.f; }
+	auto WaveOf = [](float At) { for (int32 i = Waves - 1; i > 0; --i) { if (At >= Starts[i]) { return i; } } return 0; };
+	const int32 Coming = WaveOf(Arrivals[NextArrival].At);
+	return NextArrival > 0 && WaveOf(Arrivals[NextArrival - 1].At) < Coming ? FMath::Max(0.f, Arrivals[NextArrival].At - Clock) : 0.f;
+}
+
 // Beginning and ending
 
 void ARFESiege::Clear()
@@ -94,7 +107,8 @@ void ARFESiege::Clear()
 	Marker->SetVisibility(false);
 	Clock = Fallen = RoadHeld = SelectedFor = 0.f;
 	Kills = MyKills = Lost = NextArrival = NextName = 0;
-	WaveSeen = -1;
+	WaveSeen = QuietSeen = -1;
+	LastTick = 0;
 	bRoadDone = bRoadPaid = bFirstPaid = false;
 	Recruiting = URFETuning::Get().BarracksTime;
 	FieldAge = 10.f;
@@ -130,7 +144,7 @@ void ARFESiege::Begin(ERFEDifficulty InDifficulty)
 		// The player is one of the four at Reed.
 		for (int32 i = Side < 0 ? 1 : 0; i < Each; ++i)
 		{
-			if (ARFETrooper* T = Recruit(i == 3 ? ERFEKit::Spindle : i == 2 && Side > 0 ? ERFEKit::Kiln : ERFEKit::Tine)) { T->Station(Side); }
+			if (ARFETrooper* T = Recruit(i == 3 ? ERFEKit::Patcher : i == 2 && Side > 0 ? ERFEKit::Scorcher : ERFEKit::Rattler)) { T->Station(Side); }
 		}
 	}
 	Plan();
@@ -226,6 +240,19 @@ void ARFESiege::TickWaves(float DeltaSeconds)
 		ARFEFx::Play2D(this, Wave == 1 ? TEXT("S_HornLethari") : TEXT("S_HornSwarm"), 0.9f);
 		if (Wave == 3) { ARFEFx::Play2D(this, TEXT("S_HornLethari"), 0.8f); }
 		Say(this, Lines[Wave], Wave == 1 ? RFEColor::Violet() : RFEColor::Coral());
+	}
+	if (const float Left = GetBreak(); Left > 0.f)
+	{
+		const int32 Next = Arrivals.IsValidIndex(NextArrival) ? NextArrival : 0;
+		if (Left > 5.f && QuietSeen != Next && CountUp() == 0)
+		{
+			QuietSeen = Next;
+			ARFEFx::Play2D(this, TEXT("S_Resupply"), 0.7f, 0.8f);
+			Say(this, FString::Printf(TEXT("All clear. %d seconds to repair, restock and patch people up"), FMath::FloorToInt32(Left)), RFEColor::Mint());
+		}
+		const int32 Tick = FMath::CeilToInt32(Left);
+		if (Tick != LastTick && Tick <= 5) { ARFEFx::Play2D(this, TEXT("S_Tick"), 0.8f, Tick == 1 ? 1.5f : 1.f); }
+		LastTick = Tick;
 	}
 	while (bWaves && Arrivals.IsValidIndex(NextArrival) && Arrivals[NextArrival].At <= Clock)
 	{
@@ -562,10 +589,10 @@ ARFETrooper* ARFESiege::Recruit(ERFEKit Kit)
 
 ARFETrooper* ARFESiege::Reinforce()
 {
-	// Mostly rifles. A Spindle whenever a standing squad has fewer than two, and a flamethrower now and then.
+	// Mostly rifles. A Patcher whenever a standing squad has fewer than two, and a flamethrower now and then.
 	int32 Welders = 0;
-	for (const ARFETrooper* T : Squad) { Welders += T->IsAlive() && T->GetKit() == ERFEKit::Spindle; }
-	const ERFEKit Kit = Welders < 2 ? ERFEKit::Spindle : NextName % 4 == 3 ? ERFEKit::Kiln : ERFEKit::Tine;
+	for (const ARFETrooper* T : Squad) { Welders += T->IsAlive() && T->GetKit() == ERFEKit::Patcher; }
+	const ERFEKit Kit = Welders < 2 ? ERFEKit::Patcher : NextName % 4 == 3 ? ERFEKit::Scorcher : ERFEKit::Rattler;
 	ARFETrooper* Man = Recruit(Kit);
 	if (!Man) { return nullptr; }
 	// The barracks are midway, so the nearest bunker with room is a tie. It goes to the one with fewer people.

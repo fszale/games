@@ -18,7 +18,7 @@ UENUM()
 enum class ERFEAction : uint8
 {
 	Forward, Left, Back, Right, Sprint, Crouch, Jump, Vault, Peek, Fire, Alternate, Reload, Interact,
-	Order, OrderReed, OrderBell, OrderFollow, OrderHold, Count UMETA(Hidden)
+	Order, OrderReed, OrderBell, OrderFollow, OrderHold, Grenade, Count UMETA(Hidden)
 };
 
 /** The first-person body: movement, eyes, hit volumes and health. The carried kit lives in URFEKit. */
@@ -59,6 +59,13 @@ public:
 	float GetHealAlpha() const;
 	float GetPeekAlpha() const { return PeekAlpha; }
 	float GetHurt() const { return Hurt; }
+	/** 0 at a quarter health and above, 1 at nothing. */
+	float GetDanger() const { return IsDown() ? 0.f : FMath::Clamp((LowHealth - Health) / LowHealth + (Health < LowHealth ? 0.35f : 0.f), 0.f, 1.f); }
+	static constexpr float LowHealth = 30.f;
+	/** Something burst close by and some of it is on the visor. */
+	void Splash(const FLinearColor& Color, float Amount);
+	struct FBlot { FVector2D At; float Size, Age, Seed; FLinearColor Color; };
+	const TArray<FBlot>& GetBlots() const { return Blots; }
 	FVector GetHurtFrom() const { return HurtFrom; }
 	float GetDownTime() const { return DownTime; }
 	float SpeedXY() const { return GetVelocity().Size2D(); }
@@ -121,7 +128,7 @@ private:
 	bool bPeekToggled = false;
 	bool bSprinting = false, bSliding = false;
 	float SlideTime = 0.f, SlideRest = 0.f;
-	float EyeHeight = 165.f, PeekAlpha = 0.f, Roll = 0.f, FovKick = 0.f, BobPhase = 0.f, LandDip = 0.f;
+	float EyeHeight = 165.f, PeekAlpha = 0.f, PeekPhase = 0.f, HeartIn = 0.f, Roll = 0.f, FovKick = 0.f, BobPhase = 0.f, LandDip = 0.f;
 	float VaultAlpha = -1.f, VaultLength = 0.4f, VaultSpeed = 0.f;
 	FVector VaultFrom = FVector::ZeroVector, VaultOver = FVector::ZeroVector, VaultTo = FVector::ZeroVector;
 	FVector2D KickPending = FVector2D::ZeroVector;
@@ -132,4 +139,5 @@ private:
 	int32 InteractHits = 0;
 	bool bInteractSpent = false, bWasFalling = false, bExchanging = false;
 	float Shrug = 0.f;
+	TArray<FBlot> Blots;
 };

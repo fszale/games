@@ -108,7 +108,7 @@ void ARFEGameMode::StartSiege()
 	Siege->Begin(static_cast<ERFEDifficulty>(FMath::Clamp(URFEProfile::Get().Difficulty, 0, 2)));
 	if (ARFESoldier* Soldier = Cast<ARFESoldier>(UGameplayStatics::GetPlayerPawn(this, 0)))
 	{
-		Soldier->Kit->Equip(ERFEKit::Tine);
+		Soldier->Kit->Equip(ERFEKit::Rattler);
 		Soldier->ResetAt(FTransform(FRotator::ZeroRotator, Map->Reed() + FVector(60, -90, 95)));
 	}
 }
@@ -153,7 +153,7 @@ void ARFEGameMode::ResetLane()
 	LastRoute = ERFERoute::None;
 	if (ARFESoldier* Soldier = Cast<ARFESoldier>(UGameplayStatics::GetPlayerPawn(this, 0)))
 	{
-		Soldier->Kit->Equip(ERFEKit::Tine);
+		Soldier->Kit->Equip(ERFEKit::Rattler);
 		Soldier->ResetAt(SpawnPoint());
 	}
 }
@@ -331,6 +331,7 @@ void ARFEPlayerController::Nudge(int32 D)
 	case Motion: P.CameraMotion = FMath::Clamp(P.CameraMotion + D * 0.5f, 0.f, 1.f); break;
 	case Music: P.MusicVolume = FMath::Clamp(FMath::RoundToFloat(P.MusicVolume * 20.f + D) / 20.f, 0.f, 1.f); break;
 	case Invert: P.bInvertLook = !P.bInvertLook; break;
+	case AutoReload: P.bAutoReload = !P.bAutoReload; break;
 	default: break;
 	}
 }
@@ -465,6 +466,12 @@ void ARFEHUD::DrawCrosshair(const ARFESoldier& Soldier)
 {
 	const float X = Canvas->ClipX * 0.5f, Y = Canvas->ClipY * 0.5f;
 	const URFEKit& Kit = *Soldier.Kit;
+	if (Kit.GetKillMark() > 0.f)
+	{
+		// Something went down: a wide coral cross that opens as it fades.
+		const float K = Kit.GetKillMark(), In = (12.f + 10.f * (1.f - K)) * S, Out = In + 15.f * S;
+		for (const FVector2D& D : { FVector2D(1, 1), FVector2D(-1, 1), FVector2D(1, -1), FVector2D(-1, -1) }) { DrawLine(X + D.X * In, Y + D.Y * In, X + D.X * Out, Y + D.Y * Out, RFEColor::Coral().CopyWithNewOpacity(K), 4.f * S); }
+	}
 	if (Kit.GetHitMark() > 0.f)
 	{
 		const FLinearColor C = (Kit.WasPlate() ? RFEColor::Violet() : Kit.WasHinge() ? RFEColor::Saffron() : Ink).CopyWithNewOpacity(Kit.GetHitMark());
@@ -474,7 +481,7 @@ void ARFEHUD::DrawCrosshair(const ARFESoldier& Soldier)
 			DrawLine(X + D.X * In, Y + D.Y * In, X + D.X * Out, Y + D.Y * Out, C, 2.2f * S);
 		}
 	}
-	if (Kit.GetKind() == ERFEKit::Tine)
+	if (Kit.GetKind() == ERFEKit::Rattler)
 	{
 		const float Alpha = (1.f - Kit.GetAimAlpha()) * (Soldier.IsSprinting() ? 0.25f : 0.9f);
 		if (Alpha < 0.05f) { return; }
@@ -488,10 +495,15 @@ void ARFEHUD::DrawCrosshair(const ARFESoldier& Soldier)
 		return;
 	}
 	DrawRect(Ink, X - 1.5f * S, Y - 1.5f * S, 3.f * S, 3.f * S);
-	if (Kit.GetKind() == ERFEKit::Kiln)
+	if (Kit.GetKind() == ERFEKit::Scorcher)
 	{
 		const FLinearColor C = Kit.IsOverheated() ? RFEColor::Coral() : FMath::Lerp(Ink, RFEColor::Saffron(), Kit.GetHeat() / 100.f);
 		Ring(X, Y, 34.f * S, Kit.GetHeat() / 100.f, C);
+	}
+	else if (const ARFETrooper* Patient = Kit.GetPatient())
+	{
+		Ring(X, Y, 40.f * S, Patient->GetHealth() / 100.f, RFEColor::Mint());
+		Text(FString::Printf(TEXT("Hold %s to patch up %s"), *URFEProfile::Get().KeyName(ERFEAction::Fire), *Patient->Called()), X, Y + 48.f * S, 18, RFEColor::Mint(), 0.5f);
 	}
 	else if (const ARFEInteractable* Work = Kit.GetWork())
 	{
@@ -511,28 +523,7 @@ void ARFEHUD::DrawHUD()
 	const float W = Canvas->ClipX, H = Canvas->ClipY;
 	const URFEKit& Kit = *Soldier->Kit;
 
-	if (Soldier->GetHurt() > 0.f)
-	{
-		// Thin nested frames add up to a soft edge.
-		const FLinearColor C(0.55f, 0.03f, 0.02f, Soldier->GetHurt() * 0.05f);
-		for (int32 i = 1; i <= 10; ++i)
-		{
-			const float E = H * 0.012f * i;
-			DrawRect(C, 0, 0, W, E);
-			DrawRect(C, 0, H - E, W, E);
-			DrawRect(C, 0, E, E, H - E * 2);
-			DrawRect(C, W - E, E, E, H - E * 2);
-		}
-		// A wedge that points at whoever fired.
-		const FVector To = (Soldier->GetHurtFrom() - Soldier->GetActorLocation()).GetSafeNormal2D();
-		const float Angle = FMath::Atan2(FVector::DotProduct(To, Soldier->GetActorRightVector()), FVector::DotProduct(To, Soldier->GetActorForwardVector()));
-		for (int32 i = -5; i <= 5; ++i)
-		{
-			const float A = Angle + i * 0.035f, R = 190.f * S;
-			DrawLine(W * 0.5f + FMath::Sin(A) * R, H * 0.5f - FMath::Cos(A) * R, W * 0.5f + FMath::Sin(A) * (R + 16.f * S), H * 0.5f - FMath::Cos(A) * (R + 16.f * S),
-				RFEColor::Coral().CopyWithNewOpacity(Soldier->GetHurt()), 5.f * S);
-		}
-	}
+	DrawHarm(*Soldier);
 	if (Soldier->IsDown())
 	{
 		DrawRect(FLinearColor(0, 0, 0, FMath::Clamp(Soldier->GetDownTime() / 2.f, 0.f, 0.85f)), 0, 0, W, H);
@@ -552,8 +543,16 @@ void ARFEHUD::DrawHUD()
 	DrawRect(Cross, X, Y + 6.f * S, 16.f * S, 4.f * S);
 	DrawRect(Cross, X + 6.f * S, Y, 4.f * S, 16.f * S);
 	if (Heal > 0.f) { DrawRect(RFEColor::Mint(), X + 28.f * S, Y + 15.f * S, 260.f * S * Heal, 2.f * S); }
-	DrawRect(Shade, X + 28.f * S, Y + 4.f * S, 260.f * S, 8.f * S);
-	DrawRect(Soldier->GetHealth() > 30.f ? Ink : RFEColor::Coral(), X + 28.f * S, Y + 4.f * S, 260.f * S * Soldier->GetHealth() / 100.f, 8.f * S);
+	const float Now = Soldier->GetHealth();
+	if (Now < LastHealth - 0.5f) { HealthFlash = 1.f; }
+	LastHealth = Now;
+	HealthFlash = FMath::Max(0.f, HealthFlash - GetWorld()->GetDeltaSeconds() * 2.f);
+	const bool bFaint = Now < ARFESoldier::LowHealth;
+	const float Pulse = bFaint ? 0.5f + 0.5f * FMath::Sin(GetWorld()->GetTimeSeconds() * 10.f) : 0.f, Grow = FMath::Max(HealthFlash, bFaint ? 0.6f + 0.4f * Pulse : 0.f);
+	const FLinearColor Life = FMath::Lerp(bFaint ? RFEColor::Coral() : Ink, bFaint ? Ink : RFEColor::Coral(), bFaint ? Pulse * 0.6f : HealthFlash);
+	DrawRect(Shade, X + 28.f * S, Y + (4.f - 5.f * Grow) * S, 260.f * S, (8.f + 8.f * Grow) * S);
+	DrawRect(Life, X + 28.f * S, Y + (4.f - 5.f * Grow) * S, 260.f * S * Now / 100.f, (8.f + 8.f * Grow) * S);
+	Text(FString::Printf(TEXT("%d"), FMath::CeilToInt32(Now)), X + 300.f * S, Y - 7.f * S, 22, Life, 0.f, true);
 
 	// Kit, low right.
 	const float KX = W - 56.f * S;
@@ -564,10 +563,10 @@ void ARFEHUD::DrawHUD()
 		DrawRect(Shade, KX - 190.f * S, H - 46.f * S, 190.f * S, 5.f * S);
 		DrawRect(Color, KX - 190.f * S, H - 46.f * S, 190.f * S * FMath::Clamp(Alpha, 0.f, 1.f), 5.f * S);
 	};
-	if (Kit.GetKind() == ERFEKit::Tine)
+	if (Kit.GetKind() == ERFEKit::Rattler)
 	{
 		// The magazine stays honest during a reload. The bar shows how long is left.
-		const bool bLow = Kit.GetMagazine() <= URFETuning::Get().TineMagazine / 4;
+		const bool bLow = Kit.GetMagazine() <= URFETuning::Get().RattlerMagazine / 4;
 		const FLinearColor C = Kit.IsSpent() ? RFEColor::Coral() : bLow ? RFEColor::Saffron() : Ink;
 		if (Kit.IsSupplied())
 		{
@@ -577,7 +576,7 @@ void ARFEHUD::DrawHUD()
 		else { Text(FString::Printf(TEXT("%d / %d"), Kit.GetMagazine(), Kit.GetReserve()), KX, KY, 34, C, 1.f, true); }
 		if (Kit.IsReloading()) { Bar(Kit.GetReloadAlpha(), RFEColor::Saffron()); }
 	}
-	else if (Kit.GetKind() == ERFEKit::Kiln)
+	else if (Kit.GetKind() == ERFEKit::Scorcher)
 	{
 		if (Kit.IsSupplied())
 		{
@@ -591,14 +590,26 @@ void ARFEHUD::DrawHUD()
 	else
 	{
 		const ARFEInteractable* Work = Kit.GetWork();
-		Text(Work ? Work->WeldLabel() : FString(TEXT("FIND DAMAGE")), KX, KY, 30, Ink, 1.f, true);
+		const ARFETrooper* Patient = Kit.GetPatient();
+		Text(Patient ? FString::Printf(TEXT("%s %d"), *Patient->Called().ToUpper(), FMath::CeilToInt32(Patient->GetHealth())) : Work ? Work->WeldLabel() : FString(TEXT("FIND DAMAGE")), KX, KY, 30, Ink, 1.f, true);
 	}
-	if (Kit.IsSpent()) { Text(Kit.GetKind() == ERFEKit::Tine ? TEXT("OUT OF ROUNDS   Return to a bunker") : TEXT("OUT OF FUEL   Return to a bunker"), W * 0.5f, H * 0.68f, 22, RFEColor::Coral(), 0.5f, true); }
+	// Grenades left, one mark each, under the kit's name.
+	for (int32 i = 0; i < URFEKit::GrenadesFor(Kit.GetKind()); ++i)
+	{
+		const bool bHave = i < Kit.GetGrenades();
+		DrawRect(bHave ? RFEColor::Saffron() : FLinearColor(1, 1, 1, 0.16f), KX - (10.f + i * 16.f) * S, H - 142.f * S, 10.f * S, 13.f * S);
+		if (bHave) { DrawRect(Ink, KX - (7.f + i * 16.f) * S, H - 146.f * S, 4.f * S, 4.f * S); }
+	}
+	if (Kit.GetKind() == ERFEKit::Rattler && Kit.GetMagazine() <= 0 && !Kit.IsReloading() && !Kit.IsSpent())
+	{
+		Text(FString::Printf(TEXT("EMPTY   %s to reload"), *URFEProfile::Get().KeyName(ERFEAction::Reload)), W * 0.5f, H * 0.68f, 24, RFEColor::Coral(), 0.5f, true);
+	}
+	if (Kit.IsSpent()) { Text(Kit.GetKind() == ERFEKit::Rattler ? TEXT("OUT OF ROUNDS   Return to a bunker") : TEXT("OUT OF FUEL   Return to a bunker"), W * 0.5f, H * 0.68f, 22, RFEColor::Coral(), 0.5f, true); }
 	else if (Kit.GetResupplyNote() > 0.f) { Text(TEXT("Resupplied"), W * 0.5f, H * 0.68f, 20, Ink.CopyWithNewOpacity(FMath::Min(1.f, Kit.GetResupplyNote())), 0.5f); }
 
 	// Crossing clock, top centre.
 	const bool bSiege = Game->GetSiege() && Game->GetSiege()->IsOn();
-	if (bSiege) { DrawSites(*Soldier, *Game); DrawSiege(*Soldier, *Game); DrawWork(*Soldier, *Game); DrawOrders(*Soldier, *Game); DrawRadar(*Soldier, *Game); }
+	if (bSiege) { DrawSites(*Soldier, *Game); DrawSiege(*Soldier, *Game); DrawWork(*Soldier, *Game); DrawOrders(*Soldier, *Game); DrawRadar(*Soldier, *Game); DrawHints(*Soldier, *Game); }
 	DrawCaptions(*Game);
 	if (Game->IsCrossing() && !bSiege) { Text(FString::Printf(TEXT("%.1f"), Game->GetCrossingTime()), W * 0.5f, 36.f * S, 30, Ink, 0.5f, true); }
 	FString Laps;
@@ -661,6 +672,7 @@ void ARFEHUD::DrawHelp()
 		{ K(ERFEAction::Fire), TEXT("Fire, flame or weld") },
 		{ K(ERFEAction::Alternate), TEXT("Aim, vent or brace a plate") },
 		{ K(ERFEAction::Reload), TEXT("Reload or cool") },
+		{ K(ERFEAction::Grenade), TEXT("Throw a grenade") },
 		{ K(ERFEAction::Interact), TEXT("Use, or hold at a rack to swap kit") },
 		{ K(ERFEAction::Order), TEXT("Pick the soldier you point at") },
 		{ FString::Printf(TEXT("%s %s %s %s"), *K(ERFEAction::OrderReed), *K(ERFEAction::OrderBell), *K(ERFEAction::OrderFollow), *K(ERFEAction::OrderHold)), TEXT("Send to Reed, to Bell, follow, hold here") },
@@ -702,6 +714,7 @@ void ARFEHUD::DrawControls(const ARFEPlayerController& PC)
 		{ TEXT("Peek"), P.bPeekToggle ? TEXT("Toggle") : TEXT("Hold") },
 		{ TEXT("Camera motion"), FString::Printf(TEXT("%.0f%%"), P.CameraMotion * 100.f) },
 		{ TEXT("Invert look"), P.bInvertLook ? TEXT("On") : TEXT("Off") },
+		{ TEXT("Reload when empty"), P.bAutoReload ? TEXT("Automatic") : TEXT("Manual") },
 		{ TEXT("Music volume"), P.MusicVolume > 0.f ? FString::Printf(TEXT("%.0f%%"), P.MusicVolume * 100.f) : FString(TEXT("Off")) } };
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Settings); ++i) { DrawRow(i, L, Top + i * Line, Settings[i].Key, Settings[i].Value); }
 	for (int32 i = 0; i < static_cast<int32>(ERFEAction::Count); ++i)
@@ -710,18 +723,18 @@ void ARFEHUD::DrawControls(const ARFEPlayerController& PC)
 		const bool bAsking = PC.Row == Index && PC.Ask == EAsk::Key;
 		DrawRow(Index, R, Top + i * Line, ARFESoldier::ActionName(static_cast<ERFEAction>(i)), bAsking ? TEXT("Press a key") : P.KeyName(static_cast<ERFEAction>(i)));
 	}
-	DrawRow(ARFEPlayerController::Restore, L, Top + 8 * Line, TEXT("Restore default controls"), PC.Ask == EAsk::Restore ? TEXT("Enter to confirm") : TEXT(""));
+	DrawRow(ARFEPlayerController::Restore, L, Top + (UE_ARRAY_COUNT(Settings) + 1) * Line, TEXT("Restore default controls"), PC.Ask == EAsk::Restore ? TEXT("Enter to confirm") : TEXT(""));
 
-	FString Hint = TEXT("Up and Down   Choose        Left and Right   Change        Enter or click   Rebind");
+	FString Footer = TEXT("Up and Down   Choose        Left and Right   Change        Enter or click   Rebind");
 	const ERFEAction Action = static_cast<ERFEAction>(FMath::Clamp(PC.Row - ARFEPlayerController::FirstBinding, 0, static_cast<int32>(ERFEAction::Count) - 1));
-	if (PC.Ask == EAsk::Key) { Hint = FString::Printf(TEXT("%s is on %s. Press its new key, or Esc to keep it."), ARFESoldier::ActionName(Action), *P.KeyName(Action)); }
+	if (PC.Ask == EAsk::Key) { Footer = FString::Printf(TEXT("%s is on %s. Press its new key, or Esc to keep it."), ARFESoldier::ActionName(Action), *P.KeyName(Action)); }
 	else if (PC.Ask == EAsk::Conflict)
 	{
-		Hint = FString::Printf(TEXT("%s already uses %s.   S   Swap the two keys      R   Move it here and unbind %s      Esc   Cancel"),
+		Footer = FString::Printf(TEXT("%s already uses %s.   S   Swap the two keys      R   Move it here and unbind %s      Esc   Cancel"),
 			ARFESoldier::ActionName(PC.Displaced), *PC.Proposed.GetDisplayName().ToString(), ARFESoldier::ActionName(PC.Displaced));
 	}
-	else if (PC.Ask == EAsk::Restore) { Hint = TEXT("This puts every key and both sensitivities back.   Enter   Restore      Esc   Keep mine"); }
-	Text(Hint, W * 0.5f, H - 150.f * S, 21, PC.Ask == EAsk::None ? Faint : RFEColor::Saffron(), 0.5f);
+	else if (PC.Ask == EAsk::Restore) { Footer = TEXT("This puts every key and both sensitivities back.   Enter   Restore      Esc   Keep mine"); }
+	Text(Footer, W * 0.5f, H - 150.f * S, 21, PC.Ask == EAsk::None ? Faint : RFEColor::Saffron(), 0.5f);
 	Text(TEXT("Esc   Back"), W * 0.5f, H - 90.f * S, 21, Faint, 0.5f);
 }
 
@@ -784,8 +797,8 @@ void ARFEHUD::DrawSites(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 		DrawRect(Shade, X - 10.f * S, Y - 6.f * S, Wide + 20.f * S, 72.f * S);
 		if (bHit) { DrawRect(RFEColor::Coral().CopyWithNewOpacity(0.25f + 0.6f * Beat), X - 10.f * S, Y - 6.f * S, Wide + 20.f * S, 3.f * S); }
 		Text(FString(Site->GetName2()).ToUpper(), X, Y, 20, Ink, 0.f, true);
-		const FString State = !Site->IsStanding() ? (Site->IsContested() ? TEXT("DOWN   CONTESTED") : Site->BuildAlpha() > 0.f ? FString::Printf(TEXT("DOWN   REBUILD %d%%"), FMath::FloorToInt32(Site->BuildAlpha() * 100.f)) : FString(TEXT("DOWN   REBUILD IT"))) : FString(bHit ? TEXT("UNDER ATTACK") : TEXT("HOLDING"));
-		Text(State, X + Wide, Y + 2.f * S, 17, !Site->IsStanding() || bHit ? RFEColor::Coral() : Faint, 1.f, bHit);
+		const FString State = !Site->IsStanding() ? (Site->IsContested() ? TEXT("DOWN   CONTESTED") : Site->BuildAlpha() > 0.f ? FString::Printf(TEXT("DOWN   REBUILD %d%%"), FMath::FloorToInt32(Site->BuildAlpha() * 100.f)) : FString(TEXT("DOWN   REBUILD IT"))) : FString(bHit ? TEXT("UNDER ATTACK") : Site->Need() == 2 ? TEXT("REPAIR IT NOW") : Site->Need() == 1 ? TEXT("NEEDS REPAIR") : TEXT("HOLDING"));
+		Text(State, X + Wide, Y + 2.f * S, 17, !Site->IsStanding() || bHit || Site->Need() == 2 ? RFEColor::Coral() : Site->Need() == 1 ? RFEColor::Saffron() : RFEColor::Mint(), 1.f, bHit || Site->Need() > 0);
 		if (Site->IsStanding())
 		{
 			const float SY = Y + 30.f * S;
@@ -805,6 +818,7 @@ void ARFEHUD::DrawSites(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 			}
 			DrawRect(FLinearColor(1, 1, 1, 0.12f), X, Y + 45.f * S, Wide, 11.f * S);
 			DrawRect(bLow ? RFEColor::Coral() : RFEColor::Bone(), X, Y + 45.f * S, Wide * Site->GetStructure() / 100.f, 11.f * S);
+			Text(FString::Printf(TEXT("%d"), FMath::CeilToInt32(Site->GetStructure())), X + Wide - 4.f * S, Y + 41.f * S, 15, Site->GetStructure() > 92.f ? FLinearColor(0.02f, 0.02f, 0.03f) : Ink, 1.f, true);
 			DrawRect(Shade, X + Wide * 0.25f, Y + 45.f * S, 1.5f * S, 11.f * S);
 			DrawRect(Shade, X + Wide * 0.5f, Y + 45.f * S, 1.5f * S, 11.f * S);
 			if (bHit)
@@ -825,6 +839,103 @@ void ARFEHUD::DrawSites(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 	}
 }
 
+void ARFEHUD::DrawHarm(const ARFESoldier& Soldier)
+{
+	const float W = Canvas->ClipX, H = Canvas->ClipY, Now = GetWorld()->GetTimeSeconds();
+	const float Hurt = Soldier.GetHurt(), Danger = Soldier.GetDanger();
+	// Drops on the visor run down a little and dry.
+	for (const ARFESoldier::FBlot& B : Soldier.GetBlots())
+	{
+		if (B.Age < 0.f) { continue; }
+		const float R = B.Size * H * FMath::Min(1.f, 0.5f + B.Age * 8.f), Fade = 0.75f * (1.f - FMath::Square(B.Age / 3.5f)), X = B.At.X * W, Y = B.At.Y * H + B.Age * B.Age * H * 0.006f;
+		for (int32 i = -5; i <= 5; ++i)
+		{
+			const float K = i / 5.5f, Half = R * FMath::Sqrt(1.f - K * K) * (0.8f + 0.2f * FMath::Sin(i * 2.1f + B.Seed * 9.f));
+			DrawRect(B.Color.CopyWithNewOpacity(Fade), X - Half, Y + K * R, Half * 2.f, R / 5.4f);
+		}
+		DrawRect(B.Color.CopyWithNewOpacity(Fade * 0.8f), X - R * 0.12f, Y + R * 0.6f, R * 0.24f, R * (0.6f + B.Age * 1.1f));
+	}
+	// Red closes in on a hit, and stays and beats when health is low.
+	const float Edge = FMath::Max(Hurt, Danger * (0.55f + 0.45f * FMath::Square(FMath::Sin(Now * 4.2f))));
+	if (Edge > 0.f)
+	{
+		const FLinearColor C(0.75f, 0.02f, 0.015f, Edge * 0.075f);
+		for (int32 i = 1; i <= 12; ++i)
+		{
+			const float E = H * (0.011f + 0.007f * Danger) * i;
+			DrawRect(C, 0, 0, W, E);
+			DrawRect(C, 0, H - E, W, E);
+			DrawRect(C, 0, E, E, H - E * 2);
+			DrawRect(C, W - E, E, E, H - E * 2);
+		}
+	}
+	if (Hurt > 0.6f) { DrawRect(FLinearColor(0.8f, 0.03f, 0.02f, (Hurt - 0.6f) * 0.5f), 0, 0, W, H); }
+	if (Hurt > 0.f)
+	{
+		// A thick arc that points at whoever did it, with an arrow head.
+		const FVector To = (Soldier.GetHurtFrom() - Soldier.GetActorLocation()).GetSafeNormal2D();
+		const float Angle = FMath::Atan2(FVector::DotProduct(To, Soldier.GetActorRightVector()), FVector::DotProduct(To, Soldier.GetActorForwardVector()));
+		const FLinearColor C = RFEColor::Coral().CopyWithNewOpacity(FMath::Min(1.f, Hurt * 1.6f));
+		for (int32 i = -9; i <= 9; ++i)
+		{
+			const float A = Angle + i * 0.036f, R = 200.f * S, D = (12.f + 20.f * (1.f - FMath::Abs(i) / 9.f)) * S;
+			DrawLine(W * 0.5f + FMath::Sin(A) * R, H * 0.5f - FMath::Cos(A) * R, W * 0.5f + FMath::Sin(A) * (R + D), H * 0.5f - FMath::Cos(A) * (R + D), C, 8.f * S);
+		}
+	}
+	if (Danger > 0.f)
+	{
+		const FLinearColor C = FMath::Lerp(RFEColor::Coral(), Ink, 0.5f + 0.5f * FMath::Sin(Now * 9.f));
+		Text(TEXT("LOW HEALTH"), W * 0.5f, H * 0.735f, 32, C, 0.5f, true);
+		Text(Soldier.IsSupplied() ? TEXT("Stay in cover. You are healing") : TEXT("Get inside a bunker to heal"), W * 0.5f, H * 0.735f + 40.f * S, 19, Ink, 0.5f);
+	}
+}
+
+void ARFEHUD::DrawHints(const ARFESoldier& Soldier, const ARFEGameMode& Game)
+{
+	URFEProfile& P = URFEProfile::Get();
+	const ARFESiege& Siege = *Game.GetSiege();
+	const URFEKit& Kit = *Soldier.Kit;
+	const float Dt = GetWorld()->GetDeltaSeconds();
+	const bool bPatcher = Kit.GetKind() == ERFEKit::Patcher;
+	const ARFESite *Hurt = nullptr;
+	for (const int32 Side : { -1, 1 }) { const ARFESite* X = Game.GetMap()->Site(Side); if (X->Need() > 0 && (!Hurt || X->Need() > Hurt->Need())) { Hurt = X; } }
+	const ARFETrooper* Weak = nullptr;
+	for (const ARFETrooper* M : Siege.GetSquad()) { if (M->IsAlive() && M->GetHealth() < 60.f && FVector::Dist(M->Chest(), Soldier.GetActorLocation()) < 2600.f) { Weak = M; break; } }
+	Worked = Kit.IsWelding() ? Worked + Dt : 0.f;
+	auto K = [&P](ERFEAction A) { return P.KeyName(A); };
+	struct FHint { const TCHAR* Id; bool bWhen, bDone; FString Say; };
+	const FHint All[] = {
+		{ TEXT("Peek"), Soldier.IsSupplied() && Siege.GetClock() > 2.f, Soldier.GetPeekAlpha() > 0.95f, FString::Printf(TEXT("Stand at a firing slit and %s %s to lean up and look out"), P.bPeekToggle ? TEXT("press") : TEXT("hold"), *K(ERFEAction::Peek)) },
+		{ TEXT("Take"), Hurt && !bPatcher, bPatcher, FString::Printf(TEXT("%s needs repair. The Patcher does it. The rack inside and the locker outside hold the same tool"), Hurt ? *FString(Hurt->GetName2()) : TEXT("")) },
+		{ TEXT("Weld"), Hurt && bPatcher, Worked > 1.f, FString::Printf(TEXT("Point the Patcher at a glowing crack and hold %s. It is twice as fast from outside"), *K(ERFEAction::Fire)) },
+		{ TEXT("Mend"), Weak != nullptr && Siege.GetClock() > 20.f, Kit.IsMending(), bPatcher ? FString::Printf(TEXT("%s is hurt. Walk up close and hold %s to heal them"), Weak ? *Weak->Called() : TEXT(""), *K(ERFEAction::Fire)) : FString::Printf(TEXT("%s is hurt. The Patcher heals people too, up close"), Weak ? *Weak->Called() : TEXT("")) },
+		{ TEXT("Throw"), Kit.GetGrenades() > 0 && Siege.CountUp() >= 5 && Siege.GetClock() > 25.f, Kit.GetGrenades() < URFEKit::GrenadesFor(Kit.GetKind()), FString::Printf(TEXT("%s throws a grenade. Best into a crowd, and it never hurts your own"), *K(ERFEAction::Grenade)) },
+		{ TEXT("Point"), Siege.GetClock() > 60.f && Siege.Alive() > 2, Siege.GetSelected() != nullptr, FString::Printf(TEXT("Point at a soldier and press %s, then %s or %s to send them to a bunker"), *K(ERFEAction::Order), *K(ERFEAction::OrderReed), *K(ERFEAction::OrderBell)) },
+	};
+	const FHint* Pick = nullptr;
+	for (const FHint& One : All)
+	{
+		if (P.Learned.Contains(One.Id)) { continue; }
+		// A test run must not teach the player's own settings anything.
+		static const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("RFETest")) || FParse::Param(FCommandLine::Get(), TEXT("RFEShots"));
+		if (One.bDone) { P.Learned.Add(One.Id); if (!bTest) { P.SaveConfig(); } if (Advice == One.Id) { HintRest = 3.f; Advice.Empty(); } continue; }
+		if (Advice == One.Id) { Pick = &One; }
+	}
+	HintRest -= Dt;
+	if (!Advice.IsEmpty() && (!Pick || !Pick->bWhen || HintAge > 11.f)) { HintRest = HintAge > 11.f ? 22.f : 2.f; Advice.Empty(); Pick = nullptr; }
+	if (Advice.IsEmpty() && HintRest <= 0.f)
+	{
+		for (const FHint& One : All) { if (One.bWhen && !P.Learned.Contains(One.Id)) { Advice = One.Id; HintAge = 0.f; Pick = &One; break; } }
+	}
+	if (!Pick || Soldier.GetFocus()) { return; }
+	HintAge += Dt;
+	const float A = FMath::Clamp(HintAge * 3.f, 0.f, 1.f), W = Canvas->ClipX, Y = Canvas->ClipY * 0.80f;
+	const float Half = (Pick->Say.Len() * 5.1f + 26.f) * S;
+	DrawRect(Shade.CopyWithNewOpacity(Shade.A * A), W * 0.5f - Half, Y - 9.f * S, Half * 2.f, 42.f * S);
+	DrawRect(RFEColor::Saffron().CopyWithNewOpacity(A), W * 0.5f - Half, Y - 9.f * S, 4.f * S, 42.f * S);
+	Text(Pick->Say, W * 0.5f, Y, 20, Ink.CopyWithNewOpacity(A), 0.5f);
+}
+
 void ARFEHUD::DrawSiege(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 {
 	const float W = Canvas->ClipX, H = Canvas->ClipY;
@@ -833,16 +944,24 @@ void ARFEHUD::DrawSiege(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 	Text(FString::Printf(TEXT("%d:%02d"), Left / 60, Left % 60), W * 0.5f, 22.f * S, 32, Ink, 0.5f, true);
 	Text(FString::Printf(TEXT("WAVE %d OF %d"), Siege.GetWave() + 1, ARFESiege::Waves), W * 0.5f, 60.f * S, 16, Ink, 0.5f);
 	float Y = 108.f * S;
+	if (const float Rest = Siege.GetBreak(); Rest > 0.f)
+	{
+		const int32 Secs = FMath::CeilToInt32(Rest);
+		const bool bSoon = Secs <= 5;
+		Text(FString::Printf(TEXT("NEXT WAVE IN %d"), Secs), W * 0.5f, Y, bSoon ? 34 : 26, bSoon ? RFEColor::Coral() : RFEColor::Mint(), 0.5f, true);
+		Text(Siege.IsQuiet() ? TEXT("All clear. Repair, restock, patch people up") : *FString::Printf(TEXT("%d still out there"), Siege.CountUp()), W * 0.5f, Y + (bSoon ? 42.f : 34.f) * S, 18, Ink, 0.5f);
+		Y += 74.f * S;
+	}
 	if (Siege.GetFallen() > 0.f)
 	{
 		Text(FString::Printf(TEXT("BOTH BUNKERS ARE DOWN   %d"), FMath::CeilToInt32(URFETuning::Get().LoseTime - Siege.GetFallen())), W * 0.5f, Y, 28, RFEColor::Coral(), 0.5f, true);
-		Text(TEXT("Raise one with a Spindle from the outdoor locker"), W * 0.5f, Y + 36.f * S, 18, Ink, 0.5f);
+		Text(TEXT("Raise one with a Patcher from the outdoor locker"), W * 0.5f, Y + 36.f * S, 18, Ink, 0.5f);
 		Y += 72.f * S;
 	}
 	if (Game.Upgrades > 0)
 	{
 		Text(Game.Upgrades > 1 ? TEXT("2 UPGRADES READY") : TEXT("UPGRADE READY"), W * 0.5f, Y, 22, RFEColor::Mint(), 0.5f, true);
-		Text(TEXT("Take a Spindle to the yellow box outside either bunker"), W * 0.5f, Y + 28.f * S, 17, Ink, 0.5f);
+		Text(TEXT("Take a Patcher to the yellow box outside either bunker"), W * 0.5f, Y + 28.f * S, 17, Ink, 0.5f);
 		Y += 60.f * S;
 	}
 	if (Siege.IsRoadTask())
@@ -926,10 +1045,10 @@ void ARFEHUD::DrawRadar(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 	DrawLine(CX, CY - 7.f * S, CX + 5.f * S, CY + 5.f * S, Ink, 2.5f * S);
 }
 
-/** With a Spindle in hand, everything it can mend shows through the walls. */
+/** With a Patcher in hand, everything it can mend shows through the walls. */
 void ARFEHUD::DrawWork(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 {
-	const bool bSpindle = Soldier.Kit->GetKind() == ERFEKit::Spindle;
+	const bool bPatcher = Soldier.Kit->GetKind() == ERFEKit::Patcher;
 	const FVector Eye = Soldier.GetPawnViewLocation();
 	auto Mark = [&](const FVector& At, const FLinearColor& C, float Size, const FString& Label)
 	{
@@ -944,9 +1063,9 @@ void ARFEHUD::DrawWork(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 	{
 		const ARFESite* Site = Game.GetMap()->Site(Side);
 		if (Game.Upgrades > 0 && Site->IsStanding() && Site->GetLevel() < 2) { Mark(Site->GetJunction()->GetActorLocation(), RFEColor::Mint(), 13.f, TEXT("Upgrade   ")); }
-		else if (bSpindle && !Site->IsStanding()) { Mark(Site->GetJunction()->GetActorLocation(), RFEColor::Coral(), 13.f, TEXT("Rebuild   ")); }
-		else if (bSpindle && Site->GetShield() < Site->ShieldMax() * 0.95f) { Mark(Site->GetJunction()->GetActorLocation(), RFEColor::Mint(), 9.f, TEXT("Shield   ")); }
-		if (!bSpindle || !Site->IsStanding()) { continue; }
+		else if (bPatcher && !Site->IsStanding()) { Mark(Site->GetJunction()->GetActorLocation(), RFEColor::Coral(), 13.f, TEXT("Rebuild   ")); }
+		else if (bPatcher && Site->GetShield() < Site->ShieldMax() * 0.95f) { Mark(Site->GetJunction()->GetActorLocation(), RFEColor::Mint(), 9.f, TEXT("Shield   ")); }
+		if (!bPatcher || !Site->IsStanding()) { continue; }
 		for (const ARFEPatch* P : Site->GetPatches()) { if (P->Damage > 0.5f && Soldier.Kit->GetWork() != P) { Mark(P->GetActorLocation(), RFEColor::Amber().CopyWithNewOpacity(0.9f), FMath::Clamp(6.f + P->Damage * 0.5f, 6.f, 16.f), TEXT("")); } }
 	}
 }
@@ -962,7 +1081,7 @@ void ARFEHUD::DrawOrders(const ARFESoldier&, const ARFEGameMode& Game)
 		const float X = W * 0.5f + 120.f * S, Y = H * 0.5f - 60.f * S;
 		DrawRect(Shade, X, Y, 270.f * S, 158.f * S);
 		DrawRect(RFEColor::Mint(), X, Y, 4.f * S, 158.f * S);
-		Text(FString::Printf(TEXT("%s   %s"), *Man->Called().ToUpper(), Man->GetKit() == ERFEKit::Tine ? TEXT("rifle") : Man->GetKit() == ERFEKit::Kiln ? TEXT("flame") : TEXT("repairs")), X + 18.f * S, Y + 8.f * S, 20, RFEColor::Mint(), 0.f, true);
+		Text(FString::Printf(TEXT("%s   %s"), *Man->Called().ToUpper(), Man->GetKit() == ERFEKit::Rattler ? TEXT("rifle") : Man->GetKit() == ERFEKit::Scorcher ? TEXT("flame") : TEXT("repairs")), X + 18.f * S, Y + 8.f * S, 20, RFEColor::Mint(), 0.f, true);
 		for (int32 i = 0; i < 4; ++i)
 		{
 			Text(P.KeyName(Rows[i].Key), X + 18.f * S, Y + (42.f + i * 27.f) * S, 18, RFEColor::Saffron());

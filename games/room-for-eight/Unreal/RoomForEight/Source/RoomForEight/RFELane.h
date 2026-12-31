@@ -37,7 +37,7 @@ public:
 	virtual FString Prompt(const ARFESoldier& Soldier) const { return FString(); }
 	virtual void Use(ARFESoldier& Soldier) {}
 
-	/** Something a Spindle works on by holding the trigger. */
+	/** Something a Patcher works on by holding the trigger. */
 	virtual bool CanWeld(const ARFESoldier& Soldier) const { return false; }
 	/** One frame of work from one builder. bOutside is judged at the builder's feet. */
 	virtual void WeldFor(float DeltaSeconds, bool bOutside, float Skill = 1.f) {}
@@ -63,7 +63,7 @@ public:
 	virtual FString Refusal(const ARFESoldier& Soldier) const override;
 	virtual FString Prompt(const ARFESoldier& Soldier) const override;
 	virtual void Use(ARFESoldier& Soldier) override;
-	ERFEKit Kit = ERFEKit::Tine;
+	ERFEKit Kit = ERFEKit::Rattler;
 };
 
 /** Drill switch for practice fire. */
@@ -93,7 +93,7 @@ class ARFESeam : public ARFEInteractable
 public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
-	/** Used by the Spindle rig only. */
+	/** Used by the Patcher rig only. */
 	virtual bool CanUse(const ARFESoldier& Soldier) const override { return false; }
 	virtual bool CanWeld(const ARFESoldier& Soldier) const override { return true; }
 	virtual void WeldFor(float DeltaSeconds, bool bOutside, float Skill) override;

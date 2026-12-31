@@ -72,7 +72,9 @@ ARFETarget::ARFETarget()
 	Base = CreateDefaultSubobject<USceneComponent>(TEXT("Base"));
 	RootComponent = Base;
 	Figure = CreateDefaultSubobject<USceneComponent>(TEXT("Figure"));
-	Figure->SetupAttachment(Base);
+	Jolt = CreateDefaultSubobject<USceneComponent>(TEXT("Jolt"));
+	Jolt->SetupAttachment(Base);
+	Figure->SetupAttachment(Jolt);
 }
 
 void ARFETarget::BuildHitVolumes(const FVector& BodyExtent, const FVector& BodyAt, float HingeRadius, const FVector& HingeAt)
@@ -131,9 +133,17 @@ float ARFETarget::ApplyHit(float Damage, bool bHinge)
 	const float Dealt = FMath::Min(Health, Through);
 	Health -= Dealt;
 	HitGlow = 1.f;
+	{
+		// Small ones are thrown off balance, big ones barely notice.
+		FVector From = Blow;
+		if (From.IsNearlyZero()) { if (const APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0)) { From = (GetActorLocation() - Pawn->GetActorLocation()).GetSafeNormal2D(); } }
+		const float Give = FMath::Clamp(Damage / FMath::Max(60.f, MaxHealth()) * 60.f, 0.f, 15.f) * (bArmoured ? 0.3f : 1.f);
+		Knock = GetActorRotation().UnrotateVector(From.GetSafeNormal2D()) * FMath::Max(Give, static_cast<float>(Knock.Size()));
+	}
 	if (Health <= 0.f)
 	{
 		Health = 0.f;
+		bScorched = BurnLeft > 0.f;
 		BurnLeft = 0.f;
 		Phase = EPhase::Broken;
 		PhaseTime = 0.f;
@@ -144,12 +154,144 @@ float ARFETarget::ApplyHit(float Damage, bool bHinge)
 			Fx->Impact(Center(), FVector::UpVector, RFEColor::Coral(), 9);
 			for (int32 i = 0; i < 16; ++i) { Fx->Spark(Center() + FMath::VRand() * 25.f, FMath::VRand() * FMath::FRandRange(120.f, 420.f) + FVector(0, 0, 220), FMath::FRandRange(1.6f, 3.6f), FMath::FRandRange(0.5f, 0.9f), FLinearColor(0.75f, 0.07f, 0.06f), 1.3f, 900.f); }
 			for (int32 i = 0; i < 4; ++i) { Fx->Dust(FVector(Center().X, Center().Y, GetActorLocation().Z), FMath::VRand() * FVector(260, 260, 40), 200.f); }
-			Fx->Mark(Center(), FVector::UpVector, FMath::FRandRange(80.f, 125.f), ERFEMark::Ichor, 170.f);
+			if (!IsMetal()) { Fx->Mark(Center(), FVector::UpVector, FMath::FRandRange(80.f, 125.f), ERFEMark::Ichor, 170.f); }
 			for (int32 i = 0; i < 8; ++i) { Fx->Chip(Center(), FMath::VRand() * 260.f + FVector(0, 0, 260), FMath::FRandRange(4.f, 11.f), 1.2f, RFEColor::Basalt()); }
 		}
+		ChooseEnd();
+		if (bByPlayer) { if (const ARFESoldier* Me = Cast<ARFESoldier>(UGameplayStatics::GetPlayerPawn(this, 0))) { Me->Kit->NoteKill(); } }
 		OnBroken();
 	}
+	Blow = FVector::ZeroVector;
 	return Dealt;
+}
+
+void ARFETarget::ChooseEnd()
+{
+	const URFETuning& T = URFETuning::Get();
+	static TWeakObjectPtr<UWorld> SeenIn;
+	static float LastBurst = -100.f;
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (SeenIn != GetWorld()) { SeenIn = GetWorld(); LastBurst = -100.f; }
+	const bool bBlast = Blow.Size() > 1.5f;
+	EndPush = Blow.IsNearlyZero() ? GetActorRotation().RotateVector(Knock).GetSafeNormal2D() : Blow.GetSafeNormal2D();
+	if (EndPush.IsNearlyZero()) { EndPush = -GetActorForwardVector(); }
+	EndSpin = FMath::FRandRange(0.75f, 1.3f) * (FMath::RandBool() ? 1.f : -1.f);
+	Hop = HopSpeed = Slid = 0.f;
+	if (FMath::FRand() < (bBlast ? T.BurstChanceBlast : T.BurstChance) && Now - LastBurst > T.BurstRest) { LastBurst = Now; End = EEnd::Burst; Splatter(); return; }
+	if (!CanTumble()) { End = FMath::RandBool() ? EEnd::Fold : EEnd::Shudder; return; }
+	if (bBlast) { End = EEnd::Fling; }
+	else if (bScorched) { End = FMath::FRand() < 0.6f ? EEnd::Shudder : EEnd::Topple; }
+	else
+	{
+		static const EEnd Any[] = { EEnd::Fold, EEnd::Topple, EEnd::Topple, EEnd::Fling, EEnd::Slide, EEnd::Shudder };
+		End = Any[FMath::RandRange(0, UE_ARRAY_COUNT(Any) - 1)];
+		// Nothing that heavy leaves the ground for a rifle.
+		if (End == EEnd::Fling && MaxHealth() > 250.f) { End = EEnd::Topple; }
+	}
+	if (End == EEnd::Fling) { HopSpeed = bBlast ? FMath::FRandRange(420.f, 620.f) : FMath::FRandRange(230.f, 340.f); Hop = 0.1f; }
+}
+
+/** Gone in one wet instant, or one hot one. */
+void ARFETarget::Splatter()
+{
+	ARFEFx* Fx = ARFEFx::Get(this);
+	const FVector At = Center();
+	const bool bMetal = IsMetal();
+	ARFEFx::Play(this, bMetal ? TEXT("S_Grenade") : TEXT("S_Splat"), At, 1.f, FMath::FRandRange(0.88f, 1.1f));
+	Figure->SetVisibility(false, true);
+	if (ARFESoldier* Me = Cast<ARFESoldier>(UGameplayStatics::GetPlayerPawn(this, 0)); Me && !bMetal)
+	{
+		const float Gap = FVector::Dist(Me->GetPawnViewLocation(), At);
+		if (Gap < 650.f) { Me->Splash(FLinearColor(0.42f, 0.03f, 0.035f), 1.f - Gap / 750.f); }
+	}
+	if (!Fx) { return; }
+	const FLinearColor Wet(0.5f, 0.035f, 0.035f);
+	for (int32 i = 0; i < 34; ++i)
+	{
+		const FVector Way = (FMath::VRand() + FVector(0, 0, 0.55f) + EndPush * 0.4f).GetSafeNormal();
+		if (bMetal)
+		{
+			Fx->Spark(At, Way * FMath::FRandRange(500.f, 1500.f), 1.8f, FMath::FRandRange(0.4f, 0.9f), RFEColor::Jade(), 9.f, 700.f);
+			if (i < 12) { Fx->Fire(At + Way * 30.f, Way * FMath::FRandRange(200.f, 640.f), 70.f, 260.f, FMath::FRandRange(0.3f, 0.6f), 2.6f); Fx->Smoke(At, Way * 240.f + FVector(0, 0, 150), 70.f, 380.f, 2.f, FLinearColor(0.06f, 0.06f, 0.07f), 0.5f); }
+		}
+		else { Fx->Spark(At + Way * 15.f, Way * FMath::FRandRange(260.f, 900.f), FMath::FRandRange(2.f, 5.5f), FMath::FRandRange(0.7f, 1.4f), Wet, 1.1f, 1000.f); if (i < 9) { Fx->Smoke(At, Way * 210.f, 30.f, 190.f, 0.7f, Wet, 0.45f); } }
+		if (i < 18) { Fx->Chip(At + Way * 20.f, Way * FMath::FRandRange(300.f, 760.f) + FVector(0, 0, 160), FMath::FRandRange(6.f, bMetal ? 26.f : 19.f), 2.4f, bMetal ? RFEColor::Violet() * 0.35f : i % 3 ? Wet * 0.5f : RFEColor::Basalt()); }
+	}
+	if (bMetal) { Fx->Flash(At, RFEColor::Jade(), 70000.f, 0.3f); }
+	// What flies out leaves a mark where it lands, on the ground, a wall or a rock.
+	for (int32 i = 0; i < 7; ++i)
+	{
+		const FVector Way = i == 0 ? FVector(0, 0, -1) : (FMath::VRand() * FVector(1, 1, 0.5f) + FVector(0, 0, -0.35f)).GetSafeNormal();
+		FHitResult Hit;
+		if (GetWorld()->LineTraceSingleByObjectType(Hit, At, At + Way * 480.f, FCollisionObjectQueryParams(ECC_WorldStatic))) { Fx->Mark(Hit.ImpactPoint, Hit.ImpactNormal, i == 0 ? 190.f : FMath::FRandRange(35.f, 95.f), bMetal ? ERFEMark::Blast : ERFEMark::Ichor, 40.f); }
+	}
+}
+
+/** Moves the whole body for the chosen death. The pose underneath only decides how far the legs fold. */
+void ARFETarget::PoseEnd(float DeltaSeconds)
+{
+	const float T = PhaseTime;
+	const FVector Push = GetActorRotation().UnrotateVector(EndPush);
+	const FVector Axis = FVector::CrossProduct(FVector::UpVector, Push).GetSafeNormal();
+	auto Fold = [&](float Seconds, float To) { PoseUnder(DeltaSeconds, 1.f - FMath::Clamp(T / Seconds, 0.f, 1.f) * (1.f - To)); };
+	switch (End)
+	{
+	case EEnd::Topple:
+	{
+		// Slow to start, fast to land, one small bounce.
+		const float A = FMath::Clamp(T / 0.62f, 0.f, 1.f), Bounce = T > 0.62f ? FMath::Sin(FMath::Clamp((T - 0.62f) / 0.22f, 0.f, 1.f) * PI) * 6.f : 0.f;
+		Jolt->SetRelativeRotation(FQuat(Axis, FMath::DegreesToRadians(84.f * A * A * A - Bounce)) * FQuat(FVector::UpVector, 0.35f * EndSpin * A));
+		Jolt->SetRelativeLocation(FVector(0, 0, 14.f * A * A));
+		Fold(0.8f, 0.55f);
+		if (T >= 0.62f && T - DeltaSeconds < 0.62f) { Dust(1.f, 9.f, 170.f); ARFEFx::Play(this, TEXT("S_Land"), GetActorLocation(), 0.8f, 0.75f); }
+		break;
+	}
+	case EEnd::Fling:
+		if (Hop > 0.f)
+		{
+			HopSpeed -= 1250.f * DeltaSeconds;
+			Hop = FMath::Max(0.f, Hop + HopSpeed * DeltaSeconds);
+			Slid += 430.f * DeltaSeconds;
+			if (Hop <= 0.f) { Dust(1.f, 11.f, 190.f); ARFEFx::Play(this, TEXT("S_Land"), GetActorLocation(), 0.9f, 0.7f); }
+			Jolt->SetRelativeRotation(FQuat(Axis, FMath::DegreesToRadians(FMath::Min(T * 330.f, 178.f))) * FQuat(FVector::UpVector, 1.6f * EndSpin * T));
+		}
+		Jolt->SetRelativeLocation(Push * Slid + FVector(0, 0, Hop + 60.f * FMath::Clamp(T * 2.f, 0.f, 1.f)));
+		Fold(0.35f, 0.25f);
+		break;
+	case EEnd::Slide:
+	{
+		// Face first, carried on by its own speed.
+		const float A = FMath::Clamp(T / 0.32f, 0.f, 1.f), Gone = 1.f - FMath::Exp(-3.2f * T);
+		Jolt->SetRelativeLocationAndRotation(FVector(190.f * Gone, 0, 6.f * A), FRotator(-58.f * A * A, 26.f * EndSpin * Gone, 0));
+		Fold(0.3f, 0.35f);
+		if (T < 0.7f) { Dust(DeltaSeconds, 26.f, 130.f); }
+		break;
+	}
+	case EEnd::Shudder:
+	{
+		const float Hold = 0.75f;
+		if (T < Hold)
+		{
+			const float K = 1.f - 0.4f * T / Hold;
+			Jolt->SetRelativeRotation(FRotator(FMath::Sin(T * 47.f) * 7.f * K, FMath::Sin(T * 31.f) * 9.f * K, FMath::Sin(T * 39.f) * 8.f * K));
+			PoseUnder(DeltaSeconds, CanTumble() ? 1.f - 0.25f * T / Hold : 1.f);
+			if (ARFEFx* Fx = ARFEFx::Get(this); Fx && FMath::FRand() < DeltaSeconds * 34.f)
+			{
+				if (bScorched) { Fx->Fire(Center() + FMath::VRand() * 30.f, FVector(0, 0, 210), 60.f, 25.f, 0.4f, 1.6f); }
+				else { Fx->Spark(Center(), FMath::VRand() * 240.f + FVector(0, 0, 260), 2.4f, 0.7f, IsMetal() ? RFEColor::Jade() : FLinearColor(0.6f, 0.05f, 0.05f), IsMetal() ? 9.f : 1.3f, 900.f); }
+			}
+		}
+		else
+		{
+			const float A = FMath::Clamp((T - Hold) / 0.3f, 0.f, 1.f);
+			Jolt->SetRelativeRotation(FMath::RInterpTo(Jolt->GetRelativeRotation(), FRotator(0, 0, 12.f * EndSpin), DeltaSeconds, 12.f));
+			PoseUnder(DeltaSeconds, (CanTumble() ? 0.75f : 1.f) * (1.f - A));
+		}
+		break;
+	}
+	case EEnd::Burst: break;
+	default: Fold(0.35f, 0.f); break;
+	}
 }
 
 float ARFETarget::ArrivalDepth() const { return PitDepth; }
@@ -214,6 +356,8 @@ void ARFETarget::Restart()
 	BurnLeft = 0.f;
 	PhaseTime = 0.f;
 	SetActorLocation(Post());
+	Knock = FVector::ZeroVector;
+	Jolt->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	Figure->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	const bool bUp = StartsUp();
 	Phase = bUp ? EPhase::Active : EPhase::Under;
@@ -243,6 +387,11 @@ void ARFETarget::Tick(float DeltaSeconds)
 	}
 	const URFETuning& T = URFETuning::Get();
 	PhaseTime += DeltaSeconds;
+	if (Phase != EPhase::Broken && !Knock.IsNearlyZero(0.05f))
+	{
+		Knock = FMath::VInterpTo(Knock, FVector::ZeroVector, DeltaSeconds, 11.f);
+		Jolt->SetRelativeLocationAndRotation(Knock * 0.9f, FQuat(FVector::CrossProduct(FVector::UpVector, Knock.GetSafeNormal()), FMath::DegreesToRadians(static_cast<float>(Knock.Size()))));
+	}
 
 	if (Phase == EPhase::Under)
 	{
@@ -255,6 +404,8 @@ void ARFETarget::Tick(float DeltaSeconds)
 		Phase = EPhase::Emerging;
 		PhaseTime = 0.f;
 		OnArrived();
+		Knock = FVector::ZeroVector;
+		Jolt->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 		Figure->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 		Figure->SetVisibility(true, true);
 		SetHittable(true);
@@ -263,8 +414,8 @@ void ARFETarget::Tick(float DeltaSeconds)
 	{
 		// Fold, lie still, then settle into the salt.
 		constexpr float Lie = 1.6f, Sink = 2.2f;
-		PoseUnder(DeltaSeconds, 1.f - FMath::Clamp(PhaseTime / 0.35f, 0.f, 1.f));
-		if (PhaseTime > Lie)
+		PoseEnd(DeltaSeconds);
+		if (End != EEnd::Burst && PhaseTime > Lie)
 		{
 			SetDepth(FMath::Max(Depth, FMath::Square(FMath::Clamp((PhaseTime - Lie) / Sink, 0.f, 1.f)) * PitDepth));
 			if (Depth < 110.f) { Dust(DeltaSeconds, 14.f, 130.f); }

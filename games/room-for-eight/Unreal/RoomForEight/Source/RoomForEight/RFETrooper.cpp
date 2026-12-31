@@ -1,6 +1,7 @@
 #include "RFETrooper.h"
 #include "RoomForEight.h"
 #include "RFEFx.h"
+#include "RFEGrenade.h"
 #include "RFELane.h"
 #include "RFESiege.h"
 #include "RFESite.h"
@@ -78,6 +79,8 @@ void ARFETrooper::Appear(const FVector& At, ERFEOrder InOrder)
 	Within = 0;
 	Lift = Run = Flinch = Sheltered = 0.f;
 	Rest = FMath::FRandRange(0.4f, 1.4f);
+	Grenades = URFEKit::GrenadesFor(Kit);
+	LobRest = FMath::FRandRange(4.f, 16.f);
 	Post = INDEX_NONE;
 	bGuard = false;
 	Sortie = 0.f;
@@ -132,6 +135,31 @@ void ARFETrooper::Hurt(float Damage, const FVector& From)
 	if (Health <= 0.f) { Lose(); }
 }
 
+void ARFETrooper::Patch(float Amount) { if (IsAlive()) { Health = FMath::Min(100.f, Health + Amount); } }
+
+void ARFETrooper::Lob(float DeltaSeconds, const FVector& From)
+{
+	const URFETuning& T = URFETuning::Get();
+	LobRest -= DeltaSeconds;
+	if (LobRest > 0.f || Grenades <= 0 || !Mark || Mark->GetActorLocation().Z > 260.f) { return; }
+	LobRest = 1.f;
+	const FVector To = Mark->GetActorLocation() + Mark->GetVelocity() * 0.8f;
+	const float Gap = FVector::Dist2D(To, From);
+	if (Gap < 650.f || Gap > 2400.f) { return; }
+	int32 Crowd = 0;
+	for (const ARFEFoe* F : Siege->GetFoes()) { Crowd += F->IsActive() && !F->Flies() && FVector::Dist(F->GetActorLocation(), To) < T.GrenadeRadius * 0.8f ? (F->Radius > 90.f ? 3 : 1) : 0; }
+	if (Crowd < 3) { return; }
+	--Grenades;
+	LobRest = T.TrooperGrenadeRest * FMath::FRandRange(0.8f, 1.3f);
+	const float Flight = FMath::Clamp(Gap / 1500.f, 0.6f, 1.5f);
+	FVector V = (To - From) / Flight;
+	V.Z += 0.5f * ARFEGrenade::Gravity * Flight;
+	// From behind a slit it has to leave flat. The gap is only a hand tall.
+	if (Within != 0) { V = (To - From).GetSafeNormal2D() * T.GrenadeSpeed + FVector(0, 0, 150); }
+	ARFEGrenade::Throw(*this, From, V, T.TrooperGrenade, false);
+	ARFEFx::Play(this, TEXT("S_Throw"), Chest(), 0.5f);
+}
+
 void ARFETrooper::Lose()
 {
 	Health = 0.f;
@@ -169,7 +197,7 @@ bool ARFETrooper::Step(const FVector& To, float Pace, float DeltaSeconds)
 		if (At.Z > -30.f && Floor < 0.f && To.Z > -30.f) { Floor = 0.f; }
 	}
 	SetActorLocation(FVector(Next.X, Next.Y, FMath::FInterpTo(At.Z, Floor, DeltaSeconds, 16.f) + Lift));
-	if (Left > 25.f && (!Mark || Kit == ERFEKit::Spindle)) { SetActorRotation(FMath::RInterpTo(GetActorRotation(), D.Rotation(), DeltaSeconds, 10.f)); }
+	if (Left > 25.f && (!Mark || Kit == ERFEKit::Patcher)) { SetActorRotation(FMath::RInterpTo(GetActorRotation(), D.Rotation(), DeltaSeconds, 10.f)); }
 	return Left < 14.f;
 }
 
@@ -282,7 +310,7 @@ bool ARFETrooper::Sorties(int32 Home, float DeltaSeconds)
 	const bool bNeeded = Siege->AtSides(Home);
 	if (Sortie <= 0.f)
 	{
-		if (!bNeeded || Mark || Kit == ERFEKit::Spindle || Health < 70.f || Siege->CountSorties(Home) >= 2) { return false; }
+		if (!bNeeded || Mark || Kit == ERFEKit::Patcher || Health < 70.f || Siege->CountSorties(Home) >= 2) { return false; }
 		Sortie = 2.5f;
 	}
 	Sortie = bNeeded && Health > 40.f ? 2.5f : Sortie - DeltaSeconds;
@@ -298,7 +326,7 @@ bool ARFETrooper::Sorties(int32 Home, float DeltaSeconds)
 bool ARFETrooper::Repair(float DeltaSeconds)
 {
 	bWelding = false;
-	if (Kit != ERFEKit::Spindle) { return false; }
+	if (Kit != ERFEKit::Patcher) { return false; }
 	const int32 Home = Belongs();
 	ARFESingingCut* Map = Siege->GetMap();
 	ARFESite* Site = Home != 0 ? Map->Site(Home) : nullptr;
@@ -348,17 +376,18 @@ void ARFETrooper::Fight(float DeltaSeconds)
 		return;
 	}
 	const FVector Eye = Muzzle(), From = Within != 0 ? Sight() : Eye;
-	const float Range = Kit == ERFEKit::Kiln ? 1000.f : 6000.f;
+	const float Range = Kit == ERFEKit::Scorcher ? 1000.f : 6000.f;
 	Look -= DeltaSeconds;
 	if (Mark && (!Mark->IsUp() || Mark->GetPhase() != ARFETarget::EPhase::Active)) { Mark = nullptr; Look = FMath::Min(Look, 0.15f); }
 	if (Look <= 0.f)
 	{
 		Look = FMath::FRandRange(0.35f, 0.6f);
-		Mark = Kit == ERFEKit::Spindle ? nullptr : Siege->PickMark(*this, Sight(), Range);
+		Mark = Kit == ERFEKit::Patcher ? nullptr : Siege->PickMark(*this, Sight(), Range);
 	}
 	Rest = FMath::Max(0.f, Rest - DeltaSeconds);
 	Aim = FMath::FInterpTo(Aim, Mark ? 1.f : 0.f, DeltaSeconds, 8.f);
 	if (!Mark) { Rounds = 0; return; }
+	Lob(DeltaSeconds, From);
 	const FVector To = Mark->Center() - From;
 	SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0, To.Rotation().Yaw, 0), DeltaSeconds, 9.f));
 	AimPitch = FMath::FInterpTo(AimPitch, FMath::Clamp(To.Rotation().Pitch, -35.f, 60.f), DeltaSeconds, 9.f);
@@ -366,15 +395,15 @@ void ARFETrooper::Fight(float DeltaSeconds)
 	ARFEFx* Fx = ARFEFx::Get(this);
 	const FVector Dir = To.GetSafeNormal();
 	Interval -= DeltaSeconds;
-	if (Kit == ERFEKit::Kiln)
+	if (Kit == ERFEKit::Scorcher)
 	{
 		if (Fx) { Fx->Fire(Eye + Dir * 14.f, FMath::VRandCone(Dir, 0.12f) * 1500.f, 12.f, 120.f, FMath::Clamp(To.Size() / 1500.f, 0.1f, 0.6f), 1.6f); }
 		if (Interval <= 0.f)
 		{
 			Interval = 0.2f;
 			Mark->bByPlayer = false;
-			Mark->Ignite(T.KilnBurnPerSecond * 0.5f, 1.5f);
-			Mark->ApplyHit(T.KilnDamagePerSecond * 0.35f * 0.2f * Mark->BurnScale(), false);
+			Mark->Ignite(T.ScorcherBurnPerSecond * 0.5f, 1.5f);
+			Mark->ApplyHit(T.ScorcherDamagePerSecond * 0.35f * 0.2f * Mark->BurnScale(), false);
 			if (Rounds++ % 5 == 0) { ARFEFx::Play(this, TEXT("S_Vent"), Eye, 0.35f, 0.7f); }
 			if (Rounds > 12) { Rounds = 0; Rest = FMath::FRandRange(0.8f, 1.6f); }
 		}

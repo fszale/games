@@ -31,6 +31,10 @@ public:
 	UPROPERTY(Config) int32 Difficulty = 1;
 	UPROPERTY(Config) bool bPeekToggle = false;
 	UPROPERTY(Config) bool bInvertLook = false;
+	/** Things the hints need not explain again. */
+	UPROPERTY(Config) TArray<FString> Learned;
+	/** An empty Rattler reloads itself. Off leaves every reload to the player. */
+	UPROPERTY(Config) bool bAutoReload = true;
 	/** Only the bindings that differ from the defaults, as Action=Key. An empty key is unbound. */
 	UPROPERTY(Config) TArray<FString> Bindings;
 
@@ -116,7 +120,7 @@ public:
 	int32 Item = 0;
 
 	/** The Controls page: settings first, then one row per action, then restore. */
-	enum ERow { Look, Aim, View, Peek, Motion, Invert, Music, FirstBinding, Restore = FirstBinding + static_cast<int32>(ERFEAction::Count), Rows };
+	enum ERow { Look, Aim, View, Peek, Motion, Invert, AutoReload, Music, FirstBinding, Restore = FirstBinding + static_cast<int32>(ERFEAction::Count), Rows };
 	enum class EAsk : uint8 { None, Key, Conflict, Restore };
 	int32 Row = Look;
 	EAsk Ask = EAsk::None;
@@ -155,6 +159,11 @@ private:
 	void DrawWork(const ARFESoldier& Soldier, const ARFEGameMode& Game);
 	void DrawOrders(const ARFESoldier& Soldier, const ARFEGameMode& Game);
 	void DrawCaptions(const ARFEGameMode& Game);
+	void DrawHarm(const ARFESoldier& Soldier);
+	/** One line of advice at a time, until the player has done the thing once. */
+	void DrawHints(const ARFESoldier& Soldier, const ARFEGameMode& Game);
+	FString Advice;
+	float HintAge = 0.f, HintRest = 4.f, LastHealth = 100.f, HealthFlash = 0.f, Worked = 0.f;
 	/** Screen place of a world point. False behind the camera. */
 	bool Spot(const FVector& At, FVector2D& Out) const;
 	void DrawHelp();

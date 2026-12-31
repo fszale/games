@@ -188,6 +188,7 @@ public:
 	virtual bool Flies() const override { return true; }
 	virtual bool IsWinding() const override { return Clock > 0.f; }
 protected:
+	virtual bool CanTumble() const override { return false; }
 	virtual float MaxHealth() const override;
 	virtual float ArrivalDepth() const override { return 0.f; }
 	virtual float ArrivalTime() const override { return 0.05f; }

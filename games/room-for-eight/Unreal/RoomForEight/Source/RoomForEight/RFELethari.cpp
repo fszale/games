@@ -442,32 +442,32 @@ void ARFESkiff::Fight(float DeltaSeconds)
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(RFEBeam), false, this);
 	const FVector Dir = (Aim - From).GetSafeNormal();
-	FVector End = From + Dir * 6000.f;
-	if (GetWorld()->LineTraceSingleByObjectType(Hit, From, End, FCollisionObjectQueryParams(ECC_WorldStatic), Params)) { End = Hit.ImpactPoint; }
+	FVector Tip = From + Dir * 6000.f;
+	if (GetWorld()->LineTraceSingleByObjectType(Hit, From, Tip, FCollisionObjectQueryParams(ECC_WorldStatic), Params)) { Tip = Hit.ImpactPoint; }
 	ARFEFx* Fx = ARFEFx::Get(this);
 	if (Clock < 0.9f)
 	{
-		if (Fx) { Fx->Streak(From, End, 0.7f, 0.03f, RFEColor::Jade(), 2.5f); }
+		if (Fx) { Fx->Streak(From, Tip, 0.7f, 0.03f, RFEColor::Jade(), 2.5f); }
 		return;
 	}
 	if (Clock - DeltaSeconds < 0.9f)
 	{
 		++Strikes;
 		ARFEFx::Play(this, TEXT("S_Beam"), From, 1.f);
-		if (bAtWall) { if (const int32 Wall = Siege->GetMap()->WallAt(End)) { Siege->GetMap()->Site(Wall)->Hit(T.BoltHit, End); } }
+		if (bAtWall) { if (const int32 Wall = Siege->GetMap()->WallAt(Tip)) { Siege->GetMap()->Site(Wall)->Hit(T.BoltHit, Tip); } }
 	}
 	if (Fx)
 	{
-		Fx->Streak(From, End, 7.f, 0.04f, RFEColor::Jade(), 9.f);
-		Fx->Streak(From, End, 2.6f, 0.04f, FLinearColor::White, 16.f);
-		if (FMath::FRand() < DeltaSeconds * 60.f) { Fx->Spark(End, (FMath::VRand() - Dir) * 260.f, 1.8f, 0.4f, RFEColor::Jade(), 7.f); }
-		if (FMath::FRand() < DeltaSeconds * 20.f) { Fx->Flash(End - Dir * 30.f, RFEColor::Jade(), 12000.f, 0.08f); }
+		Fx->Streak(From, Tip, 7.f, 0.04f, RFEColor::Jade(), 9.f);
+		Fx->Streak(From, Tip, 2.6f, 0.04f, FLinearColor::White, 16.f);
+		if (FMath::FRand() < DeltaSeconds * 60.f) { Fx->Spark(Tip, (FMath::VRand() - Dir) * 260.f, 1.8f, 0.4f, RFEColor::Jade(), 7.f); }
+		if (FMath::FRand() < DeltaSeconds * 20.f) { Fx->Flash(Tip - Dir * 30.f, RFEColor::Jade(), 12000.f, 0.08f); }
 	}
 	Tock -= DeltaSeconds;
 	if (Tock <= 0.f)
 	{
 		Tock = 0.25f;
-		if (AActor* Who = Siege->PersonAlong(From, End, 42.f, true)) { Siege->Hurt(Who, T.BeamDamage, From); }
+		if (AActor* Who = Siege->PersonAlong(From, Tip, 42.f, true)) { Siege->Hurt(Who, T.BeamDamage, From); }
 	}
 	if (Clock > 1.7f)
 	{

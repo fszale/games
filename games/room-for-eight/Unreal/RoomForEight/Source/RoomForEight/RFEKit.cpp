@@ -2,9 +2,12 @@
 #include "RoomForEight.h"
 #include "RFEFx.h"
 #include "RFEGame.h"
+#include "RFEGrenade.h"
 #include "RFELane.h"
+#include "RFESiege.h"
 #include "RFESoldier.h"
 #include "RFETargets.h"
+#include "RFETrooper.h"
 #include "RFETuning.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
@@ -20,9 +23,9 @@ const TCHAR* URFEKit::Name(ERFEKit InKind)
 {
 	switch (InKind)
 	{
-	case ERFEKit::Tine: return TEXT("Tine rifle");
-	case ERFEKit::Kiln: return TEXT("Kiln flame projector");
-	default: return TEXT("Spindle rig");
+	case ERFEKit::Rattler: return TEXT("Rattler");
+	case ERFEKit::Scorcher: return TEXT("Scorcher");
+	default: return TEXT("Patcher");
 	}
 }
 
@@ -36,7 +39,7 @@ void URFEKit::BeginPlay()
 	Loop->bAutoActivate = false;
 	Loop->SetupAttachment(Soldier()->Eyes);
 	Loop->RegisterComponent();
-	Equip(ERFEKit::Tine);
+	Equip(ERFEKit::Rattler);
 }
 
 void URFEKit::Equip(ERFEKit InKind)
@@ -51,45 +54,47 @@ void URFEKit::Equip(ERFEKit InKind)
 
 void URFEKit::Issue()
 {
-	Magazine = URFETuning::Get().TineMagazine;
+	Magazine = URFETuning::Get().RattlerMagazine;
 	Heat = 0.f;
 	bOverheated = false;
 	ReloadLeft = 0.f;
-	ResupplyNote = 0.f;
+	ResupplyNote = Refill = ThrowRest = 0.f;
+	for (int32 i = 0; i < 3; ++i) { Pouch[i] = GrenadesFor(static_cast<ERFEKit>(i)); }
 	Resupply();
 }
 
 void URFEKit::Resupply()
 {
-	Reserve = URFETuning::Get().TineReserve;
-	Fuel = URFETuning::Get().KilnFuelSeconds;
+	Reserve = URFETuning::Get().RattlerReserve;
+	Fuel = URFETuning::Get().ScorcherFuelSeconds;
 }
 
-float URFEKit::GetFuel() const { return FMath::Clamp(Fuel / FMath::Max(0.1f, URFETuning::Get().KilnFuelSeconds), 0.f, 1.f); }
+float URFEKit::GetFuel() const { return FMath::Clamp(Fuel / FMath::Max(0.1f, URFETuning::Get().ScorcherFuelSeconds), 0.f, 1.f); }
 
 bool URFEKit::IsSpent() const
 {
-	return !bSupplied && ((Kind == ERFEKit::Tine && Magazine <= 0 && Reserve <= 0) || (Kind == ERFEKit::Kiln && Fuel <= 0.f));
+	return !bSupplied && ((Kind == ERFEKit::Rattler && Magazine <= 0 && Reserve <= 0) || (Kind == ERFEKit::Scorcher && Fuel <= 0.f));
 }
 
 void URFEKit::Interrupt()
 {
 	ReloadLeft = 0.f;
-	bFlaming = bVenting = bWelding = false;
+	bFlaming = bVenting = bWelding = bMending = false;
+	Patient = nullptr;
 	BraceHeld = 0.f;
 	SetLoop(nullptr, false, 0.f);
 }
 
 bool URFEKit::TriggerDown() const { return Soldier()->Held(ERFEAction::Fire) && !Soldier()->IsVaulting() && !Soldier()->IsExchanging() && EquipRise < 0.35f; }
 bool URFEKit::AlternateDown() const { return Soldier()->Held(ERFEAction::Alternate) && !Soldier()->IsVaulting() && !Soldier()->IsExchanging(); }
-bool URFEKit::WantsAim() const { return Kind == ERFEKit::Tine && AlternateDown() && !IsReloading() && !Soldier()->IsDown(); }
+bool URFEKit::WantsAim() const { return Kind == ERFEKit::Rattler && AlternateDown() && !IsReloading() && !Soldier()->IsDown(); }
 
 bool URFEKit::IsBusy() const
 {
-	return (Kind == ERFEKit::Tine && TriggerDown() && !IsReloading() && Magazine > 0) || bFlaming || bVenting || bWelding || BraceHeld > 0.f;
+	return (Kind == ERFEKit::Rattler && TriggerDown() && !IsReloading() && Magazine > 0) || bFlaming || bVenting || bWelding || bMending || BraceHeld > 0.f;
 }
 
-float URFEKit::GetReloadAlpha() const { return IsReloading() ? 1.f - ReloadLeft / URFETuning::Get().TineReloadTime : 0.f; }
+float URFEKit::GetReloadAlpha() const { return IsReloading() ? 1.f - ReloadLeft / URFETuning::Get().RattlerReloadTime : 0.f; }
 float URFEKit::GetBraceAlpha() const { return FMath::Clamp(BraceHeld / URFETuning::Get().BraceTime, 0.f, 1.f); }
 
 float URFEKit::GetSpread() const
@@ -128,16 +133,44 @@ bool URFEKit::Trace(const FVector& Direction, float Range, FHitResult& OutHit) c
 
 void URFEKit::Reload()
 {
-	if (Kind != ERFEKit::Tine || IsReloading() || (Reserve <= 0 && !bSupplied) || Magazine >= URFETuning::Get().TineMagazine) { return; }
-	ReloadLeft = URFETuning::Get().TineReloadTime;
+	if (Kind != ERFEKit::Rattler || IsReloading() || (Reserve <= 0 && !bSupplied) || Magazine >= URFETuning::Get().RattlerMagazine) { return; }
+	ReloadLeft = URFETuning::Get().RattlerReloadTime;
 	// The latch in the sound was cut for 1.5 seconds and follows the tuned time.
-	ARFEFx::Play2D(this, TEXT("S_Reload"), 0.8f, 1.5f / FMath::Max(0.5f, URFETuning::Get().TineReloadTime));
+	ARFEFx::Play2D(this, TEXT("S_Reload"), 0.8f, 1.5f / FMath::Max(0.5f, URFETuning::Get().RattlerReloadTime));
+}
+
+void URFEKit::NoteKill() { KillMark = 1.f; ARFEFx::Play2D(this, TEXT("S_Kill"), 0.6f, FMath::FRandRange(0.97f, 1.03f)); }
+
+int32 URFEKit::GrenadesFor(ERFEKit InKind) { const URFETuning& T = URFETuning::Get(); return InKind == ERFEKit::Rattler ? T.RattlerGrenades : InKind == ERFEKit::Scorcher ? T.ScorcherGrenades : 0; }
+
+bool URFEKit::Throw()
+{
+	const URFETuning& T = URFETuning::Get();
+	ARFESoldier* Me = Soldier();
+	int32& Left = Pouch[static_cast<int32>(Kind)];
+	if (ThrowRest > 0.f || Me->IsDown() || Me->IsVaulting() || Me->IsExchanging()) { return false; }
+	const FVector Eye = Me->Eyes->GetComponentLocation();
+	const FVector Look = Me->GetControlRotation().Vector();
+	// A little above the sight line, but flat enough to pass the firing slit from a peek.
+	const FVector Dir = (Look + FVector(0, 0, Me->GetPeekAlpha() > 0.5f ? 0.05f : 0.16f)).GetSafeNormal();
+	FHitResult Near;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(RFEThrow), false, GetOwner());
+	const bool bWall = GetWorld()->SweepSingleByChannel(Near, Eye, Eye + Dir * 170.f, FQuat::Identity, ECC_RFEWeapon, FCollisionShape::MakeSphere(ARFEGrenade::Size), Params) && !Cast<ARFETarget>(Near.GetActor());
+	if (Left <= 0 || (bWall && Look.Z > -0.5f)) { ThrowRest = 0.3f; ARFEFx::Play2D(this, TEXT("S_Deny"), 0.5f); return false; }
+	--Left;
+	ThrowRest = T.GrenadeRest;
+	KickBack = FMath::Max(KickBack, 4.f);
+	KickUp = FMath::Max(KickUp, 2.5f);
+	ARFEGrenade::Throw(*Me, Eye + Dir * 45.f, Dir * T.GrenadeSpeed + Me->GetVelocity() * 0.5f, 1.f, true);
+	ARFEFx::Play2D(this, TEXT("S_Throw"), 0.7f, FMath::FRandRange(0.95f, 1.06f));
+	return true;
 }
 
 void URFEKit::Advance(float DeltaSeconds)
 {
 	const URFETuning& T = URFETuning::Get();
 	HitMark = FMath::Max(0.f, HitMark - DeltaSeconds * 4.5f);
+	KillMark = FMath::Max(0.f, KillMark - DeltaSeconds * 2.6f);
 	Cooldown -= DeltaSeconds;
 	ResupplyNote = FMath::Max(0.f, ResupplyNote - DeltaSeconds);
 	const bool bWasSupplied = bSupplied;
@@ -145,29 +178,38 @@ void URFEKit::Advance(float DeltaSeconds)
 	if (bSupplied)
 	{
 		// Spares are topped up on the way in and stay full for the way out.
-		if (!bWasSupplied && (Reserve < T.TineReserve || Fuel < T.KilnFuelSeconds * 0.98f))
+		if (!bWasSupplied && (Reserve < T.RattlerReserve || Fuel < T.ScorcherFuelSeconds * 0.98f))
 		{
 			ResupplyNote = 2.f;
 			ARFEFx::Play2D(this, TEXT("S_Resupply"), 0.6f);
 		}
 		Resupply();
+		Refill += DeltaSeconds;
+		if (Refill >= T.GrenadeRefill)
+		{
+			Refill = 0.f;
+			for (int32 i = 0; i < 3; ++i) { Pouch[i] = FMath::Min(Pouch[i] + 1, GrenadesFor(static_cast<ERFEKit>(i))); }
+		}
 	}
+	else { Refill = 0.f; }
+	ThrowRest = FMath::Max(0.f, ThrowRest - DeltaSeconds);
 	EquipRise = FMath::FInterpTo(EquipRise, 0.f, DeltaSeconds, 9.f);
 	AimAlpha = FMath::FInterpConstantTo(AimAlpha, WantsAim() ? 1.f : 0.f, DeltaSeconds, 1.f / T.AimTime);
-	// Unused heat bleeds off in every kit, slowly.
-	if (!bFlaming && !bVenting) { Heat = FMath::Max(0.f, Heat - T.KilnCoolPerSecond * DeltaSeconds); }
+	// Heat leaves at one steady rate in every kit, so a short burst is forgiven at once and a long one is not.
+	SinceFlame = bFlaming ? 0.f : SinceFlame + DeltaSeconds;
+	if (!bVenting && SinceFlame > T.ScorcherCoolDelay) { Heat = FMath::Max(0.f, Heat - T.ScorcherCoolPerSecond * DeltaSeconds); }
 	switch (Kind)
 	{
-	case ERFEKit::Tine: AdvanceTine(DeltaSeconds); break;
-	case ERFEKit::Kiln: AdvanceKiln(DeltaSeconds); break;
-	default: AdvanceSpindle(DeltaSeconds); break;
+	case ERFEKit::Rattler: AdvanceRattler(DeltaSeconds); break;
+	case ERFEKit::Scorcher: AdvanceScorcher(DeltaSeconds); break;
+	default: AdvancePatcher(DeltaSeconds); break;
 	}
 	AnimateModel(DeltaSeconds);
 }
 
-// Tine
+// Rattler
 
-void URFEKit::AdvanceTine(float DeltaSeconds)
+void URFEKit::AdvanceRattler(float DeltaSeconds)
 {
 	const URFETuning& T = URFETuning::Get();
 	Bloom = FMath::Max(0.f, Bloom - DeltaSeconds * 2.6f);
@@ -178,15 +220,15 @@ void URFEKit::AdvanceTine(float DeltaSeconds)
 		{
 			ReloadLeft = 0.f;
 			// Whatever supplies the soldier at this moment pays for the rounds. Doorways change that, never the timer.
-			const int32 Missing = T.TineMagazine - Magazine;
+			const int32 Missing = T.RattlerMagazine - Magazine;
 			const int32 Take = bSupplied ? Missing : FMath::Min(Missing, Reserve);
 			Magazine += Take;
 			if (!bSupplied) { Reserve -= Take; }
 		}
 		return;
 	}
-	// An empty rifle reloads itself, trigger or no trigger.
-	if (Magazine <= 0 && (Reserve > 0 || bSupplied) && !Soldier()->IsExchanging() && !Soldier()->IsVaulting())
+	// An empty rifle reloads itself, trigger or no trigger, unless the player prefers to do it.
+	if (URFEProfile::Get().bAutoReload && Magazine <= 0 && (Reserve > 0 || bSupplied) && !Soldier()->IsExchanging() && !Soldier()->IsVaulting())
 	{
 		BurstIndex = 0;
 		Reload();
@@ -205,15 +247,15 @@ void URFEKit::AdvanceTine(float DeltaSeconds)
 		return;
 	}
 	// Catch up inside long frames so the rate of fire does not depend on frame rate.
-	Cooldown = FMath::Max(Cooldown, -2.f * T.TineInterval);
+	Cooldown = FMath::Max(Cooldown, -2.f * T.RattlerInterval);
 	while (Cooldown <= 0.f && Magazine > 0)
 	{
-		FireTine();
-		Cooldown += T.TineInterval;
+		FireRattler();
+		Cooldown += T.RattlerInterval;
 	}
 }
 
-void URFEKit::FireTine()
+void URFEKit::FireRattler()
 {
 	const URFETuning& T = URFETuning::Get();
 	ARFESoldier* Me = Soldier();
@@ -231,7 +273,7 @@ void URFEKit::FireTine()
 		{
 			bHingeMark = Target->IsHinge(Hit.GetComponent());
 			Target->bByPlayer = true;
-			Target->ApplyHit(T.TineDamage, bHingeMark);
+			Target->ApplyHit(T.RattlerDamage, bHingeMark);
 			bPlateMark = Target->WasArmoured();
 			if (bPlateMark) { bHingeMark = false; }
 			HitMark = 1.f;
@@ -269,9 +311,9 @@ void URFEKit::FireTine()
 	KickUp = FMath::Min(3.5f, KickUp + 1.3f);
 }
 
-// Kiln
+// Scorcher
 
-void URFEKit::AdvanceKiln(float DeltaSeconds)
+void URFEKit::AdvanceScorcher(float DeltaSeconds)
 {
 	const URFETuning& T = URFETuning::Get();
 	ARFESoldier* Me = Soldier();
@@ -281,13 +323,13 @@ void URFEKit::AdvanceKiln(float DeltaSeconds)
 	if (bVenting)
 	{
 		if (!bWasVenting) { ARFEFx::Play2D(this, TEXT("S_Vent"), 0.8f); }
-		Heat = FMath::Max(0.f, Heat - T.KilnVentPerSecond * DeltaSeconds);
+		Heat = FMath::Max(0.f, Heat - T.ScorcherVentPerSecond * DeltaSeconds);
 		if (Fx && FMath::FRand() < DeltaSeconds * 30.f)
 		{
 			Fx->Smoke(MuzzlePoint() - Me->GetActorForwardVector() * 25.f, FVector(0, 0, 190) + FMath::VRand() * 70.f, 6.f, 48.f, 0.8f, RFEColor::Salt(), 0.35f);
 		}
 	}
-	if (bOverheated && Heat <= T.KilnUnlockHeat) { bOverheated = false; }
+	if (bOverheated && Heat <= T.ScorcherUnlockHeat) { bOverheated = false; }
 
 	if (TriggerDown() && Fuel <= 0.f && !bSupplied)
 	{
@@ -298,7 +340,7 @@ void URFEKit::AdvanceKiln(float DeltaSeconds)
 	SetLoop(TEXT("S_FlameLoop"), bFlaming, 0.85f);
 	if (!bFlaming) { return; }
 
-	Heat += T.KilnHeatPerSecond * DeltaSeconds;
+	Heat += T.ScorcherHeatPerSecond * DeltaSeconds;
 	if (!bSupplied) { Fuel = FMath::Max(0.f, Fuel - DeltaSeconds); }
 	if (Heat >= 100.f)
 	{
@@ -309,7 +351,7 @@ void URFEKit::AdvanceKiln(float DeltaSeconds)
 	const FVector Dir = Me->GetControlRotation().Vector();
 	const FVector Muzzle = MuzzlePoint();
 	FHitResult Wall;
-	const float Reach = Trace(Dir, T.KilnRange, Wall) ? FVector::Dist(Muzzle, Wall.ImpactPoint) : T.KilnRange;
+	const float Reach = Trace(Dir, T.ScorcherRange, Wall) ? FVector::Dist(Muzzle, Wall.ImpactPoint) : T.ScorcherRange;
 
 	FlamePuff += DeltaSeconds;
 	while (FlamePuff > 0.f)
@@ -317,7 +359,7 @@ void URFEKit::AdvanceKiln(float DeltaSeconds)
 		FlamePuff -= 0.014f;
 		if (!Fx) { continue; }
 		const float Speed = FMath::FRandRange(1300.f, 1700.f);
-		const FVector D = FMath::VRandCone(Dir, FMath::DegreesToRadians(T.KilnHalfAngle * 0.5f));
+		const FVector D = FMath::VRandCone(Dir, FMath::DegreesToRadians(T.ScorcherHalfAngle * 0.5f));
 		const float Life = FMath::Clamp(Reach / Speed, 0.05f, 0.5f);
 		// Narrow and hot at the port, wide and torn at the far end.
 		Fx->Fire(Muzzle + D * 12.f, D * Speed + Me->GetVelocity() * 0.6f + FVector(0, 0, 40), 13.f, FMath::Lerp(40.f, 170.f, Life / 0.5f), Life * 1.15f, FMath::FRandRange(1.1f, 2.0f));
@@ -339,7 +381,7 @@ void URFEKit::AdvanceKiln(float DeltaSeconds)
 			// Allow for the target's own width at arm's length.
 			const float Slack = FMath::RadiansToDegrees(FMath::Atan2(45.f, FMath::Max(60.f, static_cast<float>(To.Size()))));
 			const float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(To.GetSafeNormal(), Dir), -1.0, 1.0)));
-			if (To.Size() > T.KilnRange || Angle > T.KilnHalfAngle + Slack) { continue; }
+			if (To.Size() > T.ScorcherRange || Angle > T.ScorcherHalfAngle + Slack) { continue; }
 			// Flame needs a clear path to some part of the target, from the muzzle or from the eyes.
 			bool bClear = false;
 			for (const FVector& Point : { It->Center(), It->Center() + FVector(0, 0, 40), It->Center() + FVector(0, 0, 80) })
@@ -350,9 +392,9 @@ void URFEKit::AdvanceKiln(float DeltaSeconds)
 				if (!GetWorld()->LineTraceSingleByChannel(Block, Eye, Point, ECC_RFEWeapon, Params)) { bClear = true; break; }
 			}
 			if (!bClear) { continue; }
-			It->Ignite(T.KilnBurnPerSecond, T.KilnBurnTime);
+			It->Ignite(T.ScorcherBurnPerSecond, T.ScorcherBurnTime);
 			It->bByPlayer = true;
-			It->ApplyHit(T.KilnDamagePerSecond * Step * It->BurnScale(), false);
+			It->ApplyHit(T.ScorcherDamagePerSecond * Step * It->BurnScale(), false);
 			bPlateMark = It->WasArmoured();
 			HitMark = FMath::Max(HitMark, 0.6f);
 			bHingeMark = false;
@@ -361,9 +403,9 @@ void URFEKit::AdvanceKiln(float DeltaSeconds)
 	KickBack = FMath::Max(KickBack, FMath::FRandRange(0.6f, 1.5f));
 }
 
-// Spindle
+// Patcher
 
-void URFEKit::AdvanceSpindle(float DeltaSeconds)
+void URFEKit::AdvancePatcher(float DeltaSeconds)
 {
 	const URFETuning& T = URFETuning::Get();
 	ARFESoldier* Me = Soldier();
@@ -375,8 +417,28 @@ void URFEKit::AdvanceSpindle(float DeltaSeconds)
 		if (It->CanWeld(*Me) && It->LookedAt(Me->Eyes->GetComponentLocation(), Me->GetControlRotation().Vector(), Best, Distance)) { Work = *It; Best = Distance; }
 	}
 	ARFESeam* Seam = GetSeam();
+	// A wounded soldier in reach comes before the wall behind them.
+	Patient = nullptr;
+	if (const ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>(); Game && Game->GetSiege() && Game->GetSiege()->IsOn())
+	{
+		ARFETrooper* Near = Game->GetSiege()->Pointed();
+		if (Near && Near->GetHealth() < 100.f && FVector::Dist(Near->Chest(), Me->Eyes->GetComponentLocation()) < T.PatchReach) { Patient = Near; Work = nullptr; }
+	}
+	bMending = Patient && TriggerDown();
+	if (bMending)
+	{
+		Patient->Patch(T.PatchPerSecond * DeltaSeconds);
+		WeldPuff -= DeltaSeconds;
+		if (ARFEFx* Fx = ARFEFx::Get(this); Fx && WeldPuff <= 0.f)
+		{
+			WeldPuff = 0.05f;
+			const FVector At = Patient->Chest() + FMath::VRand() * 16.f - Me->GetActorForwardVector() * 22.f;
+			for (int32 i = 0; i < 3; ++i) { Fx->Spark(At, FMath::VRand() * 70.f + FVector(0, 0, 130), FMath::FRandRange(0.8f, 1.5f), FMath::FRandRange(0.4f, 0.8f), RFEColor::Mint(), 7.f, -60.f); }
+			Fx->Flash(At, RFEColor::Mint(), 1400.f, 0.08f);
+		}
+	}
 	bWelding = Work && TriggerDown() && !AlternateDown() && Work->WeldAlpha() < 1.f;
-	SetLoop(TEXT("S_WeldLoop"), bWelding, 0.7f);
+	SetLoop(TEXT("S_WeldLoop"), bWelding || bMending, bMending ? 0.4f : 0.7f);
 	if (bWelding)
 	{
 		Work->WeldFor(DeltaSeconds, Me->GetShelter() == 0);
@@ -444,13 +506,13 @@ void URFEKit::BuildModel()
 	};
 	switch (Kind)
 	{
-	case ERFEKit::Tine:
+	case ERFEKit::Rattler:
 		// Aiming puts the gap in the copper fork on the exact centre of view.
 		Part(TEXT("SM_Tine"));
 		MagazinePart = Part(TEXT("SM_TineMagazine"), FVector(4, 0, -9));
 		Part(TEXT("SM_TineArms"));
 		break;
-	case ERFEKit::Kiln:
+	case ERFEKit::Scorcher:
 	{
 		UStaticMeshComponent* Body = Part(TEXT("SM_Kiln"));
 		HeatMid = Body->CreateDynamicMaterialInstance(FMath::Max(0, Body->GetMaterialIndex(TEXT("M_Heat"))));
@@ -482,7 +544,7 @@ void URFEKit::AnimateModel(float DeltaSeconds)
 	FHitResult Near;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(RFENear), false, GetOwner());
 	const FVector Eye = Me->Eyes->GetComponentLocation();
-	const bool bBlocked = Kind != ERFEKit::Spindle && GetWorld()->LineTraceSingleByChannel(Near, Eye, Eye + Look.Vector() * 85.f, ECC_RFEWeapon, Params);
+	const bool bBlocked = Kind != ERFEKit::Patcher && GetWorld()->LineTraceSingleByChannel(Near, Eye, Eye + Look.Vector() * 85.f, ECC_RFEWeapon, Params);
 	const float WantLow = Me->IsVaulting() ? 1.f : Me->IsSprinting() ? 0.75f : (bBlocked && !Me->WantsPeek()) ? 0.5f : 0.f;
 	Lowered = FMath::FInterpTo(Lowered, WantLow, DeltaSeconds, 11.f);
 
@@ -492,7 +554,7 @@ void URFEKit::AnimateModel(float DeltaSeconds)
 
 	const float A = FMath::InterpEaseInOut(0.f, 1.f, AimAlpha, 2.f);
 	FVector Hip(50.f, 15.f, -17.f), Aimed(46.f, 0.f, -7.6f);
-	if (Kind == ERFEKit::Spindle) { Hip = FVector(52.f, 16.f, -19.f); }
+	if (Kind == ERFEKit::Patcher) { Hip = FVector(52.f, 16.f, -19.f); }
 	if (Me->GetPeekAlpha() > 0.f) { Hip = FMath::Lerp(Hip, FVector(48.f, 12.f, -14.f), Me->GetPeekAlpha()); }
 	FVector P = FMath::Lerp(Hip, Aimed, A);
 	P += FVector(-KickBack, FMath::Sin(Bob) * BobSize, -FMath::Abs(FMath::Cos(Bob)) * BobSize);

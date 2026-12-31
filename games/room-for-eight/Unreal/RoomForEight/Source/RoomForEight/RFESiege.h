@@ -40,6 +40,12 @@ public:
 	void SetClock(float Now);
 	int32 GetWave() const;
 	static float WaveStart(int32 Wave);
+	/** Seconds until the next wave shows up, once the last of this one has. 0 while a wave is still arriving. */
+	float GetBreak() const;
+	/** The length of every break in the current plan, for the checks. */
+	void ScanBreaks(TArray<float>& Out) const;
+	/** The field is clear as well, so it is safe to step out. */
+	bool IsQuiet() const { return GetBreak() > 0.f && CountUp() == 0; }
 	/** Seconds since both bunkers fell, or 0. */
 	float GetFallen() const { return Fallen; }
 	float GetRoadHeld() const { return RoadHeld; }
@@ -137,6 +143,6 @@ private:
 	EState State = EState::Idle;
 	ERFEDifficulty Difficulty = ERFEDifficulty::Medium;
 	float Clock = 0.f, Fallen = 0.f, RoadHeld = 0.f, Recruiting = 0.f, FieldAge = 10.f, SelectedFor = 0.f, PoolTick = 0.f, MarkerFor = 0.f;
-	int32 FieldNode = INDEX_NONE, NextArrival = 0, NextName = 0, NextHole = 0, WaveSeen = -1, LastShelter = -1;
+	int32 FieldNode = INDEX_NONE, NextArrival = 0, NextName = 0, NextHole = 0, WaveSeen = -1, QuietSeen = -1, LastTick = 0, LastShelter = -1;
 	bool bRoadDone = false, bRoadPaid = false, bFirstPaid = false;
 };

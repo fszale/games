@@ -45,43 +45,66 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "View") float CrouchEye = 105.f;
 	UPROPERTY(Config, EditAnywhere, Category = "View") float SlideEye = 78.f;
 	UPROPERTY(Config, EditAnywhere, Category = "View") float PeekRise = 31.f;
+	/** Seconds to rise into the slit and to duck out of it, and the lean that goes with it in centimetres and degrees. */
+	UPROPERTY(Config, EditAnywhere, Category = "View") float PeekTime = 0.5f;
+	UPROPERTY(Config, EditAnywhere, Category = "View") float DuckTime = 0.28f;
+	UPROPERTY(Config, EditAnywhere, Category = "View") float PeekLean = 7.f;
+	UPROPERTY(Config, EditAnywhere, Category = "View") float PeekRoll = 2.2f;
 	UPROPERTY(Config, EditAnywhere, Category = "View") float HeadRadius = 13.f;
 	UPROPERTY(Config, EditAnywhere, Category = "View") float EyeInterpSpeed = 16.f;
 
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") int32 TineMagazine = 30;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") int32 TineReserve = 150;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float TineInterval = 0.095f;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float TineDamage = 24.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float HingeMultiplier = 3.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float TineReloadTime = 1.5f;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float HipSpread = 1.5f;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float AimSpread = 0.05f;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float SpreadPerShot = 0.11f;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float SpreadMax = 1.2f;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float RecoilPitch = 0.42f;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float RecoilYaw = 0.17f;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float RecoilRecovery = 7.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float AimFOVScale = 0.72f;
-	UPROPERTY(Config, EditAnywhere, Category = "Tine rifle") float AimTime = 0.16f;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") int32 RattlerMagazine = 30;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") int32 RattlerReserve = 150;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") float RattlerInterval = 0.095f;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") float RattlerDamage = 24.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") float HingeMultiplier = 3.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") float RattlerReloadTime = 1.5f;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") float HipSpread = 1.5f;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") float AimSpread = 0.05f;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") float SpreadPerShot = 0.11f;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") float SpreadMax = 1.2f;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") float RecoilPitch = 0.42f;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") float RecoilYaw = 0.17f;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") float RecoilRecovery = 7.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") float AimFOVScale = 0.72f;
+	UPROPERTY(Config, EditAnywhere, Category = "Rattler rifle") float AimTime = 0.16f;
 
-	UPROPERTY(Config, EditAnywhere, Category = "Kiln") float KilnRange = 750.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Kiln") float KilnHalfAngle = 13.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Kiln") float KilnDamagePerSecond = 130.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Kiln") float KilnBurnPerSecond = 14.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Kiln") float KilnBurnTime = 3.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Kiln") float KilnHeatPerSecond = 22.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Kiln") float KilnCoolPerSecond = 12.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Kiln") float KilnVentPerSecond = 60.f;
-	/** An overheated Kiln stays locked until heat falls to this level. */
-	UPROPERTY(Config, EditAnywhere, Category = "Kiln") float KilnUnlockHeat = 25.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Scorcher") float ScorcherRange = 750.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Scorcher") float ScorcherHalfAngle = 13.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Scorcher") float ScorcherDamagePerSecond = 130.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Scorcher") float ScorcherBurnPerSecond = 14.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Scorcher") float ScorcherBurnTime = 3.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Scorcher") float ScorcherHeatPerSecond = 22.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Scorcher") float ScorcherCoolPerSecond = 40.f;
+	/** Heat starts to fall this long after the trigger is let go, so the wait always matches the burst. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scorcher") float ScorcherCoolDelay = 0.25f;
+	UPROPERTY(Config, EditAnywhere, Category = "Scorcher") float ScorcherVentPerSecond = 90.f;
+	/** An overheated Scorcher stays locked until heat falls to this level. */
+	UPROPERTY(Config, EditAnywhere, Category = "Scorcher") float ScorcherUnlockHeat = 25.f;
 
 	/** Seconds of flame carried outside. A working bunker tops it up. Venting never does. */
-	UPROPERTY(Config, EditAnywhere, Category = "Kiln") float KilnFuelSeconds = 24.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Scorcher") float ScorcherFuelSeconds = 24.f;
 
-	UPROPERTY(Config, EditAnywhere, Category = "Spindle") float WeldReach = 230.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Spindle") float WeldPerSecond = 10.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Spindle") float BraceTime = 0.8f;
-	UPROPERTY(Config, EditAnywhere, Category = "Spindle") float PlateLifetime = 10.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Patcher") float WeldReach = 230.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Patcher") float WeldPerSecond = 10.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Patcher") float BraceTime = 0.8f;
+	UPROPERTY(Config, EditAnywhere, Category = "Patcher") float PlateLifetime = 10.f;
+	/** Health per second given to a soldier, and how close to stand. */
+	UPROPERTY(Config, EditAnywhere, Category = "Patcher") float PatchPerSecond = 40.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Patcher") float PatchReach = 260.f;
+
+	// Grenades. Each kit has its own pouch, refilled slowly in a working bunker. They never hurt our own side.
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades") int32 RattlerGrenades = 2;
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades") int32 ScorcherGrenades = 6;
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades") float GrenadeRefill = 12.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades") float GrenadeRest = 0.9f;
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades") float GrenadeSpeed = 1900.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades") float GrenadeFuse = 1.7f;
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades") float GrenadeRadius = 430.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades") float GrenadeDamage = 150.f;
+	/** What a squad grenade does beside the player's own, and the seconds between two throws by one soldier. */
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades") float TrooperGrenade = 0.5f;
+	UPROPERTY(Config, EditAnywhere, Category = "Grenades") float TrooperGrenadeRest = 14.f;
 
 	/** Seconds inside a working bunker before health starts to return. Leaving resets it. Hits do not. */
 	UPROPERTY(Config, EditAnywhere, Category = "Bunker healing") float HealDelay = 2.f;
@@ -106,6 +129,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Targets") float SkirlHealth = 90.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Targets") float SkirlSpeed = 720.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Targets") float SpitterHealth = 130.f;
+	// How enemies go down. The rest of the time one of the quieter deaths is picked.
+	UPROPERTY(Config, EditAnywhere, Category = "Targets") float BurstChance = 0.12f;
+	UPROPERTY(Config, EditAnywhere, Category = "Targets") float BurstChanceBlast = 0.4f;
+	/** Seconds before another one may burst, so it stays a treat. */
+	UPROPERTY(Config, EditAnywhere, Category = "Targets") float BurstRest = 1.2f;
 	/** Pause underground between leaving the fight and breaking the crust again. */
 	UPROPERTY(Config, EditAnywhere, Category = "Targets") float TargetReturnTime = 3.5f;
 	/** Time from the first crack in the crust to standing clear of the burrow. */
@@ -178,7 +206,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Squad") float BarracksTime = 30.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Squad") float TrooperSpeed = 520.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Squad") float TrooperDamage = 8.f;
-	/** How much a squad Spindle does beside the player's own. */
+	/** How much a squad Patcher does beside the player's own. */
 	UPROPERTY(Config, EditAnywhere, Category = "Squad") float TrooperWeld = 0.35f;
 
 	// The night's work.

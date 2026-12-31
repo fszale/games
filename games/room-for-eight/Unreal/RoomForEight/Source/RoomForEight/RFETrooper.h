@@ -15,7 +15,7 @@ UENUM()
 enum class ERFEOrder : uint8 { Reed, Bell, Follow, Hold };
 
 /**
- * One of the squad. Holds a slit, guards outside when the bunker is full, repairs with a Spindle, and goes where the
+ * One of the squad. Holds a slit, guards outside when the bunker is full, repairs with a Patcher, and goes where the
  * player points. It has no collision, so it never blocks a doorway or a shot.
  */
 UCLASS(NotPlaceable)
@@ -34,6 +34,8 @@ public:
 	void Give(ERFEOrder InOrder, const FVector& Spot = FVector::ZeroVector);
 	void Hurt(float Damage, const FVector& From);
 	void Eject(const FVector& Feet);
+	/** Health back from a Patcher, up to full. */
+	void Patch(float Amount);
 	void Retire();
 
 	/** Stepped outside to clear a side wall. */
@@ -68,6 +70,8 @@ private:
 	void Fight(float DeltaSeconds);
 	bool Sorties(int32 Home, float DeltaSeconds);
 	bool Repair(float DeltaSeconds);
+	/** One grenade into a crowd, when there is one worth it. */
+	void Lob(float DeltaSeconds, const FVector& From);
 	void PoseBody(float DeltaSeconds);
 	void Lose();
 	FVector Muzzle() const;
@@ -83,11 +87,12 @@ private:
 	UPROPERTY(Transient) TObjectPtr<ARFETarget> Mark;
 	FRFELegs Limbs;
 	FString Name;
-	ERFEKit Kit = ERFEKit::Tine;
+	ERFEKit Kit = ERFEKit::Rattler;
 	ERFEOrder Order = ERFEOrder::Reed;
 	FVector Speed = FVector::ZeroVector, HoldAt = FVector::ZeroVector, WeldAt = FVector::ZeroVector, Around = FVector::ZeroVector;
 	FRFEField HoldField;
 	float Health = 0.f, Stride = 0.f, Run = 0.f, Down = -1.f, Look = 0.f, Rest = 1.f, Interval = 0.f, Aim = 0.f, AimPitch = 0.f, Lift = 0.f, Sheltered = 0.f, Flinch = 0.f, Puff = 0.f, Crowded = 0.f, Sortie = 0.f;
-	int32 Post = INDEX_NONE, Within = 0, Rounds = 0;
+	int32 Post = INDEX_NONE, Within = 0, Rounds = 0, Grenades = 0;
+	float LobRest = 0.f;
 	bool bIdle = true, bGuard = false, bWelding = false;
 };

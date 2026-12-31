@@ -104,6 +104,7 @@ FKey ARFESoldier::DefaultKey(ERFEAction Action)
 	case ERFEAction::OrderBell: return EKeys::Two;
 	case ERFEAction::OrderFollow: return EKeys::Three;
 	case ERFEAction::OrderHold: return EKeys::Four;
+	case ERFEAction::Grenade: return EKeys::G;
 	default: return EKeys::Invalid;
 	}
 }
@@ -112,7 +113,7 @@ const TCHAR* ARFESoldier::ActionName(ERFEAction Action)
 {
 	static const TCHAR* Names[] = { TEXT("Move forward"), TEXT("Move left"), TEXT("Move back"), TEXT("Move right"), TEXT("Sprint"), TEXT("Crouch or slide"),
 		TEXT("Jump"), TEXT("Vault"), TEXT("Peek"), TEXT("Fire"), TEXT("Aim, vent or brace"), TEXT("Reload or cool"), TEXT("Interact"),
-		TEXT("Pick a soldier"), TEXT("Send to Reed"), TEXT("Send to Bell"), TEXT("Follow me"), TEXT("Hold this spot") };
+		TEXT("Pick a soldier"), TEXT("Send to Reed"), TEXT("Send to Bell"), TEXT("Follow me"), TEXT("Hold this spot"), TEXT("Throw a grenade") };
 	static_assert(UE_ARRAY_COUNT(Names) == static_cast<int32>(ERFEAction::Count));
 	return Names[static_cast<int32>(Action)];
 }
@@ -194,6 +195,9 @@ void ARFESoldier::OnPressed(ERFEAction Action)
 	case ERFEAction::Reload:
 		Kit->Reload();
 		break;
+	case ERFEAction::Grenade:
+		Kit->Throw();
+		break;
 	case ERFEAction::Interact:
 		InteractTime = 0.f;
 		InteractHits = HitCount;
@@ -240,7 +244,7 @@ FVector2D ARFESoldier::MoveInput() const
 		(Held(ERFEAction::Right) ? 1.f : 0.f) - (Held(ERFEAction::Left) ? 1.f : 0.f));
 }
 
-bool ARFESoldier::IsAiming() const { return Kit->GetKind() == ERFEKit::Tine && Kit->WantsAim(); }
+bool ARFESoldier::IsAiming() const { return Kit->GetKind() == ERFEKit::Rattler && Kit->WantsAim(); }
 
 bool ARFESoldier::WantsPeek() const
 {
@@ -273,7 +277,9 @@ void ARFESoldier::PlaceEyes()
 	const URFETuning& T = URFETuning::Get();
 	const float Half = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
 	const float Rise = PeekAlpha * T.PeekRise;
-	Eyes->SetRelativeLocation(FVector(0, 0, EyeHeight + Rise - LandDip - Half));
+	// The head goes up on an arc and comes forward to the gap, so it reads as a lean and not a lift.
+	const float Lean = FMath::Sin(PeekAlpha * PI * 0.5f);
+	Eyes->SetRelativeLocation(FVector(T.PeekLean * Lean, 0, EyeHeight + Rise - LandDip - Half));
 	HeadHit->SetRelativeLocation(FVector(0, 0, EyeHeight + Rise - Half));
 	// The torso stays behind the sill. Peeking lifts only the head.
 	const float Top = FMath::Max(45.f, EyeHeight - T.HeadRadius - 2.f);
@@ -299,11 +305,19 @@ void ARFESoldier::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	Hurt = FMath::Max(0.f, Hurt - DeltaSeconds * 1.6f);
 	Shrug = FMath::Max(0.f, Shrug - DeltaSeconds * 2.5f);
+	for (int32 i = Blots.Num() - 1; i >= 0; --i) { if ((Blots[i].Age += DeltaSeconds) > 3.5f) { Blots.RemoveAt(i); } }
+	// A heartbeat that hurries as health runs out.
+	HeartIn -= DeltaSeconds;
+	if (!IsDown() && Health < LowHealth && HeartIn <= 0.f)
+	{
+		HeartIn = FMath::GetMappedRangeValueClamped(FVector2D(0, LowHealth), FVector2D(0.55f, 0.95f), Health);
+		ARFEFx::Play2D(this, TEXT("S_Heart"), 0.9f);
+	}
 	if (IsDown())
 	{
 		DownTime += DeltaSeconds;
 		EyeHeight = FMath::FInterpTo(EyeHeight, 28.f, DeltaSeconds, 7.f);
-		PeekAlpha = 0.f;
+		PeekAlpha = PeekPhase = 0.f;
 		PlaceEyes();
 		if (ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>())
 		{
@@ -544,13 +558,16 @@ void ARFESoldier::TickEyes(float DeltaSeconds)
 			Wanted = FMath::Clamp((Roof.Distance - 5.f) / T.PeekRise, 0.f, 1.f);
 		}
 	}
-	PeekAlpha = FMath::FInterpTo(PeekAlpha, Wanted, DeltaSeconds, T.EyeInterpSpeed);
-	if (FMath::IsNearlyEqual(PeekAlpha, Wanted, 0.004f)) { PeekAlpha = Wanted; }
+	const float Before = PeekPhase;
+	PeekPhase = FMath::FInterpConstantTo(PeekPhase, Wanted, DeltaSeconds, 1.f / FMath::Max(0.05f, Wanted > PeekPhase ? T.PeekTime : T.DuckTime));
+	if (Before <= 0.f && PeekPhase > 0.f) { ARFEFx::Play2D(this, TEXT("S_PeekUp"), 0.6f, FMath::FRandRange(0.95f, 1.05f)); }
+	else if (Before >= 0.95f && PeekPhase < 0.95f && Wanted <= 0.f) { ARFEFx::Play2D(this, TEXT("S_PeekDown"), 0.6f, FMath::FRandRange(0.95f, 1.05f)); }
+	PeekAlpha = PeekPhase * PeekPhase * (3.f - 2.f * PeekPhase);
 	PlaceEyes();
 
 	const URFEProfile& Profile = URFEProfile::Get();
 	const float Strafe = FVector::DotProduct(GetVelocity(), GetActorRightVector()) / T.SprintSpeed;
-	const float WantedRoll = (Strafe * 0.9f + (bSliding ? -3.f : 0.f) + (IsVaulting() ? 3.5f : 0.f)) * Profile.CameraMotion;
+	const float WantedRoll = (Strafe * 0.9f + (bSliding ? -3.f : 0.f) + (IsVaulting() ? 3.5f : 0.f) + T.PeekRoll * FMath::Sin(PeekPhase * PI) + T.PeekRoll * 0.35f * PeekAlpha) * Profile.CameraMotion;
 	Roll = FMath::FInterpTo(Roll, WantedRoll, DeltaSeconds, 9.f);
 	if (Controller)
 	{
@@ -697,6 +714,17 @@ void ARFESoldier::TakeSpike(float Damage, const FVector& From)
 	}
 }
 
+void ARFESoldier::Splash(const FLinearColor& Color, float Amount)
+{
+	const int32 Count = FMath::RoundToInt32(Amount * 9.f);
+	for (int32 i = 0; i < Count && Blots.Num() < 24; ++i)
+	{
+		// Mostly round the edges, where it does not hide the sight.
+		const float A = FMath::FRand() * 2.f * PI, R = FMath::FRandRange(0.27f, 0.62f);
+		Blots.Add({ FVector2D(0.5f + FMath::Cos(A) * R, 0.5f + FMath::Sin(A) * R * 0.85f), FMath::FRandRange(0.008f, 0.034f), -FMath::FRand() * 0.12f, FMath::FRand(), Color });
+	}
+}
+
 void ARFESoldier::Eject(const FVector& Where)
 {
 	StopSlide();
@@ -725,7 +753,8 @@ void ARFESoldier::ResetAt(const FTransform& Where)
 	ShelterTime = 0.f;
 	DownTime = -1.f;
 	EyeHeight = URFETuning::Get().StandEye;
-	PeekAlpha = 0.f;
+	PeekAlpha = PeekPhase = 0.f;
+	Blots.Reset();
 	bPeekToggled = false;
 	bExchanging = false;
 	KickPending = FVector2D::ZeroVector;

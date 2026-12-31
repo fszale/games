@@ -50,6 +50,8 @@ void ARFESelfTest::BeginPlay()
 		if (Group.IsEmpty() || Group == TEXT("Sites")) { AddSites(); }
 		if (Group.IsEmpty() || Group == TEXT("Squad")) { AddSquad(); }
 		if (Group.IsEmpty() || Group == TEXT("Hunters")) { AddHunters(); }
+		if (Group.IsEmpty() || Group == TEXT("Weapons")) { AddWeapons(); }
+		if (Group.IsEmpty() || Group == TEXT("Feel")) { AddFeel(); }
 		// A whole siege takes six minutes of game time.
 		if (Group == TEXT("Night")) { AddNight(); }
 		// Needs sound switched on, so only on request.
@@ -460,7 +462,7 @@ void ARFESelfTest::AddCombat()
 		return T < 2.5f ? EResult::Running : Expect(Me->GetHealth() == 100.f, FString::Printf(TEXT("health %.0f, ducked as it fired"), Me->GetHealth()));
 	});
 
-	Check(TEXT("Tine hits what the sight covers through the slit"), [this](float T)
+	Check(TEXT("Rattler hits what the sight covers through the slit"), [this](float T)
 	{
 		ARFESkirl* Target = Map->Skirls[1];
 		if (T == 0.f) { Place(Map->Reed() + FVector(205, -90, 0), 0); Press(EKeys::V); Press(EKeys::RightMouseButton); }
@@ -469,7 +471,7 @@ void ARFESelfTest::AddCombat()
 		if (Phase == 1 && Me->Kit->ShotsFired > B) { Release(EKeys::LeftMouseButton); Phase = 2; C = Target->GetHealth(); }
 		if (T == 0.f) { B = Me->Kit->ShotsFired; }
 		if (Phase < 2) { return EResult::Running; }
-		return Expect(FMath::IsNearlyEqual(A - C, URFETuning::Get().TineDamage, 0.1f), FString::Printf(TEXT("30 m, %.0f damage"), A - C));
+		return Expect(FMath::IsNearlyEqual(A - C, URFETuning::Get().RattlerDamage, 0.1f), FString::Printf(TEXT("30 m, %.0f damage"), A - C));
 	}, 4.f);
 
 	Check(TEXT("Hinge takes triple damage"), [this](float T)
@@ -480,7 +482,7 @@ void ARFESelfTest::AddCombat()
 		if (Phase == 0 && T > 0.5f) { A = Target->GetHealth(); Press(EKeys::LeftMouseButton); Phase = 1; }
 		if (Phase == 1 && Me->Kit->ShotsFired > B) { Release(EKeys::LeftMouseButton); C = A - Target->GetHealth(); Phase = 2; }
 		if (Phase < 2) { return EResult::Running; }
-		return Expect(FMath::IsNearlyEqual(C, URFETuning::Get().TineDamage * URFETuning::Get().HingeMultiplier, 0.1f), FString::Printf(TEXT("%.0f damage"), C));
+		return Expect(FMath::IsNearlyEqual(C, URFETuning::Get().RattlerDamage * URFETuning::Get().HingeMultiplier, 0.1f), FString::Printf(TEXT("%.0f damage"), C));
 	}, 4.f);
 
 	Check(TEXT("Recoil climbs, then settles near the aim point"), [this](float T)
@@ -519,7 +521,7 @@ void ARFESelfTest::AddCombat()
 	});
 }
 
-// Kiln, Spindle, racks, pause
+// Scorcher, Patcher, racks, pause
 
 void ARFESelfTest::AddTools()
 {
@@ -530,7 +532,7 @@ void ARFESelfTest::AddTools()
 		if (T == 0.f) { Place(Map->Reed() + FVector(-140, -185, 0), 180); }
 		LookAt(RackSpot(-185));
 		if (Phase == 0 && T > 0.3f) { Press(EKeys::E); Phase = 1; A = T; }
-		if (Phase == 1 && Me->Kit->GetKind() == ERFEKit::Kiln) { return Expect(FMath::IsNearlyEqual(T - A, 3.f, 0.08f), FString::Printf(TEXT("Kiln after %.2f s"), T - A)); }
+		if (Phase == 1 && Me->Kit->GetKind() == ERFEKit::Scorcher) { return Expect(FMath::IsNearlyEqual(T - A, 3.f, 0.08f), FString::Printf(TEXT("Scorcher after %.2f s"), T - A)); }
 		return EResult::Running;
 	}, 5.f);
 
@@ -545,12 +547,12 @@ void ARFESelfTest::AddTools()
 		{
 			Me->TakeSpike(50.f, From);
 			A = Me->GetHealth();
-			Mark.X = Me->Kit->GetKind() == ERFEKit::Tine && Me->IsExchanging() ? 1.f : 0.f;
+			Mark.X = Me->Kit->GetKind() == ERFEKit::Rattler && Me->IsExchanging() ? 1.f : 0.f;
 			Press(EKeys::W);
 			Mark.Y = Me->SpeedXY();
 			Phase = 2;
 		}
-		else if (Phase == 2 && Me->Kit->GetKind() == ERFEKit::Kiln)
+		else if (Phase == 2 && Me->Kit->GetKind() == ERFEKit::Scorcher)
 		{
 			Release(EKeys::W);
 			const bool bEnded = !Me->IsExchanging();
@@ -582,7 +584,7 @@ void ARFESelfTest::AddTools()
 			Look(0, 0);
 			if (T < B + 0.1f) { return EResult::Running; }
 			Me->TakeSpike(10.f, From);
-			return Expect(A == 1.f && C == 90.f && Mark.X == 1.f && Me->GetHealth() == 80.f && Me->Kit->GetKind() == ERFEKit::Tine, FString::Printf(TEXT("hit after release left %.0f, hit after looking away left %.0f"), C, Me->GetHealth()));
+			return Expect(A == 1.f && C == 90.f && Mark.X == 1.f && Me->GetHealth() == 80.f && Me->Kit->GetKind() == ERFEKit::Rattler, FString::Printf(TEXT("hit after release left %.0f, hit after looking away left %.0f"), C, Me->GetHealth()));
 		}
 		return EResult::Running;
 	}, 6.f);
@@ -606,14 +608,14 @@ void ARFESelfTest::AddTools()
 		if (Phase == 4 && T > B + 3.5f)
 		{
 			Map->SetWorking(-1, true);
-			return Expect(A == 90.f && C == 1.f && Mark.X == 90.f && Me->Kit->GetKind() == ERFEKit::Tine, FString::Printf(TEXT("hit at the matching rack left %.0f, hit after the collapse left %.0f, still the Tine"), A, Mark.X));
+			return Expect(A == 90.f && C == 1.f && Mark.X == 90.f && Me->Kit->GetKind() == ERFEKit::Rattler, FString::Printf(TEXT("hit at the matching rack left %.0f, hit after the collapse left %.0f, still the Rattler"), A, Mark.X));
 		}
 		return EResult::Running;
 	}, 9.f);
 
 	Check(TEXT("Welding a breach gives no protection"), [this](float T)
 	{
-		if (T == 0.f) { StopHealing(); Me->Kit->Equip(ERFEKit::Spindle); Place(Map->Reed() + FVector(170, 240, 0), 0); }
+		if (T == 0.f) { StopHealing(); Me->Kit->Equip(ERFEKit::Patcher); Place(Map->Reed() + FVector(170, 240, 0), 0); }
 		LookAt(Map->Seams[0]->GetActorLocation());
 		if (T > 0.5f) { Press(EKeys::LeftMouseButton); }
 		if (T < 1.2f) { return EResult::Running; }
@@ -622,11 +624,11 @@ void ARFESelfTest::AddTools()
 		return Expect(A == 1.f && Me->GetHealth() == 90.f, FString::Printf(TEXT("health %.0f"), Me->GetHealth()));
 	});
 
-	Check(TEXT("Kiln burns at 5 m, not at 10 m or through a wall"), [this](float T)
+	Check(TEXT("Scorcher burns at 5 m, not at 10 m or through a wall"), [this](float T)
 	{
 		ARFESkirl* Target = Map->Skirls[0];
 		const FVector At = Target->GetActorLocation();
-		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Kiln); Place(At + FVector(-1000, 0, 0), 0); }
+		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Scorcher); Place(At + FVector(-1000, 0, 0), 0); }
 		if (Phase == 0) { LookAt(Target->Center()); if (T > 0.5f) { Press(EKeys::LeftMouseButton); } if (T > 1.f) { A = Target->GetHealth(); Phase = 1; Release(EKeys::LeftMouseButton); Me->SetActorLocation(At + FVector(-500, 0, 95)); } }
 		else if (Phase == 1 && T > 1.2f) { LookAt(Target->Center()); Press(EKeys::LeftMouseButton); if (T > 1.6f) { B = Target->GetHealth(); Phase = 2; Release(EKeys::LeftMouseButton); } }
 		else if (Phase == 2)
@@ -653,9 +655,9 @@ void ARFESelfTest::AddTools()
 		return EResult::Running;
 	}, 5.f);
 
-	Check(TEXT("Kiln overheats, locks, and vents early"), [this](float T)
+	Check(TEXT("Scorcher overheats, locks, and vents early"), [this](float T)
 	{
-		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Kiln); Place(Map->Reed() + FVector(-600, -900, 0), 180); }
+		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Scorcher); Place(Map->Reed() + FVector(-600, -900, 0), 180); }
 		if (Phase == 0 && T > 0.5f) { Press(EKeys::LeftMouseButton); Phase = 1; A = T; }
 		if (Phase == 1 && Me->Kit->IsOverheated()) { B = T - A; Phase = 2; A = T; }
 		if (Phase == 2 && T > A + 0.5f) { C = Me->Kit->IsBusy() ? 1.f : 0.f; Release(EKeys::LeftMouseButton); Press(EKeys::RightMouseButton); Phase = 3; A = T; }
@@ -666,10 +668,10 @@ void ARFESelfTest::AddTools()
 		return EResult::Running;
 	}, 9.f);
 
-	Check(TEXT("Spindle seals the breach at ten points a second"), [this](float T)
+	Check(TEXT("Patcher seals the breach at ten points a second"), [this](float T)
 	{
 		ARFESeam* Seam = Map->Seams[0];
-		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Spindle); Place(Map->Reed() + FVector(170, 240, 0), 0); B = Seam->GetIntegrity(); }
+		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Patcher); Place(Map->Reed() + FVector(170, 240, 0), 0); B = Seam->GetIntegrity(); }
 		LookAt(Seam->GetActorLocation());
 		if (Phase == 0 && T > 0.6f) { Press(EKeys::LeftMouseButton); Press(EKeys::D); Phase = 1; A = T; }
 		if (Phase == 1 && T > A + 0.4f && T < A + 0.6f) { C = FMath::Max(C, Me->SpeedXY()); }
@@ -683,7 +685,7 @@ void ARFESelfTest::AddTools()
 	{
 		ARFESeam* Seam = Map->Seams[0];
 		const FVector Inside = Seam->GetActorLocation() + FVector(-120, 0, 0), Outside = Seam->GetActorLocation() + FVector(200, 0, 0);
-		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Spindle); Place(Map->Reed() + FVector(150, 240, 0), 0); A = Clear(Outside, Inside); }
+		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Patcher); Place(Map->Reed() + FVector(150, 240, 0), 0); A = Clear(Outside, Inside); }
 		LookAt(Seam->GetActorLocation());
 		if (Phase == 0 && T > 0.6f) { Press(EKeys::RightMouseButton); Phase = 1; }
 		if (Phase == 1 && Seam->HasPlate()) { B = Clear(Outside, Inside) ? 0.f : 1.f; C = T; Phase = 2; Release(EKeys::RightMouseButton); }
@@ -805,8 +807,8 @@ void ARFESelfTest::AddSorties()
 		{
 			// Neither the trigger, a swap in the field nor new targets bring anything back.
 			Press(EKeys::LeftMouseButton);
-			Me->Kit->Equip(ERFEKit::Kiln);
-			Me->Kit->Equip(ERFEKit::Tine);
+			Me->Kit->Equip(ERFEKit::Scorcher);
+			Me->Kit->Equip(ERFEKit::Rattler);
 			for (ARFESkirl* S : Map->Skirls) { S->Restart(); }
 			Phase = 2;
 		}
@@ -853,14 +855,14 @@ void ARFESelfTest::AddSorties()
 		return Expect(A == -1.f && B > 285.f && Me->GetShelter() == 0, FString::Printf(TEXT("muzzle at x %.0f past the wall: supplied. Muzzle pointing in from outside: not"), B));
 	});
 
-	Check(TEXT("Kiln fuel: finite outside, venting refunds nothing, heat crosses the door"), [this](float T)
+	Check(TEXT("Scorcher fuel: finite outside, venting refunds nothing, heat crosses the door"), [this](float T)
 	{
 		const float Fuel = Me->Kit->GetFuel();
-		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Kiln); Place(Map->Reed() + FVector(-420, 0, 0), 180); }
+		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Scorcher); Place(Map->Reed() + FVector(-420, 0, 0), 180); }
 		if (Phase == 0 && T > 0.5f) { Press(EKeys::LeftMouseButton); Phase = 1; A = T; }
 		if (Phase == 1 && T > A + 3.f) { Release(EKeys::LeftMouseButton); Phase = 2; return EResult::Running; }
 		if (Phase == 2) { B = Me->Kit->GetFuel(); Press(EKeys::RightMouseButton); Phase = 3; A = T; return EResult::Running; }
-		if (Phase == 3 && T > A + 0.5f)
+		if (Phase == 3 && T > A + 0.15f)
 		{
 			Release(EKeys::RightMouseButton);
 			C = Me->Kit->GetFuel();
@@ -873,18 +875,18 @@ void ARFESelfTest::AddSorties()
 		if (Phase == 4)
 		{
 			if (!Me->Kit->IsSupplied()) { Mark.X = Me->Kit->GetHeat(); return EResult::Running; }
-			return Expect(FMath::IsNearlyEqual(B, 1.f - 3.f / URFETuning::Get().KilnFuelSeconds, 0.01f) && C == B && Fuel == 1.f && FMath::Abs(Mark.X - Me->Kit->GetHeat()) < 3.f && Mark.X > 5.f,
+			return Expect(FMath::IsNearlyEqual(B, 1.f - 3.f / URFETuning::Get().ScorcherFuelSeconds, 0.01f) && C == B && Fuel == 1.f && FMath::Abs(Mark.X - Me->Kit->GetHeat()) < 3.f && Mark.X > 5.f,
 				FString::Printf(TEXT("3 s of flame left %.0f%% fuel, venting left %.0f%%, the door refilled to %.0f%% with heat %.0f before and %.0f after"), B * 100, C * 100, Fuel * 100, Mark.X, Me->Kit->GetHeat()));
 		}
 		return EResult::Running;
 	}, 10.f);
 
-	Check(TEXT("Kiln runs dry after its fuel, not before"), [this](float T)
+	Check(TEXT("Scorcher runs dry after its fuel, not before"), [this](float T)
 	{
-		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Kiln); Place(Map->Reed() + FVector(-600, -900, 0), 180); A = 0.f; }
+		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Scorcher); Place(Map->Reed() + FVector(-600, -900, 0), 180); A = 0.f; }
 		if (T < 0.5f) { return EResult::Running; }
 		// Two seconds of flame, then vent back to cold.
-		if (Me->Kit->IsSpent()) { return Expect(FMath::IsNearlyEqual(A, URFETuning::Get().KilnFuelSeconds, 0.6f), FString::Printf(TEXT("%.1f s of flame in total"), A)); }
+		if (Me->Kit->IsSpent()) { return Expect(FMath::IsNearlyEqual(A, URFETuning::Get().ScorcherFuelSeconds, 0.6f), FString::Printf(TEXT("%.1f s of flame in total"), A)); }
 		if (Phase == 0) { Press(EKeys::LeftMouseButton); if (B > 0.f) { A += T - B; } B = T; if (Me->Kit->GetHeat() > 60.f) { Release(EKeys::LeftMouseButton); Press(EKeys::RightMouseButton); Phase = 1; } }
 		else if (Me->Kit->GetHeat() < 5.f) { Release(EKeys::RightMouseButton); Phase = 0; B = 0.f; }
 		return EResult::Running;
@@ -1280,9 +1282,9 @@ void ARFESelfTest::AddShots()
 	Shot(TEXT("03_slit_firing"), [this]() { Look(4, -1.2f); Press(EKeys::LeftMouseButton); }, 0.35f);
 	Shot(TEXT("04_slit_aimed"), [this]() { ReleaseAll(); Press(EKeys::V); Press(EKeys::RightMouseButton); LookAt(Map->Skirls[1]->Center() + FVector(0, 0, 20)); }, 0.8f);
 	Shot(TEXT("05_racks"), [this]() { ReleaseAll(); Place(Map->Reed() + FVector(150, -40, 0), 180); }, 0.8f);
-	Shot(TEXT("06_kiln"), [this]() { ReleaseAll(); Me->Kit->Equip(ERFEKit::Kiln); Place(Map->Reed() + FVector(1250, -900, 0), 40); LookAt(Map->Skirls[0]->Center()); Press(EKeys::LeftMouseButton); }, 1.3f);
-	Shot(TEXT("07_spindle"), [this]() { ReleaseAll(); Me->Kit->Equip(ERFEKit::Spindle); Place(Map->Reed() + FVector(440, 300, 0), 200); LookAt(Map->Seams[0]->GetActorLocation()); Press(EKeys::LeftMouseButton); }, 2.6f);
-	Shot(TEXT("08_causeway"), [this]() { ReleaseAll(); Me->Kit->Equip(ERFEKit::Tine); Place(FVector(-180, -1100, Map->DeckHeight), 82); }, 1.f);
+	Shot(TEXT("06_kiln"), [this]() { ReleaseAll(); Me->Kit->Equip(ERFEKit::Scorcher); Place(Map->Reed() + FVector(1250, -900, 0), 40); LookAt(Map->Skirls[0]->Center()); Press(EKeys::LeftMouseButton); }, 1.3f);
+	Shot(TEXT("07_spindle"), [this]() { ReleaseAll(); Me->Kit->Equip(ERFEKit::Patcher); Place(Map->Reed() + FVector(440, 300, 0), 200); LookAt(Map->Seams[0]->GetActorLocation()); Press(EKeys::LeftMouseButton); }, 2.6f);
+	Shot(TEXT("08_causeway"), [this]() { ReleaseAll(); Me->Kit->Equip(ERFEKit::Rattler); Place(FVector(-180, -1100, Map->DeckHeight), 82); }, 1.f);
 	Shot(TEXT("09_trench"), [this]() { Place(FVector(-Map->TrenchSouth, -1300, -240), 90); }, 1.f);
 	Shot(TEXT("10_bell_bend"), [this]() { Place(Map->Bell() + FVector(420, 100, 0), 48); }, 1.f);
 	Shot(TEXT("11_sortie"), [this]() { Place(Map->Reed() + FVector(1130, -120, 0), 0); Press(EKeys::LeftControl); Press(EKeys::V); }, 1.f);

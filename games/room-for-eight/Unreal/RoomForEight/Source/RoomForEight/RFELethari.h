@@ -18,6 +18,8 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual float BurnScale() const override { return 0.6f; }
 protected:
+	virtual bool IsMetal() const override { return true; }
+	virtual bool CanTumble() const override { return !Flies(); }
 	virtual float PlateMax() const PURE_VIRTUAL(ARFEMachine::PlateMax, return 1.f;);
 	virtual void OnArrived() override;
 	virtual float Absorb(float Damage, bool bHinge) override;
