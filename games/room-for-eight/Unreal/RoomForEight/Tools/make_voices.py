@@ -3,6 +3,8 @@
 python make_voices.py          the table, and any sound that is missing or whose words changed
 python make_voices.py table    only the table
 
+Needs: pip install kokoro-onnx scipy, best in an environment of its own.
+
 The sounds come from Kokoro-82M (Apache 2.0) through kokoro-onnx, run on this computer. Put kokoro-v1.0.onnx and voices-v1.0.bin
 in the folder named by RFE_VOICE_MODEL, or in Saved/VoiceModel. Without them the game still shows every line as a caption.
 """
@@ -14,8 +16,10 @@ OUT = PROJECT / "Saved" / "GeneratedVoice"
 TABLE = PROJECT / "Source" / "RoomForEight" / "RFEVoiceLines.inl"
 MODEL = pathlib.Path(os.environ.get("RFE_VOICE_MODEL", PROJECT / "Saved" / "VoiceModel"))
 # Voice, speed, and a small pitch change in semitones so nobody sounds like the stock voice.
-CAST = {"C": ("bf_emma", 1.04, 0.0), "1": ("am_fenrir", 1.12, -1.0), "2": ("af_bella", 1.12, 0.3), "3": ("bm_george", 1.08, -0.6),
-        "4": ("am_puck", 1.14, 0.8), "5": ("af_kore", 1.10, -0.5), "6": ("bm_fable", 1.10, 0.0)}
+CAST = {"C": ("bf_emma", 1.04, 0.0), "1": ("am_fenrir", 1.12, -1.0), "2": ("af_bella", 1.02, 0.3), "3": ("bm_george", 1.08, -0.6),
+        "4": ("am_puck", 1.02, 0.8), "5": ("af_kore", 1.10, -0.5), "6": ("bm_fable", 1.30, 0.0)}
+# Cries the model would read as words or spell out, in its own sound alphabet.
+CRIES = {"Ow!": "ˈaʊ!", "Agh!": "ˈæɑː!", "Ngh!": "ˈʌŋ!", "Aaagh!": "ˈæːɑːː!", "No, no, aah!": "nˈoʊ, nˈoʊ, ˈæːɑː!"}
 SHOUTED = {"Pain", "Dying"}
 
 
@@ -70,8 +74,8 @@ def treat(x, rate, semitones, shouted, control):
         x = np.tanh(x * 2.2) * 0.9
         x = sosfilt(butter(2, [140, 6500], "band", fs=rate, output="sos"), x)
     else:
-        x = sosfilt(butter(3, [260, 3900 if control else 4600], "band", fs=rate, output="sos"), x)
-        x = np.tanh(x * (2.4 if control else 1.9))
+        x = sosfilt(butter(3, [190, 4600 if control else 5600], "band", fs=rate, output="sos"), x)
+        x = np.tanh(x * (1.7 if control else 1.35))
         rng = np.random.default_rng(len(x))
         x = x + 0.006 * sosfilt(butter(2, [900, 4000], "band", fs=rate, output="sos"), rng.normal(size=len(x)))
     n = int(0.008 * rate)
@@ -101,10 +105,10 @@ def main():
     for name, who, l in want:
         voice, speed, pitch = CAST[who]
         shouted = l["when"] in SHOUTED
-        key = hashlib.sha1(repr((voice, speed, pitch, l["words"], shouted, 1)).encode()).hexdigest()
+        key = hashlib.sha1(repr((voice, speed, pitch, l["words"], shouted, CRIES.get(l["words"]), 3)).encode()).hexdigest()
         if made.get(name) == key and (OUT / (name + ".wav")).exists():
             continue
-        x, rate = speech.create(l["words"], voice=voice, speed=speed, lang="en-gb" if voice[0] == "b" else "en-us")
+        x, rate = speech.create(CRIES.get(l["words"], l["words"]), voice=voice, speed=speed, lang="en-gb" if voice[0] == "b" else "en-us", is_phonemes=l["words"] in CRIES, sentence_pause=0.16)
         x = treat(x, rate, pitch, shouted, who == "C")
         with wave.open(str(OUT / (name + ".wav")), "wb") as f:
             f.setnchannels(1)

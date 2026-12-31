@@ -55,7 +55,13 @@ python Tools\make_art.py
 
 ## The radio lines
 
-`Tools/voice_lines.tsv` holds every line with its speaker, trigger and, for jokes about current events, the source, the day it was checked and the day it expires. Edit it, run `python Tools\make_voices.py`, and build. The same script records the lines when it finds a speech model in `Saved/VoiceModel`. Without recordings the game shows captions.
+`Tools/voice_lines.tsv` holds every line with its speaker, trigger and, for jokes about current events, the source, the day it was checked and the day it expires. Edit it, run `python Tools\make_voices.py`, and build. The same script records the lines on your own computer with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), a speech model under the Apache 2.0 license. The finished clips are already in `Content/Audio/Voice`, so you only need this to change a line:
+
+1. Put `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the [kokoro-onnx releases](https://github.com/thewh1teagle/kokoro-onnx/releases) in `Saved/VoiceModel`.
+2. Run `pip install kokoro-onnx scipy`, best in an environment of its own, then `python Tools\make_voices.py`. Only new and changed lines are recorded.
+3. Run `Tools/make_content.py` in the engine with the environment variable `RFE_PARTS` set to `voices`.
+
+A line without a clip still shows its caption.
 
 ## Checks
 
@@ -71,6 +77,6 @@ Select-String -Path Saved\Logs\Test.log -Pattern "RFETEST"
 ## Not in this build
 
 - Going down in a siege puts you back at a standing bunker after four seconds. Teammate takeover, carrying the wounded and the medic are out.
-- Voices are captions until the lines are recorded. The chants in the score are synthetic stand-ins for a recorded group.
+- The squad's voices are generated speech. Recorded actors may replace them later. The chants in the score are synthetic stand-ins for a recorded group.
 - Fallen soldiers are gone and the barracks replace them.
 - Practice Skirls on the practice lane follow fixed routes and do no damage.

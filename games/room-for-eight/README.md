@@ -25,9 +25,9 @@ Hold two bunkers for six minutes. Eight kinds of enemy hunt you, a squad runs in
 | ![The radio list with every soldier by name](screenshots/radio.jpg) | ![A training lesson on patching a hurt soldier](screenshots/training.jpg) |
 | Call anyone by name on the radio, or everyone at once. | Ten short lessons for new players. Skip any of them. |
 
-All of these are taken in the running game. The squad warns, jokes and complains over the radio, in captions for now. The score changes with the fight: seven loops play in step and join or leave as enemies arrive.
+All of these are taken in the running game. The squad warns, jokes and complains out loud over the radio. The score changes with the fight: seven loops play in step and join or leave as enemies arrive.
 
-**Coming next:** recorded voices for the 158 radio lines, and whatever the next playtest turns up. The two other planets come after that. [What changed in this build](playtest-03.md).
+**Coming next:** whatever the next playtest turns up. The two other planets come after that. [What changed in this build](playtest-03.md).
 
 ## The world
 

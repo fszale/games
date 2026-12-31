@@ -44,12 +44,12 @@ A script played whole six-minute sieges. It stands at Reed's slit, peeks, and fi
 
 | Simulated sieges | Easy | Medium | Hard |
 | --- | --- | --- | --- |
-| Scripted player at Reed: held | **4 of 4** | **6 of 6** | **4 of 7** |
+| Scripted player at Reed: held | **4 of 4** | **12 of 13** | **4 of 7** |
 | The same with a cannon from 2:42, never repaired | **3 of 3** | **6 of 6** | **5 of 5** |
-| Enemies broken by that player, no cannon | 51 to 60 | 59 to 67 | 63 to 74 |
+| Enemies broken by that player, no cannon | 51 to 60 | 58 to 75 | 63 to 74 |
 | Nobody at the controls: held | 0 of 2 | 0 of 7 | 0 of 1 |
 
-Easy and Medium forgive a player who only shoots. Hard is close to a coin toss without repairs, shields or orders, and those are the tools meant to tip it. Every loss with the scripted player came at 6:00 with both bunkers down. With nobody at the controls, sieges ended between 2:07 and 5:28.
+Easy forgives a player who only shoots. Medium nearly always does. Hard is close to a coin toss without repairs, shields or orders, and those are the tools meant to tip it. Every loss with the scripted player came at 6:00 with both bunkers down. With nobody at the controls, sieges ended between 2:07 and 5:28.
 
 The squad now throws grenades and Medium got a little easier for it. If it feels too easy in play, soldier grenades are the first thing to turn down.
 
@@ -284,7 +284,7 @@ From 25 health to full takes 14.9 seconds in all. A scratch costs almost nothing
 | Chance to hit | 62% within 6 m, falling to 20% at 60 m |
 | Firing | Bursts of 4 with a pause of 0.9 to 1.8 s |
 | Repair | 35% of your speed |
-| Warnings, answers and jokes | 158 lines. Nobody repeats one within two minutes |
+| Warnings, answers and jokes | 158 lines in 428 recordings. Nobody repeats one within two minutes |
 
 Up close a rifle soldier does roughly 14 damage a second. Your own rifle does about 165 with reloads, before counting weak points. Seven soldiers hold a wall for a while. You break the attack.
 

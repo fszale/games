@@ -97,4 +97,6 @@ After the first wave, three spots light up: in front of Reed, in front of Bell a
 
 Four soldiers start in each bunker, counting you. Another leaves the barracks every 30 seconds and has to run to the line. Look at one, press **T**, then a number. For anyone further away, press **Q** for the radio: the list shows each soldier's kit, place and health, and groups such as everyone at Reed. The fight goes on while it is open. Soldiers with a Patcher repair on their own, and riflemen step out to clear a wall the slits cannot reach. They hold a wall for a while. They do not win the siege without you.
 
+The squad talks over the radio: warnings, answers to your orders, and jokes when it is quiet. Every radio line has a caption. Voice volume and an off switch for the jokes are under **Controls and settings**, where you can also pick which of six voices is yours when you get hurt.
+
 The **radar** covers 40 m. Red dots walk, red triangles fly, blue squares are your squad and white outlines are the bunkers.

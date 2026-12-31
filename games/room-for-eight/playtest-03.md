@@ -4,7 +4,7 @@
 
 The first full siege has been played. This page holds the decisions that came out of it and **overrides older pages where they differ**. Values marked *trial* are starting points to tune.
 
-**All of it is in the current build, except recorded voices.** The radio lines are written and appear as captions. [The numbers today](balance.md) lists every value.
+**All of it is in the current build.** [The numbers today](balance.md) lists every value.
 
 ## 1 · Names
 
