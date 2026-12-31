@@ -4,11 +4,11 @@ A collection of games that anyone will be able to play for free. Each game gets 
 
 ## First on the line
 
-[![First-person view from the high road, rifle firing at a pack of coral-sailed creatures crossing the salt](games/room-for-eight/screenshots/high-road.jpg)](games/room-for-eight/README.md)
+[![First-person view from the high road, rifle firing at coral-sailed creatures in heavy rain](games/room-for-eight/screenshots/high-road.jpg)](games/room-for-eight/README.md)
 
 **[Room for Eight](games/room-for-eight/README.md)** · First-person bunker defense · Playable from source on Windows
 
-The quartermaster swears the bunker sleeps eight. Nobody asked about elbows. Hold two bunkers for six minutes against two enemy civilizations, with a squad that arrives on foot, takes orders by radio and never stops talking.
+The quartermaster swears the bunker sleeps eight. Nobody asked about elbows. Hold two bunkers in the mud for about twelve minutes against two enemy civilizations and one very large appetite, with a squad that arrives on foot, takes orders by radio and never stops talking.
 
 | | |
 | --- | --- |

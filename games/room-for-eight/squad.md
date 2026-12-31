@@ -2,7 +2,7 @@
 
 # From the barracks to the breach
 
-> **Changed after the first siege.** The kits are now the Rattler, Scorcher and Patcher, each with its own suit. The medic, the clinic, dragging casualties and switching bodies are out. The Patcher heals soldiers on the spot. See [what changed](playtest-03.md).
+> **Changed after the first siege.** The kits are now the Rattler, Scorcher and Patcher, each with its own suit. The medic, the clinic, dragging casualties and switching bodies are out. The Patcher heals soldiers on the spot. See [what changed](playtest-03.md). The squad can also be [trained during a level](playtest-04.md#5--upgrades).
 
 ## Teach the job by doing it
 

@@ -2,7 +2,7 @@
 
 # Controls and squad radio
 
-> **Changed after the first siege.** Taking over a teammate, the clinic and the Longbell request are out. Grenades, a manual reload setting and hints are in. See [what changed](playtest-03.md).
+> **Changed after the first siege.** Taking over a teammate, the clinic and the Longbell request are out. Grenades, a manual reload setting and hints are in. See [what changed](playtest-03.md) and [what came after](playtest-04.md).
 
 Play solo in first person. The [squad](squad.md) covers lanes, volunteers for repairs and evacuates casualties autonomously. Use the radio to change priorities while looking through your soldier's eyes. The [aerial illustration](field-guide.md#03-crossing) is an observer reference only. There is no overhead command camera.
 
@@ -42,9 +42,11 @@ Radio navigation consumes its inputs while open. Confirming an order cannot fire
 
 Point at a soldier and press T. Their name appears with 1 Go to Reed, 2 Go to Bell, 3 Follow me, 4 Hold this spot and, once one is built, 5 Outpost.
 
-Press Q for the radio. It lists groups first (everyone, all at Reed, all at Bell, all Patchers), then every soldier with kit, place and health. The mouse wheel moves through the list and the same five numbers give the order. The game keeps running, firing still works, and the list closes with Q or after nine quiet seconds. All of these are rows on the Controls page like every other action. The taps, holds and commands below are the older plan.
+Press Q for the radio. It lists groups first (everyone, all at Reed, all at Bell, all Patchers), then every soldier with kit, place and health. After them come squad training, when an upgrade is ready, and **Fire a flare**. The mouse wheel moves through the list, which wraps around, and the same five numbers give the order. For training and flares, any of those numbers confirms. The game keeps running, firing still works, and the list closes with Q or after nine quiet seconds. All of these are rows on the Controls page like every other action. The taps, holds and commands below are the older plan.
 
 A round radar in the top right covers 40 m and turns with the player. Red dots walk, red triangles fly, blue squares are teammates and white outlines are bunkers, which flash when attacked. A bunker out of range gets an arrow and a name on the rim.
+
+Press E at the front wall of an outpost to take its machine gun and E again to leave it. The gun turns up to its stops, and fire works as with a rifle.
 
 ## Call for help
 

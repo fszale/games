@@ -2,6 +2,8 @@
 
 # First mission · The Singing Cut
 
+> **Changed in the fifth iteration.** The level now runs for about twelve minutes and ends when the boss falls, not at a deadline. The clock, wave table and structure values below are the older plan. See [the level today](balance.md#the-level) and [what changed](playtest-04.md).
+
 On Ossa Vale, hold the crossing until the evacuation lift locks at **06:00**. One working dampener at the deadline is enough. The last sound of a successful run is the sudden silence of the ground beneath your boots.
 
 ## Lay of the land
@@ -19,7 +21,7 @@ The current build starts with both bunkers already standing. Later, start with a
 
 ## Difficulty
 
-Choose before deployment. All quantities and timings are provisional. The six-minute lift, shield objectives, healing, reinforcement checks, footprint clearance and emergency clock stay the same across difficulties. The pauses below are design targets. [The numbers](balance.md#room-to-breathe) list the pauses in the current build.
+Choose before deployment. All quantities and timings are provisional. The six-minute lift, shield objectives, healing, reinforcement checks, footprint clearance and emergency clock stay the same across difficulties. The pauses below are design targets. [The numbers](balance.md#tension-and-relief) list the pauses in the current build.
 
 | Setting | Skirls per scheduled pack | Target pause with no new spawns |
 | --- | --- | --- |

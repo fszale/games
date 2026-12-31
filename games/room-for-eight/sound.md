@@ -2,7 +2,7 @@
 
 # Voices on the line
 
-> **Changed after the first siege.** Generated voices come first, with recorded actors later. Rescue memories become thanks for being patched up. See [voices, radio and training](playtest-03.md#6--voices-radio-and-training).
+> **Changed after the first siege.** Generated voices come first, with recorded actors later. Rescue memories become thanks for being patched up. See [voices, radio and training](playtest-03.md#6--voices-radio-and-training). In the current build soldiers also talk to each other while they fight and run, and much more in the pauses.
 
 Give each soldier a voice the player can recognize through a closed door. The ideas below describe future writing, original music and sound design. The first playable can test timing with temporary cues.
 
@@ -35,6 +35,8 @@ Build an original score from Nordic-inspired group chants, heavy drums and a Eur
 | Both civilizations | Drums, chants and march together | Which side the shot came from |
 | Both sites down | Strip the voices away and thin the rhythm immediately | Countdown, contested footprint and restart |
 | Lift secured | Resolve the group response, then cut the low vibration | The sudden silence of the crossing |
+
+**Every level gets its own music.** The score in the current build belongs to the first level. Level two and level three each need new loops with their own drums, voices and meter, built so that the same states above can drive them.
 
 Let ordinary transitions settle on a musical boundary. Duck the score immediately for danger and speech. A brief change of target should never restart the track.
 

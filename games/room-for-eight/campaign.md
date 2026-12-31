@@ -2,6 +2,8 @@
 
 # One shield. Two very persuasive sergeants.
 
+> **Changed in the fifth iteration.** Upgrades now come from many tasks and can buy shields for both bunkers or squad training. Later levels add bunkers, outposts, a vehicle and their own music. See [what changed](playtest-04.md) and [today's numbers](balance.md#upgrades).
+
 ## Squad progression
 
 Both bunkers start with structure only. Survive the first wave and the squad earns **one shield level for one of the two bunkers**. Choose the site by bringing a rig to its junction or calling a volunteer there via the [radio](controls.md#call-for-help). Confirm the upgrade at the junction before the operator starts work. A repair specialist must reach the outside junction and physically install the emitter. A player in a rig can do the work or cover an AI volunteer. The award alone absorbs no damage.

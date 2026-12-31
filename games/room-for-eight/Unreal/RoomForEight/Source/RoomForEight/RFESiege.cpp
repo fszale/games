@@ -319,7 +319,7 @@ bool ARFESiege::Train(ETrain What)
 
 bool ARFESiege::CallFlare(bool bPlayer)
 {
-	if (!Weather || FlareRest > (bPlayer ? URFETuning::Get().FlareRestMin - 5.f : 0.f)) { return false; }
+	if (!Weather || (bPlayer ? FlareWait : FlareRest) > 0.f) { return false; }
 	// Over the closest thing nobody can see, or where the player looks.
 	const ARFESoldier* Me = Player();
 	const FVector Eye = Me ? Me->GetPawnViewLocation() : Map->Center(-1);
@@ -344,6 +344,7 @@ bool ARFESiege::CallFlare(bool bPlayer)
 	for (const ARFETrooper* Man : Squad) { const float Gap = FVector::Dist2D(Man->GetActorLocation(), Over); if (Man->IsAlive() && Gap < Near) { Near = Gap; By = Man; } }
 	if (!By && !bPlayer) { return false; }
 	Weather->Flare(By && !bPlayer ? By->Head() + FVector(0, 0, 60) : Eye + FVector(0, 0, 60), Over);
+	if (bPlayer) { FlareWait = URFETuning::Get().FlareCall; }
 	FlareRest = bPlayer ? URFETuning::Get().FlareRestMin : FMath::FRandRange(URFETuning::Get().FlareRestMin, URFETuning::Get().FlareRestMax);
 	ARFEVoices::Cue(this, TEXT("Flare"), By);
 	return true;
@@ -434,7 +435,7 @@ void ARFESiege::Clear()
 	Nest = nullptr;
 	Parts.Reset();
 	for (int32& T : Trained) { T = 0; }
-	FlareRest = FlareLook = BossRest = BossDown = 0.f;
+	FlareRest = FlareWait = FlareLook = BossRest = BossDown = 0.f;
 	BossWave = 0;
 	bNestPaid = bDropCalled = bMastOn = false;
 	Work = 0.f;
@@ -666,6 +667,7 @@ void ARFESiege::TickWaves(float DeltaSeconds)
 		if (Next > Clock) { Hurry(Next - Clock - 26.f); }
 	}
 	FlareRest = FMath::Max(0.f, FlareRest - DeltaSeconds);
+	FlareWait = FMath::Max(0.f, FlareWait - DeltaSeconds);
 	if ((FlareLook -= DeltaSeconds) <= 0.f) { FlareLook = 0.7f; if (Weather->GetGloom() > 0.35f && Weather->FlareCount() == 0) { CallFlare(false); } }
 	if (const float Left = GetBreak(); Left > 0.f)
 	{
@@ -790,7 +792,7 @@ void ARFESiege::TickBoss(float DeltaSeconds)
 	}
 	BossRest -= DeltaSeconds;
 	if (BossRest > 0.f || !Boss->IsActive()) { return; }
-	BossRest = Difficulty == ERFEDifficulty::Easy ? 26.f : Difficulty == ERFEDifficulty::Hard ? 16.f : 20.f;
+	BossRest = Difficulty == ERFEDifficulty::Easy ? 26.f : Difficulty == ERFEDifficulty::Hard ? 16.f : 23.f;
 	const int32 Side = ++BossWave % 2 ? -1 : 1;
 	for (int32 i = 0; i < 6; ++i) { Spawn(ERFEFoe::Skirl, Side, i * 0.8f); }
 	if (BossWave % 3 == 0) { for (int32 i = 0; i < AirGroup(); ++i) { Spawn(ERFEFoe::Shrike, -Side, i * 0.5f); } }
@@ -802,7 +804,7 @@ void ARFESiege::CallMore(int32 Side, int32 Time)
 {
 	if (!bWaves) { return; }
 	ARFEVoices::Cue(this, Time <= 1 ? TEXT("SeeBoss") : TEXT("BossHurt"));
-	const float Share = Difficulty == ERFEDifficulty::Easy ? 0.7f : Difficulty == ERFEDifficulty::Hard ? 1.f : 0.9f;
+	const float Share = Difficulty == ERFEDifficulty::Easy ? 0.7f : Difficulty == ERFEDifficulty::Hard ? 1.f : 0.75f;
 	for (int32 i = 0; i < FMath::CeilToInt32((6 + 2 * Time) * Share); ++i) { Spawn(ERFEFoe::Skirl, i % 3 ? Side : -Side, i * 0.6f); }
 	if (Time == 3) { for (int32 i = 0; i < 3; ++i) { Spawn(ERFEFoe::Sliver, Side, i * 1.5f); } }
 	if (Time >= 4) { Spawn(ERFEFoe::Spitter, Side); Spawn(ERFEFoe::Borer, -Side); }
@@ -1394,7 +1396,7 @@ TArray<ARFESiege::FRadioRow> ARFESiege::RadioRows() const
 	const ARFEGameMode* Game = GameOf(this);
 	static const TCHAR* const Deals[] = { TEXT("Train: armor"), TEXT("Train: welding"), TEXT("Train: aim") };
 	if (Game && Game->Upgrades > 0) { for (int32 i = 0; i < 3; ++i) { if (Trained[i] < 2) { Rows.Add({ Deals[i], FString::Printf(TEXT("level %d"), Trained[i] + 1), {}, i }); } } }
-	Rows.Add({ TEXT("Fire a flare"), FlareRest > URFETuning::Get().FlareRestMin - 5.f ? TEXT("loading") : TEXT("ready"), {}, 3 });
+	Rows.Add({ TEXT("Fire a flare"), FlareWait > 0.f ? TEXT("loading") : TEXT("ready"), {}, 3 });
 	return Rows;
 }
 

@@ -4,26 +4,28 @@
 
 Decisions from the talk after the fourth build. This page **overrides older pages where they differ**. Values marked *trial* are starting points to tune.
 
+**All of it is in the current build, except section 9.** [The numbers today](balance.md) lists every value.
+
 ## 1 · A level lasts about twelve minutes
 
 - Every level is about **12 minutes**, long enough to stay busy and short enough not to exhaust anyone. Three levels make more than half an hour.
-- **A level ends when the boss falls**, not when a clock runs out. The boss arrives around 11:00.
+- **A level ends when the boss falls**, not when a clock runs out. The boss arrives between about 9:00 and 12:00, depending on the surprises.
 - **None, one or two surprises** come before it. Each adds one to two minutes with its own small goal and its own reward, so a long game reaches 15 or 16 minutes.
 
-| Part | About | What happens |
+| Part | Medium, no surprises | What happens |
 | --- | --- | --- |
 | 1 | 0:00 | The Chorus feels out both bunkers |
-| 2 | 1:25 | Lethari machines, the first flyers, and the high road to hold |
-| 3 | 2:55 | The full swarm |
-| 4 | 4:35 | The dropship lands between the bunkers. Keep it whole for 45 seconds |
-| 5 | 6:05 | The air assault. It grows with every missile turret you built |
-| 6 | 7:35 | Both sides at once |
-| 7 | 9:15 | The dark: fog, heavy rain and Slivers |
-| Boss | 11:00 | The Glut |
+| 2 | 1:20 | Lethari machines, the first flyers, and the high road to hold |
+| 3 | 2:34 | The full swarm |
+| 4 | 3:57 | The dropship lands between the bunkers. Keep it whole for 45 seconds |
+| 5 | 4:57 | The air assault. It grows with every missile turret you built |
+| 6 | 6:09 | Both sides at once |
+| 7 | 7:35 | The dark: fog, heavy rain and Slivers |
+| Boss | 9:11 | The Glut |
 
 **Surprises.** *The storm:* the dropship is delayed and the mast has to be kept welded through 70 seconds of blind rain. *The second nest:* a new nest breaks open near a bunker and keeps spawning until it is burned or shot apart.
 
-**Tension and relief.** Every part ends in a lull of 12 to 28 seconds to weld, build, restock and patch people up. The push after it is bigger.
+**Tension and relief.** Every part ends in a lull of 15 to 38 seconds to weld, build, restock and patch people up. The push after it is bigger.
 
 ## 2 · Bunkers
 
@@ -80,5 +82,5 @@ Soldiers talk to each other while they fight and while they run, and much more i
 
 - **Level two:** one more bunker can be built, three in all. **Level three:** two more, four in all.
 - **More outposts** than level one allows. Choosing where a bunker and where an outpost goes is part of the strategy.
-- **Different music on every level.**
+- **Different music on every level.** Level one keeps the score it has.
 - **A vehicle** to jump on and ride between them, fast enough that managing three or four stays fair. It belongs to levels two and three only.

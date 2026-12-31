@@ -2,25 +2,25 @@
 
 # How the game stays smooth
 
-The target is **60 frames a second at 1080p in the worst moment of the siege**: the last wave on Hard with a full squad. That leaves 16.7 milliseconds for each frame.
+The target is **60 frames a second at 1080p in the worst moment of the level**: rain, fog and both civilizations at once on Hard, with a full squad. That leaves 16.7 milliseconds for each frame.
 
 ## Measured frame times
 
-Core i9-13900HX, 32 GB of memory, GeForce RTX 4060 Laptop, development build. Each view ran for 45 seconds with up to 22 enemies and 22 people alive. A working cannon, an outpost and grenades are part of the scene.
+Core i9-13900HX, 32 GB of memory, GeForce RTX 4060 Laptop, development build, 1920 by 1080. Each view ran for 45 seconds with up to 25 enemies and 22 people alive.
 
-| Last wave, seen from | 1080p average | 1080p 99th percentile | 1080p worst | 1440p average | 1440p 99th percentile | 1440p worst |
-| --- | --- | --- | --- | --- | --- | --- |
-| Reed's slit | 9.1 ms (110 fps) | 14.4 ms | 34.8 ms | 10.4 ms (97 fps) | 15.9 ms | 77.2 ms |
-| The high road | 9.0 ms (111 fps) | 15.2 ms | 38.0 ms | 8.8 ms (114 fps) | 13.6 ms | 34.3 ms |
-| Open ground by Bell | 8.9 ms (113 fps) | 14.4 ms | 84.8 ms | 9.5 ms (105 fps) | 15.1 ms | 73.0 ms |
+| Heaviest part, seen from | Average | 95th percentile | 99th percentile | Worst |
+| --- | --- | --- | --- | --- |
+| Reed's slit | 8.8 ms (114 fps) | 11.7 ms | 13.4 ms | 19.3 ms |
+| The high road | 9.2 ms (109 fps) | 12.6 ms | 15.2 ms | 19.5 ms |
+| Open ground by Bell | 8.8 ms (114 fps) | 11.7 ms | 13.8 ms | 18.3 ms |
 
-Averages and 99th percentiles meet the target at both sizes. Single hitches of 34 to 85 milliseconds still happen and are next on the list. 1440p costs only a little more because Unreal draws fewer pixels than the window holds and rebuilds the rest.
+Averages and 99th percentiles meet the target. The build before this one had single hitches of 34 to 85 milliseconds. The worst frame here is under 20, even with rain, mud, puddles and longer-lasting bodies added. 1440p has not been measured on this build.
 
 The 99th percentile is the time that 99 of every 100 frames beat. The worst frame is the longest single hitch in 45 seconds. Results vary between runs, by about a tenth in our own repeats, and by more if other programs are busy. No other graphics card has been tested.
 
 ## Why it feels responsive
 
-**No waiting on the game's rules.** Weapons, movement and reloads run on time, not on frames. The [automated checks](Unreal/RoomForEight/README.md#checks) play the game at a fixed frame rate and measure the results: a reload takes 1.50 seconds, a kit swap 3.02, and the high road 5.93. Earlier in this iteration the same checks also passed at 30 and 144 frames a second.
+**No waiting on the game's rules.** Weapons, movement and reloads run on time, not on frames. The [automated checks](Unreal/RoomForEight/README.md#checks) play the game at a fixed frame rate and measure the results: a reload takes 1.50 seconds, a kit swap 3.02, and the high road 5.93. On the build before this one the same checks also passed at 30 and 144 frames a second.
 
 **Aim is never smoothed.** Mouse smoothing and motion blur are off. Aiming cancels a sprint within a frame.
 
@@ -30,12 +30,12 @@ The 99th percentile is the time that 99 of every 100 frames beat. The worst fram
 
 | Area | What the game does |
 | --- | --- |
-| Enemies | All 67 that a siege can need at once are created before it starts. Fallen ones go back to be reused, so a new pack does not cause a hitch |
+| Enemies | All 105 that a level can need at once are created before it starts. Fallen ones go back to be reused, so a new pack does not cause a hitch |
 | Finding the way | Everyone shares one map of 15,000 squares, built in about 70 milliseconds at the start. The route to you is worked out at most three times a second and shared by every chaser |
 | Seeing | Each enemy looks for people five times a second instead of every frame. Soldiers only check the line of sight to their four nearest targets |
 | Smoke, fire and sparks | A fixed set of 360 soft and 150 solid pieces, reused oldest first. They cast no shadows |
 | Flashes | Six lights shared by every muzzle flash and explosion |
-| Marks on walls and ground | The newest 72 stay |
+| Marks on walls and ground | The newest 90 stay, plus 110 footprints and trails |
 | Large scenery | Uses Nanite, which draws only the detail you can see |
 
 ## Graphics settings behind the picture
@@ -62,7 +62,7 @@ They are in [`Config/DefaultEngine.ini`](Unreal/RoomForEight/Config/DefaultEngin
 -ExecCmds="Scalability 1"
 ```
 
-On the previous build this took the heaviest view from 11.5 to 7.2 milliseconds a frame at 1080p. Shadows, reflections and distant detail get simpler.
+On an earlier build this took the heaviest view from 11.5 to 7.2 milliseconds a frame at 1080p. Shadows, reflections and distant detail get simpler.
 
 ## Measure your own machine
 

@@ -305,7 +305,7 @@ void ARFENest::Fight(float DeltaSeconds)
 
 // The boss
 
-float ARFEGlut::FullHealth(int32 Difficulty) { return URFETuning::Get().GlutHealth * (Difficulty == 0 ? 0.75f : Difficulty == 2 ? 1.05f : 1.f); }
+float ARFEGlut::FullHealth(int32 Difficulty) { return URFETuning::Get().GlutHealth * (Difficulty == 0 ? 0.75f : Difficulty == 2 ? 1.05f : 0.86f); }
 float ARFEGlut::MaxHealth() const { return FullNow; }
 FVector ARFEGlut::Mouth() const { return Figure->GetComponentTransform().TransformPosition(FVector(300, 0, 300)); }
 

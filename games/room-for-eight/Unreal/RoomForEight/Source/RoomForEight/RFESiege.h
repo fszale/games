@@ -255,7 +255,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<ARFEFoe> Nest;
 	TArray<FPart> Parts;
 	int32 Trained[3] = { 0, 0, 0 };
-	float FlareRest = 0.f, FlareLook = 0.f, BossRest = 0.f, BossDown = 0.f;
+	float FlareRest = 0.f, FlareWait = 0.f, FlareLook = 0.f, BossRest = 0.f, BossDown = 0.f;
 	int32 BossWave = 0;
 	bool bSnap = false, bNestPaid = false, bDropCalled = false, bMastOn = false;
 	TArray<int32> Rings[2];

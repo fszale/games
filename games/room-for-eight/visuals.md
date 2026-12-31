@@ -6,7 +6,7 @@
 
 When the last warm light in the distance goes out, you should know which bunker needs you.
 
-These three AI-generated mockups are visual targets for the first mission, made before the playable build. [Pictures from the running game](README.md#in-the-game-now) show where it stands. The camera angles, enemy density and HUD are visual proposals. The [mission plan](mission.md) defines the two playable sites and wave sizes. All images were generated from original text prompts with the built-in image generator. No third-party assets are included.
+These three AI-generated mockups are visual targets for the first mission, made before the playable build. [Pictures from the running game](README.md#in-the-game-now) show where it stands. The camera angles, enemy density and HUD are visual proposals. The first level has since moved from dry salt to **wet mud, puddles and dense rain**, and the Chorus has grown slick and slimy. See [ground, weather and light](playtest-04.md#7--ground-weather-and-light). The [mission plan](mission.md) defines the two playable sites and wave sizes. All images were generated from original text prompts with the built-in image generator. No third-party assets are included.
 
 ## 01 · Room for one more
 
