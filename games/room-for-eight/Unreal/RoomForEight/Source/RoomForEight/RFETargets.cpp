@@ -35,11 +35,32 @@ void ARFEBurrow::BeginPlay()
 		const FRotator Turn(0, i * 60.f, 0);
 		Plates.Add(RFEParts::Asset(this, RootComponent, TEXT("SM_BurrowPlate"), Turn.RotateVector(FVector(Radius, 0, 0)), Turn));
 	}
+	Roots = RFEParts::Asset(this, RootComponent, TEXT("SM_Creep"), FVector::ZeroVector);
+	Roots->SetVisibility(false);
+	for (int32 i = 0; i < 5; ++i)
+	{
+		const float A = i * 1.257f + 0.5f, R = 230.f + 95.f * (i % 3);
+		Eggs.Add(RFEParts::Asset(this, RootComponent, TEXT("SM_EggSac"), FVector(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.f), FRotator(0, i * 77.f, 0)));
+		Eggs.Last()->SetVisibility(false);
+	}
 }
 
 void ARFEBurrow::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (Grown != Grow)
+	{
+		// Creeps out in the quiet, and the eggs swell last.
+		Grown = Grown < 0.f ? Grow : FMath::FInterpConstantTo(Grown, Grow, DeltaSeconds, Grown > Grow ? 10.f : 0.02f);
+		Roots->SetVisibility(Grown > 0.01f);
+		Roots->SetRelativeScale3D(FVector(0.25f + 0.85f * Grown, 0.25f + 0.85f * Grown, 0.3f + 0.8f * Grown));
+		for (int32 i = 0; i < Eggs.Num(); ++i)
+		{
+			const float E = FMath::Clamp((Grown - 0.35f - 0.09f * i) * 4.f, 0.f, 1.f);
+			Eggs[i]->SetVisibility(E > 0.01f);
+			Eggs[i]->SetRelativeScale3D(FVector((0.6f + 0.13f * (i % 3)) * FMath::Max(0.02f, E)));
+		}
+	}
 	const float Before = Open;
 	Open = FMath::FInterpTo(Open, Wanted, DeltaSeconds, Wanted > 0.f ? 7.f : 2.2f);
 	Wanted = 0.f;
@@ -412,8 +433,8 @@ void ARFETarget::Tick(float DeltaSeconds)
 	}
 	if (Phase == EPhase::Broken)
 	{
-		// Fold, lie still, then settle into the salt.
-		constexpr float Lie = 1.6f, Sink = 2.2f;
+		// Fold and lie still. In a siege they stay a while, so the field in front of a slit fills up. Then the mud takes them.
+		const float Lie = ComesBack() ? 1.6f : 11.f, Sink = ComesBack() ? 2.2f : 4.f;
 		PoseEnd(DeltaSeconds);
 		if (End != EEnd::Burst && PhaseTime > Lie)
 		{

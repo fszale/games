@@ -13,6 +13,7 @@ import sys
 
 import numpy as np
 
+import art_mire
 import art_outwork
 import art_siege
 import art_textures
@@ -1028,6 +1029,12 @@ def SkirlBody(m):
     for k in range(5):
         x = -58 - k * 9
         m.lathe([(-6, 0), (-5, 4 - k * 0.6), (4, 5 - k * 0.7), (6, 0)], "M_Shell", 12, rot(-10 - k * 9, 0, 0), (x, 0, 1 - k * 1.4 - k * k * 0.5))
+    # Raw meat under the plates, teeth in the wedge, and what runs out of it.
+    art_mire.lump(m, (2, 0, -9), (44, 15, 13), "M_Flesh", 4, 20, 14, 0.3)
+    for s in (-1, 1):
+        for k in range(5):
+            art_mire.tooth(m, (72 + k * 7.5, s * (10 - k * 1.5), -9 - k * 3.4), (0.3, s * 0.1, -1), 10 - k * 0.8, 1.3)
+    art_mire.goo(m, [((102, 3, -34), 34, 1.6), ((88, -9, -26), 24, 1.3), ((72, 9, -18), 30, 1.4), ((10, 6, -20), 26, 1.5), ((-22, -7, -16), 32, 1.4)], 7)
 
 
 def limb(m, length, stations, spur):
@@ -1105,6 +1112,9 @@ def Spitter(m):
         m.tube(np.array([[22, s * 16, 150], [26, s * 13, 172], [22, s * 15, 192]]), [0.5, 1.8, 0.5], "M_Coral", 8)
     # Weak spot.
     m.lathe([(-11, 0), (-9, 9), (0, 12), (8, 9), (10, 0)], "M_Hinge", 18, frame((0, 1, 0)), (-6, 0, 212))
+    for k, z in enumerate((52, 84, 118, 148)):
+        art_mire.lump(m, (9 * (-1) ** k, 15 * (-1) ** (k // 2), z), (13, 13, 17), "M_Flesh", k, 16, 12, 0.3)
+    art_mire.goo(m, [((38, 0, 196), 70, 2.4), ((32, 8, 194), 44, 1.8), ((30, -9, 192), 56, 1.8), ((20, 16, 150), 40, 1.6), ((-20, -14, 160), 60, 1.7)], 9)
 
 
 @model
@@ -1375,6 +1385,7 @@ def SpindleArms(m):
 
 art_siege.register(model, globals())
 art_outwork.register(model, globals())
+art_mire.register(model, globals())
 
 
 OUTDOORS = {"Bunker", "Causeway", "Trench", "Cover", "Barracks", "Wreck", "Locker", "Sandbags"}

@@ -43,7 +43,7 @@ public:
 	/** Ow. Voice 0 is the player. */
 	static void Pain(const UObject* Context, const FVector& At, int32 Voice, bool bDying = false);
 	/** Starts a conversation now if anyone is there to have one. */
-	bool Chat();
+	bool Chat(const TCHAR* When = TEXT("Banter"));
 	void Hush();
 
 	bool IsTalking() const { return Ends > 0.f; }
@@ -68,6 +68,8 @@ private:
 	USoundBase* Clip(int32 Line, int32 Voice) const;
 
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Radio;
+	/** Whose mouth the talk comes from, while soldiers speak among themselves. */
+	TWeakObjectPtr<const ARFETrooper> Speaker;
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<USoundBase>> Clips;
 	TArray<FWant> Queue, Rest;
 	TMap<FString, float> Last;

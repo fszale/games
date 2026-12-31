@@ -21,6 +21,7 @@ CAST = {"C": ("bf_emma", 1.04, 0.0), "1": ("am_fenrir", 1.12, -1.0), "2": ("af_b
 # Cries the model would read as words or spell out, in its own sound alphabet.
 CRIES = {"Ow!": "ˈaʊ!", "Agh!": "ˈæɑː!", "Ngh!": "ˈʌŋ!", "Aaagh!": "ˈæːɑːː!", "No, no, aah!": "nˈoʊ, nˈoʊ, ˈæːɑː!"}
 SHOUTED = {"Pain", "Dying"}
+HURRIED = {"FightTalk", "RunTalk"}  # Under fire: faster and harder.
 
 
 def read():
@@ -40,7 +41,7 @@ def read():
         l["turn"] = turns.get(l["id"], 0)
         turns[l["id"]] = l["turn"] + 1
         l["until"] = notes.get(l["id"], "")
-        l["name"] = l["id"] + ("_%d" % l["turn"] if l["when"] == "Banter" else "")
+        l["name"] = l["id"] + ("_%d" % l["turn"] if l["when"] in ("Banter", "FightTalk", "RunTalk") else "")
     return lines
 
 
@@ -104,7 +105,8 @@ def main():
     made = json.loads(seen.read_text()) if seen.exists() else {}
     for name, who, l in want:
         voice, speed, pitch = CAST[who]
-        shouted = l["when"] in SHOUTED
+        shouted = l["when"] in SHOUTED or l["when"] in HURRIED
+        speed *= 1.14 if l["when"] in HURRIED else 1
         key = hashlib.sha1(repr((voice, speed, pitch, l["words"], shouted, CRIES.get(l["words"]), 3)).encode()).hexdigest()
         if made.get(name) == key and (OUT / (name + ".wav")).exists():
             continue

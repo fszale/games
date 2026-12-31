@@ -44,7 +44,7 @@ void ARFEPatch::Setup(ARFESite* InSite, float HalfDepth, bool bSkirt)
 
 void ARFEPatch::Show(float Heat)
 {
-	const float Now = Site && !Site->IsStanding() ? 0.f : FMath::Clamp(Damage / 14.f, 0.f, 1.f);
+	const float Now = Site && !Site->IsStanding() ? 0.f : FMath::Clamp(FMath::Max(Damage / 14.f, Scar), 0.f, 1.f);
 	if (FMath::Abs(Now - Shown) > 0.01f)
 	{
 		Shown = Now;
@@ -54,7 +54,8 @@ void ARFEPatch::Show(float Heat)
 			Part->SetRelativeScale3D(FVector(1.f, 0.45f + 0.75f * Now, 0.45f + 0.75f * Now));
 		}
 	}
-	if (Now > 0.02f && Glow) { Glow->SetScalarParameterValue(TEXT("Glow"), 1.2f + 1.0f * FMath::Sin(GetWorld()->GetTimeSeconds() * 3.f + GetActorLocation().Y) + Heat * 6.f); }
+	// An old scar is cold metal. Only fresh damage glows.
+	if (Now > 0.02f && Glow) { Glow->SetScalarParameterValue(TEXT("Glow"), Damage < 0.5f ? 0.03f : 1.2f + 1.0f * FMath::Sin(GetWorld()->GetTimeSeconds() * 3.f + GetActorLocation().Y) + Heat * 6.f); }
 }
 
 bool ARFEPatch::CanWeld(const ARFESoldier&) const { return Site && (!Site->IsStanding() || Damage > 0.01f); }
@@ -74,7 +75,7 @@ FVector ARFEPatch::SparkPoint() const
 	return GetActorTransform().TransformPosition(FVector(bOut ? (bSloped ? 42.f : Depth + 19.f) : -Depth - (bSloped ? 21.f : 4.f), FMath::Sin(T * 2.3f) * 24.f, FMath::Cos(T * 1.7f) * 20.f));
 }
 
-float ARFEPatch::WeldAlpha() const { return Site->IsStanding() ? Site->GetStructure() / 100.f : Site->BuildAlpha(); }
+float ARFEPatch::WeldAlpha() const { return Site->IsStanding() ? Site->StructureAlpha() : Site->BuildAlpha(); }
 
 FString ARFEPatch::WeldLabel() const
 {
@@ -239,6 +240,22 @@ void ARFESite::Setup(ARFESingingCut* InMap, int32 InSide)
 }
 
 float ARFESite::ShieldMax() const { return Level * URFETuning::Get().ShieldPerLevel; }
+float ARFESite::StructureMax() const { const URFETuning& T = URFETuning::Get(); return T.BunkerStructure - Scars * T.ScarCost; }
+
+void ARFESite::AddScar()
+{
+	const URFETuning& T = URFETuning::Get();
+	Neglected = 0.f;
+	if (Scars >= T.MostScars || Patches.Num() == 0) { return; }
+	++Scars;
+	// The worst spot that is not marked yet.
+	ARFEPatch* Best = nullptr;
+	for (ARFEPatch* P : Patches) { if (P->Scar <= 0.f && (!Best || P->Damage > Best->Damage)) { Best = P; } }
+	if (Best) { Best->Scar = 0.55f; }
+	Structure = FMath::Min(Structure, StructureMax());
+	Say(this, FString::Printf(TEXT("%s was left too long. It will never be whole again: %.0f at most"), GetName2(), StructureMax()), RFEColor::Coral());
+}
+
 float ARFESite::ClearAlpha() const { return FMath::Clamp(Clear / URFETuning::Get().RebuildClearTime, 0.f, 1.f); }
 float ARFESite::BuildAlpha() const { return FMath::Clamp(Built / URFETuning::Get().RebuildTime, 0.f, 1.f); }
 
@@ -251,13 +268,15 @@ void ARFESite::SetWreck(bool bOn)
 
 void ARFESite::Restore()
 {
-	Structure = 100.f;
+	Scars = 0;
+	Neglected = 0.f;
+	Structure = StructureMax();
 	Shield = Flash = Clear = Built = 0.f;
 	Level = 0;
 	HitAge = 100.f;
 	bStanding = true;
 	Work.Reset();
-	for (ARFEPatch* P : Patches) { P->Damage = 0.f; P->Show(0.f); }
+	for (ARFEPatch* P : Patches) { P->Damage = P->Scar = 0.f; P->Show(0.f); }
 	SetWreck(false);
 	Map->SetWorking(Side, true);
 }
@@ -305,15 +324,17 @@ void ARFESite::Crumble(float Amount, const FVector& At)
 		if (Amount >= 3.f) { Fx->Smoke(At, FVector(0, 0, 110), 40.f, 190.f, 1.2f, FLinearColor(0.16f, 0.16f, 0.17f), 0.4f); }
 	}
 	if (SoundRest <= 0.f || Amount >= 5.f) { SoundRest = 0.35f; ARFEFx::Play(this, TEXT("S_Crack"), At, FMath::Clamp(0.3f + Amount * 0.09f, 0.3f, 1.f), FMath::FRandRange(0.9f, 1.1f)); }
-	for (const float Mark : { 50.f, 25.f })
+	for (const float Part : { 0.5f, 0.25f })
 	{
+		const float Mark = Part * StructureMax();
+		const bool bHalf = Part > 0.3f;
 		if (Before > Mark && Structure <= Mark && Structure > 0.f)
 		{
 			ARFEFx::Play2D(this, TEXT("S_Alarm"), 0.8f);
-			ARFEVoices::Cue(this, Side < 0 ? (Mark > 30.f ? TEXT("ReedHalf") : TEXT("ReedLow")) : (Mark > 30.f ? TEXT("BellHalf") : TEXT("BellLow")));
-			Say(this, Mark > 30.f ? FString::Printf(TEXT("%s is down to half. A wall has split"), GetName2()) : FString::Printf(TEXT("%s is about to fall"), GetName2()), RFEColor::Coral());
+			ARFEVoices::Cue(this, Side < 0 ? (bHalf ? TEXT("ReedHalf") : TEXT("ReedLow")) : (bHalf ? TEXT("BellHalf") : TEXT("BellLow")));
+			Say(this, bHalf ? FString::Printf(TEXT("%s is down to half. A wall has split"), GetName2()) : FString::Printf(TEXT("%s is about to fall"), GetName2()), RFEColor::Coral());
 			// Half gone, and the low corner opens. Shots come through until someone welds or braces it.
-			if (Mark > 30.f && Map->Seams.IsValidIndex(Side > 0 ? 1 : 0)) { Map->Seams[Side > 0 ? 1 : 0]->Break(); }
+			if (bHalf && Map->Seams.IsValidIndex(Side > 0 ? 1 : 0)) { Map->Seams[Side > 0 ? 1 : 0]->Break(); }
 		}
 	}
 	if (Structure <= 0.001f) { Collapse(); }
@@ -369,12 +390,13 @@ void ARFESite::Collapse()
 void ARFESite::Raise()
 {
 	const URFETuning& T = URFETuning::Get();
+	AddScar();
 	bStanding = true;
 	Structure = T.RebuildStructure;
 	Shield = 0.f;
 	Clear = Built = 0.f;
 	HitAge = 100.f;
-	for (ARFEPatch* P : Patches) { P->Damage = (100.f - Structure) / Patches.Num(); }
+	for (ARFEPatch* P : Patches) { P->Damage = (StructureMax() - Structure) / Patches.Num(); }
 	if (Map->Seams.IsValidIndex(Side > 0 ? 1 : 0)) { Map->Seams[Side > 0 ? 1 : 0]->Close(); }
 	SetWreck(false);
 	Map->SetWorking(Side, true);
@@ -422,6 +444,8 @@ void ARFESite::Tick(float DeltaSeconds)
 		BulbLight->SetIntensity(4200.f * Beat);
 	}
 	Flash = FMath::Max(0.f, Flash - DeltaSeconds * 2.2f);
+	Neglected = bStanding && StructureAlpha() < 0.34f ? Neglected + DeltaSeconds : 0.f;
+	if (Neglected >= T.ScarTime) { AddScar(); }
 
 	// Each extra pair of hands helps less than the one before.
 	const float Share = Work.Num() >= 3 ? T.ThreeBuilders / Work.Num() : Work.Num() == 2 ? T.TwoBuilders / 2.f : 1.f;
@@ -444,7 +468,7 @@ void ARFESite::Tick(float DeltaSeconds)
 		{
 			if (W.Kind == 1) { Shield = FMath::Min(ShieldMax(), Shield + W.Amount * Share); }
 			if (W.Kind != 0) { continue; }
-			float Left = FMath::Min(W.Amount * Share, 100.f - Structure);
+			float Left = FMath::Min(W.Amount * Share, StructureMax() - Structure);
 			Structure += Left;
 			// This spot first, then whatever else is broken, so no weld is wasted.
 			for (ARFEPatch* P = W.Patch; P && Left > 0.f; P = WorstPatch())
@@ -455,7 +479,7 @@ void ARFESite::Tick(float DeltaSeconds)
 				if (P->Damage <= 0.01f) { P->Damage = 0.f; }
 				if (Fix <= 0.f && WorstPatch() == P) { break; }
 			}
-			if (Structure > 99.99f) { Structure = 100.f; for (ARFEPatch* P : Patches) { P->Damage = 0.f; } }
+			if (Structure > StructureMax() - 0.01f) { Structure = StructureMax(); for (ARFEPatch* P : Patches) { P->Damage = 0.f; } }
 		}
 	}
 	const bool bWorked = Work.Num() > 0;

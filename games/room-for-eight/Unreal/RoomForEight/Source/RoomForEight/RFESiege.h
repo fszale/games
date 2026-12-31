@@ -13,11 +13,19 @@ class ARFESoldier;
 class ARFEOutwork;
 class ARFECannon;
 class ARFEOutpost;
+class ARFETurret;
+class ARFEDropship;
+class ARFEMast;
+class ARFEWeather;
+class ARFEGlut;
 
 UENUM()
 enum class ERFEDifficulty : uint8 { Easy, Medium, Hard };
 
-/** The six minutes: waves, enemies, squad, barracks, orders, awards, winning and losing. */
+/** What a level is made of. Storm and Nest are the surprises, and a game has none, one or both. */
+enum class ERFEPart : uint8 { Chorus, Lethari, Swarm, Storm, Dropship, Air, Nest, Both, Dark, Boss };
+
+/** One level, about twelve minutes, ending when the boss falls: waves, enemies, squad, barracks, orders, awards, winning and losing. */
 UCLASS(NotPlaceable)
 class ARFESiege : public AActor
 {
@@ -25,8 +33,6 @@ class ARFESiege : public AActor
 
 public:
 	enum class EState : uint8 { Idle, Fighting, Won, Lost };
-	static constexpr float Length = 360.f;
-	static constexpr int32 Waves = 4;
 
 	ARFESiege();
 	virtual void Tick(float DeltaSeconds) override;
@@ -42,7 +48,22 @@ public:
 	float GetClock() const { return Clock; }
 	void SetClock(float Now);
 	int32 GetWave() const;
-	static float WaveStart(int32 Wave);
+	/** Which part of the level this is. */
+	ERFEPart GetPart() const { return Parts.IsValidIndex(GetWave()) ? Parts[GetWave()].Kind : ERFEPart::Chorus; }
+	static const TCHAR* PartName(ERFEPart Part);
+	static bool IsSurprise(ERFEPart Part) { return Part == ERFEPart::Storm || Part == ERFEPart::Nest; }
+	/** Parts in this game with the surprises and the boss, and the number of the current one without them. */
+	int32 PartCount() const { return Parts.Num(); }
+	int32 WaveNumber() const;
+	int32 WaveTotal() const;
+	/** When a part begins in this game, or below zero when it is not in it. */
+	float PartStart(ERFEPart Part) const;
+	/** For checks and pictures: straight to a part, this long after its first enemy. */
+	void ToPart(ERFEPart Part, float Into = 0.f) { SetClock(FMath::Max(0.f, PartFight(Part) + Into)); }
+	/** Its first enemy. */
+	float PartFight(ERFEPart Part) const;
+	/** For checks: which surprises come, as bits: 1 storm, 2 nest. Below zero leaves it to chance. */
+	int32 Surprises = -1;
 	/** Seconds until the next wave shows up, once the last of this one has. 0 while a wave is still arriving. */
 	float GetBreak() const;
 	/** The length of every break in the current plan, for the checks. */
@@ -52,7 +73,7 @@ public:
 	/** Seconds since both bunkers fell, or 0. */
 	float GetFallen() const { return Fallen; }
 	float GetRoadHeld() const { return RoadHeld; }
-	bool IsRoadTask() const { return IsOn() && !bRoadDone && GetWave() == 1; }
+	bool IsRoadTask() const { return IsOn() && !bRoadDone && GetPart() == ERFEPart::Lethari; }
 	bool IsRoadDone() const { return bRoadDone; }
 	ERFEDifficulty GetDifficulty() const { return Difficulty; }
 	static const TCHAR* DifficultyName(ERFEDifficulty D);
@@ -90,6 +111,38 @@ public:
 	int32 PoolCount() const;
 	bool WeldingLight(FVector& Out) const;
 
+	// The boss, the dropship, the mast and the surprises
+	ARFEGlut* GetBoss() const { return Boss; }
+	ARFEDropship* GetDropship() const { return Drop; }
+	ARFEMast* GetMast() const { return Mast; }
+	ARFEFoe* GetNest() const { return Nest; }
+	ARFEWeather* GetWeather() const { return Weather; }
+	void OnDropshipDown();
+	void OnDropship(bool bSafe);
+	void OnMast(bool bHeld);
+	/** The boss calls for more, a little worse each time. */
+	void CallMore(int32 Side, int32 Time);
+	void Award(int32 Count, const FString& Why);
+
+	// Squad training, bought from the radio
+	enum class ETrain : uint8 { Armor, Weld, Aim, Count };
+	int32 GetTraining(ETrain What) const { return Trained[static_cast<int32>(What)]; }
+	bool Train(ETrain What);
+	float ArmorScale() const;
+	float WeldBoost() const;
+	float AimBoost() const;
+	/** False when it is too soon for another one. */
+	bool CallFlare(bool bPlayer);
+	float GetFlareRest() const { return FlareRest; }
+
+	// Turrets
+	const TArray<TObjectPtr<ARFETurret>>& GetTurrets() const { return Turrets; }
+	int32 TurretCount() const;
+	ARFETurret* TurretNear(const FVector& At, float Range) const;
+	void OnTurret(ARFETurret* Which, bool bUp);
+	/** Flyers in one air group right now. */
+	int32 AirGroup() const;
+
 	// The cannon and the outpost
 	/** Seconds of useful Patcher work by the player. */
 	void Credit(float Seconds);
@@ -103,11 +156,15 @@ public:
 	FVector CannonSpot() const;
 	/** The first break has come. */
 	bool IsOutpostTime() const { return bOutpostTime; }
-	/** The one that stands, or null. */
+	int32 OutpostsUp() const;
+	/** The nearest standing one with room for this soldier, or null. */
+	ARFEOutpost* PickCamp(const ARFETrooper* Who) const;
+	/** Any that stands, or null. */
 	ARFEOutpost* GetOutpost() const;
 	const TArray<TObjectPtr<ARFEOutpost>>& GetPlots() const { return Plots; }
 	void OnOutpost(ARFEOutpost* Which, bool bUp);
-	int32 OutpostCount() const;
+	/** People in or on the way to one of them. */
+	int32 OutpostCount(const ARFEOutpost* Which) const;
 	int32 OutpostIndex(const ARFETrooper& Who) const;
 	void AllowOutpost() { bOutpostTime = true; }
 	ARFEOutwork* RaidNear(const FVector& At, float Range) const;
@@ -144,7 +201,7 @@ public:
 	void Select();
 
 	/** One line of the radio: a name, or a whole group. */
-	struct FRadioRow { FString Name, Note; TArray<ARFETrooper*> Men; };
+	struct FRadioRow { FString Name, Note; TArray<ARFETrooper*> Men; int32 Deal = INDEX_NONE; };
 	TArray<FRadioRow> RadioRows() const;
 	void SetRadio(bool bOn);
 	bool IsRadioOn() const { return bRadio; }
@@ -157,12 +214,21 @@ public:
 	FTransform SpawnPoint() const;
 
 private:
-	struct FArrival { float At; ERFEFoe Kind; int32 Side; };
+	struct FArrival { float At; ERFEFoe Kind; int32 Side; bool bAir = false; };
+	struct FPart { ERFEPart Kind; float At, Fight; };
 	struct FSlot { FVector At; int32 Side; TWeakObjectPtr<ARFEFoe> Who; };
 	struct FPool { FVector At; float Left = 0.f; };
 	void Clear();
 	void Plan();
 	void TickWaves(float DeltaSeconds);
+	void OpenPart(ERFEPart Part);
+	void ClosePart(ERFEPart Part);
+	void TickBoss(float DeltaSeconds);
+	int32 PartAt(float At) const;
+	/** Everything still to come moves this much closer. */
+	void Hurry(float By);
+	/** Open ground this wide near a spot, away from burrows and marked plots. */
+	FVector FindClear(const FVector& Near, float Room, float Reach, float Apart = 0.f) const;
 	void TickPools(float DeltaSeconds);
 	/** Fields to the bunkers, made again whenever the ground changes. */
 	void Remap();
@@ -181,6 +247,17 @@ private:
 	UPROPERTY(Transient) TObjectPtr<ARFETrooper> Selected;
 	UPROPERTY(Transient) TObjectPtr<ARFECannon> Cannon;
 	UPROPERTY(Transient) TArray<TObjectPtr<ARFEOutpost>> Plots;
+	UPROPERTY(Transient) TArray<TObjectPtr<ARFETurret>> Turrets;
+	UPROPERTY(Transient) TObjectPtr<ARFEDropship> Drop;
+	UPROPERTY(Transient) TObjectPtr<ARFEMast> Mast;
+	UPROPERTY(Transient) TObjectPtr<ARFEWeather> Weather;
+	UPROPERTY(Transient) TObjectPtr<ARFEGlut> Boss;
+	UPROPERTY(Transient) TObjectPtr<ARFEFoe> Nest;
+	TArray<FPart> Parts;
+	int32 Trained[3] = { 0, 0, 0 };
+	float FlareRest = 0.f, FlareLook = 0.f, BossRest = 0.f, BossDown = 0.f;
+	int32 BossWave = 0;
+	bool bSnap = false, bNestPaid = false, bDropCalled = false, bMastOn = false;
 	TArray<int32> Rings[2];
 	float Work = 0.f, CreditAge = 100.f;
 	bool bCannonCalled = false, bOutpostTime = false;
@@ -193,5 +270,5 @@ private:
 	ERFEDifficulty Difficulty = ERFEDifficulty::Medium;
 	float Clock = 0.f, Fallen = 0.f, RoadHeld = 0.f, Recruiting = 0.f, FieldAge = 10.f, SelectedFor = 0.f, PoolTick = 0.f, MarkerFor = 0.f;
 	int32 FieldNode = INDEX_NONE, NextArrival = 0, NextName = 0, NextHole = 0, WaveSeen = -1, QuietSeen = -1, LastTick = 0, LastShelter = -1;
-	bool bRoadDone = false, bRoadPaid = false, bFirstPaid = false;
+	bool bRoadDone = false, bRoadPaid = false;
 };

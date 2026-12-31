@@ -221,7 +221,8 @@ int32 ARFESingingCut::ShelterAt(const FVector& Feet) const
 		const FVector D = Feet - (Site < 0 ? Reed() : Bell());
 		if (IsWorking(Site) && FMath::Abs(D.X) < 270.f && FMath::Abs(D.Y) < 350.f && D.Z > -20.f && D.Z < 200.f) { return Site; }
 	}
-	return Outpost && Outpost->Holds(Feet) ? 2 : 0;
+	for (const ARFEOutpost* O : Outposts) { if (O->Holds(Feet)) { return 2; } }
+	return 0;
 }
 
 int32 ARFESingingCut::WallAt(const FVector& At, float Margin) const
@@ -328,6 +329,22 @@ ARFESingingCut::ARFESingingCut()
 	P.bOverride_AutoExposureSpeedDown = true;
 	P.AutoExposureSpeedUp = 6.f;
 	P.AutoExposureSpeedDown = 4.f;
+}
+
+void ARFESingingCut::SetMood(float Rain, float Fog, float Storm, float Bolt)
+{
+	const float Cloud = FMath::Clamp(FMath::Max3(Rain * 0.75f, Storm, Fog), 0.f, 1.f);
+	// Lightning is the sun for a moment: white, hard and from high up.
+	Sun->SetIntensity(FMath::Lerp(6.6f, 0.9f, Cloud) + 26.f * Bolt);
+	Sun->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(1.f, 0.86f, 0.72f), FLinearColor(0.62f, 0.74f, 0.80f), Cloud), FLinearColor(0.72f, 0.82f, 1.f), FMath::Clamp(Bolt * 3.f, 0.f, 1.f)));
+	Sun->SetRelativeRotation(FRotator(Bolt > 0.02f ? -38.f : -17.f, Bolt > 0.02f ? 196.f : 212.f, 0.f));
+	SkyFill->SetIntensity(FMath::Lerp(3.0f, 1.45f, Cloud) + 5.f * Bolt);
+	Haze->SetFogDensity(FMath::Lerp(0.012f, 0.34f, FMath::Clamp(Fog * Fog + Rain * 0.07f, 0.f, 1.f)));
+	Haze->SetSecondFogDensity(FMath::Lerp(0.055f, 0.55f, Fog));
+	Haze->SetSecondFogHeightFalloff(FMath::Lerp(0.9f, 0.42f, Fog));
+	const FLinearColor Air = FMath::Lerp(FLinearColor(0.175f, 0.215f, 0.235f), FLinearColor(0.085f, 0.115f, 0.105f), Cloud);
+	Haze->SetFogInscatteringColor(Air + FLinearColor(0.75f, 0.95f, 1.15f) * Bolt);
+	Haze->SetDirectionalInscatteringColor(FLinearColor(0.20f, 0.145f, 0.09f) * (1.f - 0.9f * Cloud));
 }
 
 void ARFESingingCut::OnConstruction(const FTransform& Transform)

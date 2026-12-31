@@ -26,12 +26,16 @@ public:
 	/** Call every frame while something is climbing out. The plates close by themselves. */
 	void HoldOpen() { Wanted = 1.f; }
 	bool IsClosed() const { return Open < 0.02f; }
+	/** How far the growth round the hole has crept, 0 to 1. It gets there slowly. */
+	void Creep(float To, bool bNow = false) { Grow = To; if (bNow) { Grown = -1.f; } }
 
 	static constexpr float Radius = 130.f;
 
 private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Plates;
-	float Open = 0.f, Wanted = 0.f, Shed = 0.f;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Roots;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Eggs;
+	float Open = 0.f, Wanted = 0.f, Shed = 0.f, Grow = 0.f, Grown = 0.f;
 };
 
 /** Two bone legs that plant, push back, then swing high and forward. */

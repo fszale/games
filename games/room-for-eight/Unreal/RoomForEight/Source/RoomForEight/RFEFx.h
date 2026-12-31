@@ -33,7 +33,7 @@ namespace RFEColor
 }
 
 /** Marks that stay on walls and ground. */
-enum class ERFEMark : uint8 { Shot, Blast, Acid, Ichor };
+enum class ERFEMark : uint8 { Shot, Blast, Acid, Ichor, Print, Trail };
 
 enum class ERFEShape : uint8 { Cube, Sphere, Cylinder, Cone };
 
@@ -83,6 +83,8 @@ public:
 	/** Leaves a mark on whatever stands still within Depth of here. The oldest one makes room. */
 	void Mark(const FVector& Location, const FVector& Normal, float Size, ERFEMark Kind, float Depth = 12.f);
 	/** Salt kicked up by feet. Skipped far from the eye. */
+	/** A footstep or a slime trail, laid along a heading. They have their own pool, so a fight does not wipe them away. */
+	void Print(const FVector& At, float Yaw, float Size, ERFEMark Kind = ERFEMark::Print);
 	void Dust(const FVector& Location, const FVector& Velocity, float Size);
 
 	static USoundBase* Sound(const TCHAR* Name);
@@ -122,7 +124,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> CaseMesh;
 	UPROPERTY(Transient) TArray<TObjectPtr<UDecalComponent>> Marks;
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> MarkMids;
-	int32 NextMark = 0;
+	int32 NextMark = 0, NextPrint = 0;
 	TArray<FSolid> Solids;
 	TArray<float> LightAge, LightLife, LightPeak;
 	int32 Next = 0, NextLight = 0;

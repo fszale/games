@@ -5,6 +5,9 @@
 #include "RFELane.h"
 #include "RFEOutwork.h"
 #include "RFESiege.h"
+#include "RFEMonsters.h"
+#include "RFEWeather.h"
+#include "RFEWorks.h"
 #include "RFESite.h"
 #include "RFESoldier.h"
 #include "RFESwarm.h"
@@ -49,8 +52,8 @@ void ARFESelfTest::AddOutworks()
 	{
 		ARFESiege& G = *Game->GetSiege();
 		if (T == 0.f) { G.BeginEmpty(); Place(Map->Reed() + FVector(-60, 0, 0), 0); G.Credit(500.f); G.SetClock(120.f); }
-		if (Phase == 0 && T > 1.f) { A = G.IsCannonCalled(); G.SetClock(161.f); Phase = 1; }
-		if (Phase == 1 && T > 1.5f) { return Expect(A == 0.f && G.IsCannonCalled(), TEXT("full bar at 2:00 did nothing, at 2:41 the airship set off")); }
+		if (Phase == 0 && T > 1.f) { A = G.IsCannonCalled(); G.SetClock(URFETuning::Get().CannonFrom + 1.f); Phase = 1; }
+		if (Phase == 1 && T > 1.5f) { return Expect(A == 0.f && G.IsCannonCalled(), TEXT("full bar at 2:00 did nothing, with the swarm the airship set off")); }
 		return EResult::Running;
 	}, 4.f);
 
@@ -124,7 +127,7 @@ void ARFESelfTest::AddOutworks()
 		{
 			bool bOthers = false;
 			for (const ARFEOutpost* O : G.GetPlots()) { bOthers |= O->IsFree(); }
-			return Expect(A == 0.f && FMath::IsNearlyEqual(B, 15.f, 0.6f) && Mark.X > 0.f && Me->GetHealth() > Mark.Y + 5.f && !bOthers, FString::Printf(TEXT("built in %.1f s, supplied, health %.0f to %.0f, no second one allowed"), B, Mark.Y, Me->GetHealth()));
+			return Expect(A == 0.f && FMath::IsNearlyEqual(B, 15.f, 0.6f) && Mark.X > 0.f && Me->GetHealth() > Mark.Y + 5.f && bOthers, FString::Printf(TEXT("built in %.1f s, supplied, health %.0f to %.0f, a second one allowed"), B, Mark.Y, Me->GetHealth()));
 		}
 		return EResult::Running;
 	}, 26.f);

@@ -95,7 +95,14 @@ public:
 	/** Bumped on every hit. Timed work compares it to notice an interruption. */
 	int32 HitCount = 0;
 
+	/** Hands on an outpost's gun, or off it with null. */
+	void Mount(class ARFEMountedGun* What);
+	class ARFEMountedGun* GetMount() const { return Mounted; }
 	ARFEInteractable* GetFocus() const { return Focus; }
+	float GetMud() const { return Mud; }
+	float GetVisorWater() const { return VisorWater; }
+	/** Something threw the ground at them. */
+	void Muddy(float Amount) { VisorDirt = FMath::Min(1.f, VisorDirt + Amount); }
 	float GetInteractAlpha() const;
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Eyes;
@@ -125,6 +132,14 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookAction;
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Mapping;
 	UPROPERTY(Transient) TObjectPtr<ARFEInteractable> Focus;
+
+	UPROPERTY(Transient) TObjectPtr<class ARFEMountedGun> Mounted;
+
+	/** What is on the visor, 0 to 1 each. Rain and mud build up outside and clear under a roof. */
+	void TickVisor(float DeltaSeconds);
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Visor;
+	float VisorWater = 0.f, VisorDirt = 0.f, VisorSlime = 0.f, Mud = 0.f;
+	int32 StepSide = 1;
 
 	bool bHeld[static_cast<int32>(ERFEAction::Count)] = {};
 	bool bPeekToggled = false;

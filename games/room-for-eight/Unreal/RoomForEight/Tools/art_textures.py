@@ -129,6 +129,15 @@ def surfaces(out):
     saw = (9 * (y + warp)) % 1
     pores = step(tile_noise(n, 40, 200, 0.6, seed=52), 0.7, 0.85)
     h = 0.25 + 0.55 * saw ** 2.2 + 0.2 * (tile_noise(n, 10, 300, 0.9, seed=53) - 0.5) - 0.2 * pores
+    # Hide: skinned muscle. Long folds that never run straight, swollen veins across them, and warts of every size.
+    sway = (tile_noise(n, 1, 14, 1.4, seed=61) - 0.5) * 0.55
+    folds = np.abs(np.sin(np.pi * (5 * (x + sway) + 1.6 * tile_noise(n, 2, 24, 1.2, seed=62)))) ** 0.6
+    veins = 1 - np.clip(np.abs(tile_noise(n, 2, 26, 1.1, seed=63) - 0.5) / 0.022, 0, 1)
+    veins = np.maximum(veins, 0.7 * (1 - np.clip(np.abs(tile_noise(n, 5, 60, 1.0, seed=64) - 0.5) / 0.018, 0, 1)))
+    warts = step(tile_noise(n, 12, 90, 0.7, seed=65), 0.66, 0.84)
+    fine = tile_noise(n, 30, 300, 0.7, seed=66)
+    hide = 0.18 + 0.36 * folds + 0.22 * veins + 0.26 * warts + 0.12 * (fine - 0.5)
+    save_surface(out, "Hide", hide, np.clip(0.62 - 0.30 * folds + 0.2 * (fine - 0.5), 0, 1), np.clip(0.75 * veins + 0.8 * warts + 0.3 * (fine - 0.5), 0, 1), 0.035)
     # Lethari enamel: fine gold lines that run in long scrolls, with small curls hanging off them.
     yy, xx = np.mgrid[0:n, 0:n] / n
     ink = np.zeros((n, n))

@@ -179,7 +179,7 @@ void ARFESelfTest::AddFeel()
 		for (const ARFEFoe* F : G.GetFoes()) { Ready += F->IsActive(); }
 		if (Phase == 0 && Ready == 10) { for (ARFEFoe* F : G.GetFoes()) { if (F->IsActive()) { F->ApplyHit(500.f, false); Waypoint |= 1 << static_cast<int32>(F->GetEnd()); } } Phase = 1; A = T; }
 		// Let them lie, so every pose runs and every one leaves.
-		if (Phase == 1 && T > A + 5.f)
+		if (Phase == 1 && T > A + 16.5f)
 		{
 			int32 Left = 0;
 			for (const ARFEFoe* F : G.GetFoes()) { Left += !F->IsDormant(); }
@@ -187,7 +187,7 @@ void ARFESelfTest::AddFeel()
 			return Expect(Kinds >= 3 && Left == 0, FString::Printf(TEXT("%d ways, %d still lying about"), Kinds, Left));
 		}
 		return EResult::Running;
-	}, 14.f);
+	}, 30.f);
 
 	Check(TEXT("Bursting stays occasional: rifle about one in eight, grenades more often"), [this](float T)
 	{
@@ -206,38 +206,38 @@ void ARFESelfTest::AddFeel()
 		int32 Ready = 0;
 		for (const ARFEFoe* F : G.GetFoes()) { Ready += F->IsActive(); }
 		if (Phase == 0 && Ready == 8) { for (ARFEFoe* F : G.GetFoes()) { for (int32 i = 0; i < 12 && F->IsActive(); ++i) { F->Blow = FVector(2, 0, 0); F->ApplyHit(400.f, false); } } Phase = 1; A = T; }
-		if (Phase == 1 && T > A + 5.5f)
+		if (Phase == 1 && T > A + 16.5f)
 		{
 			int32 Left = 0;
 			for (const ARFEFoe* F : G.GetFoes()) { Left += !F->IsDormant(); }
 			return Expect(Left == 0, FString::Printf(TEXT("%d of 8 left behind"), Left));
 		}
 		return EResult::Running;
-	}, 16.f);
+	}, 30.f);
 
 	Check(TEXT("Every wave ends in a counted break of at least ten seconds"), [this](float T)
 	{
 		ARFESiege& G = *Game->GetSiege();
 		if (T == 0.f) { G.Begin(ERFEDifficulty::Medium); Place(Map->Reed(), 0); }
-		// Reads the plan by moving the clock instead of waiting six minutes.
+		// Reads the plan instead of waiting twelve minutes.
 		TArray<float> Rests;
 		float Best = 0.f;
 		G.ScanBreaks(Rests);
 		FString Said;
-		bool bGood = Rests.Num() == ARFESiege::Waves - 1;
+		bool bGood = Rests.Num() == G.PartCount() - 1;
 		for (const float R : Rests) { bGood &= R >= 10.f; Said += FString::Printf(TEXT("%.0f "), R); Best = FMath::Max(Best, R); }
 		G.BeginEmpty();
 		return Expect(bGood, Said + TEXT("seconds"));
 	});
 
-	Check(TEXT("A bunker asks for repair below 75 and urgently at 35"), [this](float T)
+	Check(TEXT("A bunker asks for repair below three quarters and urgently at a third"), [this](float T)
 	{
 		if (T == 0.f) { Game->GetSiege()->BeginEmpty(); Place(Map->Bell(), 0); return EResult::Running; }
 		ARFESite& S = *Map->Site(-1);
 		const int32 Whole = S.Need();
-		S.Hit(26.f, S.GetActorLocation() + FVector(300, 0, 100));
+		S.Hit(34.f, S.GetActorLocation() + FVector(300, 0, 100));
 		const int32 Worn = S.Need();
-		S.Hit(40.f, S.GetActorLocation() + FVector(300, 0, 100));
+		S.Hit(52.f, S.GetActorLocation() + FVector(300, 0, 100));
 		return Expect(Whole == 0 && Worn == 1 && S.Need() == 2, FString::Printf(TEXT("%d, %d, %d"), Whole, Worn, S.Need()));
 	});
 }

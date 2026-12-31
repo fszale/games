@@ -24,6 +24,8 @@ class ARFETrooper : public AActor
 	GENERATED_BODY()
 
 public:
+	/** The outpost it was sent to, while that is its order. */
+	class ARFEOutpost* GetCamp() const { return Camp.Get(); }
 	ARFETrooper();
 	virtual void Tick(float DeltaSeconds) override;
 	void Setup(ARFESiege* InSiege, const FString& InName, ERFEKit InKit);
@@ -70,6 +72,7 @@ private:
 	/** Straight to a point, turning to face the way. True when there. */
 	bool Step(const FVector& To, float Pace, float DeltaSeconds);
 	bool GoOutpost(float DeltaSeconds);
+	TWeakObjectPtr<class ARFEOutpost> Camp;
 	bool GoInside(int32 Side, const FVector& To, float DeltaSeconds);
 	bool GoOutside(const FRFEField& Field, const FVector& To, float DeltaSeconds);
 	void Fight(float DeltaSeconds);
@@ -97,7 +100,8 @@ private:
 	ERFEOrder Order = ERFEOrder::Reed;
 	FVector Speed = FVector::ZeroVector, HoldAt = FVector::ZeroVector, WeldAt = FVector::ZeroVector, Around = FVector::ZeroVector;
 	FRFEField HoldField;
-	float Health = 0.f, Stride = 0.f, Run = 0.f, Down = -1.f, Look = 0.f, Rest = 1.f, Interval = 0.f, Aim = 0.f, AimPitch = 0.f, Lift = 0.f, Sheltered = 0.f, Flinch = 0.f, Puff = 0.f, Crowded = 0.f, Sortie = 0.f;
+	float Health = 0.f, Stride = 0.f, Run = 0.f, Down = -1.f, Look = 0.f, Rest = 1.f, Interval = 0.f, Aim = 0.f, AimPitch = 0.f, Lift = 0.f, Sheltered = 0.f, Flinch = 0.f, Puff = 0.f, Crowded = 0.f, Sortie = 0.f, Mud = 0.f, MudShown = 0.f, Gone = 0.f;
+	bool bLeftFoot = false;
 	int32 Post = INDEX_NONE, Within = 0, Rounds = 0, Grenades = 0;
 	float LobRest = 0.f;
 	int32 Voice = 1;

@@ -9,6 +9,7 @@
 #include "RFETrooper.h"
 #include "RFETuning.h"
 #include "RFEVoices.h"
+#include "RFEWorks.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -35,6 +36,10 @@ namespace
 }
 
 // Shared
+
+int32 ARFEOutwork::Most() const { return URFETuning::Get().MaxRaiders; }
+int32 ARFEOutpost::Most() const { return URFETuning::Get().OutpostRaiders; }
+float ARFEOutpost::Patience() const { return URFETuning::Get().RaidPatience; }
 
 void ARFEOutwork::Tick(float DeltaSeconds)
 {
@@ -332,6 +337,7 @@ void ARFEOutpost::BeginPlay()
 	}
 	const FVector Boxes[][2] = { { { 195, 0, 66 }, { 40, 460, 132 } }, { { 30, -222, 66 }, { 300, 36, 132 } }, { { 30, 222, 66 }, { 300, 36, 132 } }, { { 10, 0, 243 }, { 440, 500, 18 } } };
 	for (const auto& B : Boxes) { Solids.Add(RFEParts::Add(this, RootComponent, ERFEShape::Cube, B[0], B[1], FRotator::ZeroRotator, nullptr, true)); Solids.Last()->SetVisibility(false); }
+	Gun = GetWorld()->SpawnActor<ARFEMountedGun>(GetActorLocation() + FVector(150, 0, 148), FRotator::ZeroRotator);
 	Remove();
 }
 
@@ -349,6 +355,7 @@ float ARFEOutpost::WeldAlpha() const { return bStanding ? Health / MaxHealth() :
 void ARFEOutpost::Show()
 {
 	Shell->SetVisibility(bStanding);
+	if (Gun && Gun->IsThere() != bStanding) { Gun->SetThere(bStanding); }
 	for (UPointLightComponent* L : Lamps) { L->SetVisibility(bStanding); }
 	Pad->SetVisibility(!bStanding);
 	Ghost->SetVisibility(!bStanding && Built > 0.f);
@@ -371,13 +378,13 @@ FVector ARFEOutpost::PostAt(int32 Index) const
 
 FString ARFEOutpost::Refuse() const
 {
-	if (bStanding || !Siege->IsOutpostTime() || Siege->GetOutpost()) { return FString(); }
+	if (bStanding || !Siege->IsOutpostTime() || Siege->OutpostsUp() >= URFETuning::Get().OutpostsAtOnce) { return FString(); }
 	if (Wait > 0.f) { return FString::Printf(TEXT("Rubble. Clear in %d"), FMath::CeilToInt32(Wait)); }
 	for (const ARFEFoe* F : Siege->GetFoes()) { if (F->IsActive() && !F->Flies() && FVector::Dist2D(F->GetActorLocation(), GetActorLocation()) < 600.f) { return TEXT("Clear the enemies first"); } }
 	return FString();
 }
 
-bool ARFEOutpost::IsFree() const { return !bStanding && Siege && Siege->IsOutpostTime() && !Siege->GetOutpost() && Refuse().IsEmpty(); }
+bool ARFEOutpost::IsFree() const { return !bStanding && Siege && Siege->IsOutpostTime() && Siege->OutpostsUp() < URFETuning::Get().OutpostsAtOnce && Refuse().IsEmpty(); }
 
 bool ARFEOutpost::CanWeld(const ARFESoldier&) const { return bStanding ? Health < MaxHealth() : IsFree(); }
 

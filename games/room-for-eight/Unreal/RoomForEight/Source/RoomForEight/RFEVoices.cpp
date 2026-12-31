@@ -31,6 +31,14 @@ ARFEVoices::ARFEVoices()
 	Radio->SetupAttachment(RootComponent);
 	Radio->bAutoActivate = false;
 	Radio->bAllowSpatialization = false;
+	Radio->SetUsingAbsoluteLocation(true);
+	// Talk among soldiers comes from where they stand and carries across a bunker and a bit beyond.
+	Radio->bOverrideAttenuation = true;
+	Radio->AttenuationOverrides.bAttenuate = true;
+	Radio->AttenuationOverrides.bSpatialize = true;
+	Radio->AttenuationOverrides.AttenuationShape = EAttenuationShape::Sphere;
+	Radio->AttenuationOverrides.AttenuationShapeExtents = FVector(900.f);
+	Radio->AttenuationOverrides.FalloffDistance = 5200.f;
 }
 
 void ARFEVoices::BeginPlay()
@@ -62,15 +70,15 @@ USoundBase* ARFEVoices::Clip(int32 Line, int32 Voice) const
 /** 3 cuts off anything lower. 0 only fills a silence. */
 int32 ARFEVoices::RankOf(const TCHAR* When)
 {
-	for (const TCHAR* W : { TEXT("ReedHalf"), TEXT("BellHalf"), TEXT("ReedLow"), TEXT("BellLow"), TEXT("ReedDown"), TEXT("BellDown"), TEXT("BothDown"), TEXT("CannonOut"), TEXT("OutpostDown"), TEXT("Won"), TEXT("Lost") }) { if (Is(W, When)) { return 3; } }
+	for (const TCHAR* W : { TEXT("ReedHalf"), TEXT("BellHalf"), TEXT("ReedLow"), TEXT("BellLow"), TEXT("ReedDown"), TEXT("BellDown"), TEXT("BothDown"), TEXT("CannonOut"), TEXT("OutpostDown"), TEXT("Won"), TEXT("Lost"), TEXT("SeeBoss"), TEXT("WaveBoss"), TEXT("WaveDark"), TEXT("Storm"), TEXT("Nest"), TEXT("WaveDrop"), TEXT("DropLost"), TEXT("BossDead") }) { if (Is(W, When)) { return 3; } }
 	for (const TCHAR* W : { TEXT("NiceShot"), TEXT("Arrive"), TEXT("Repair"), TEXT("CannonHit"), TEXT("Grenade") }) { if (Is(W, When)) { return 1; } }
-	return Is(When, TEXT("Banter")) ? 0 : 2;
+	return Is(When, TEXT("Banter")) || Is(When, TEXT("FightTalk")) || Is(When, TEXT("RunTalk")) ? 0 : 2;
 }
 
 /** Seconds before the same kind of remark is welcome again. */
 float ARFEVoices::RestOf(const TCHAR* When)
 {
-	static const TPair<const TCHAR*, float> Rests[] = { { TEXT("SeeFlyer"), 45.f }, { TEXT("SeeBorer"), 45.f }, { TEXT("SeeAnchor"), 60.f }, { TEXT("Swarm"), 45.f }, { TEXT("HurtMan"), 14.f }, { TEXT("ManDown"), 9.f }, { TEXT("PlayerLow"), 22.f },
+	static const TPair<const TCHAR*, float> Rests[] = { { TEXT("SeeSliver"), 50.f }, { TEXT("SeeBoss"), 400.f }, { TEXT("Flare"), 20.f }, { TEXT("BossHurt"), 12.f }, { TEXT("SeeFlyer"), 45.f }, { TEXT("SeeBorer"), 45.f }, { TEXT("SeeAnchor"), 60.f }, { TEXT("Swarm"), 45.f }, { TEXT("HurtMan"), 14.f }, { TEXT("ManDown"), 9.f }, { TEXT("PlayerLow"), 22.f },
 		{ TEXT("Repair"), 50.f }, { TEXT("Grenade"), 16.f }, { TEXT("NiceShot"), 25.f }, { TEXT("CannonHit"), 22.f }, { TEXT("CannonLow"), 20.f }, { TEXT("Arrive"), 50.f }, { TEXT("Thanks"), 4.f } };
 	for (const auto& R : Rests) { if (Is(R.Key, When)) { return R.Value; } }
 	return 0.f;
@@ -118,6 +126,7 @@ bool ARFEVoices::Call(const TCHAR* When, const ARFETrooper* Who)
 		const float* Before = Last.Find(FString::Printf(TEXT("%s_%d"), L.Name, V));
 		// A real warning is worth hearing twice. Nothing else is.
 		if (Before && Clock - *Before < Again && Level < 3) { continue; }
+		if (Queue.ContainsByPredicate([i, V](const FWant& W) { return W.Line == i && W.Voice == V; })) { continue; }
 		Open.Add({ i, V });
 	}
 	if (Open.IsEmpty()) { return false; }
@@ -149,7 +158,11 @@ void ARFEVoices::Play(const FWant& Want)
 	{
 		Radio->SetSound(S);
 		Radio->SetPitchMultiplier(Pitch);
-		Radio->SetVolumeMultiplier(Volume * (Want.Rank == 0 ? 0.8f : 1.f));
+		Speaker = Want.Rank == 0 ? Nearest(Want.Voice, 6000.f) : nullptr;
+		Radio->bAllowSpatialization = Speaker.IsValid();
+		Radio->bOverrideAttenuation = Speaker.IsValid();
+		if (Speaker.IsValid()) { Radio->SetWorldLocation(Speaker->Head()); }
+		Radio->SetVolumeMultiplier(Volume * (Want.Rank == 0 ? 0.92f : 1.f));
 		Radio->Play();
 	}
 	const float Length = S ? S->GetDuration() / Pitch : 0.5f + FCString::Strlen(L.Words) * 0.055f;
@@ -169,20 +182,22 @@ void ARFEVoices::Hush()
 	NextChat = Clock + FMath::FRandRange(9.f, 16.f);
 }
 
-bool ARFEVoices::Chat()
+bool ARFEVoices::Chat(const TCHAR* When)
 {
+	// Short shouts come round again sooner than jokes do.
+	const float Stale = Is(When, TEXT("Banter")) ? Again * 4.f : Again * 1.1f;
 	if (IsTalking()) { return false; }
 	// Conversations whose every voice is alive and which nobody has heard lately.
 	TArray<int32> Open;
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Table); ++i)
 	{
-		if (!Is(Table[i].When, TEXT("Banter")) || Table[i].Turn != 0 || !InDate(Table[i], Today)) { continue; }
+		if (!Is(Table[i].When, When) || Table[i].Turn != 0 || !InDate(Table[i], Today)) { continue; }
 		bool bFits = true;
 		for (int32 k = i; k < UE_ARRAY_COUNT(Table) && bFits && (k == i || Table[k].Turn > 0); ++k)
 		{
 			const int32 V = Table[k].Who - TEXT('0');
 			const float* Before = Last.Find(FString::Printf(TEXT("%s_%d"), Table[k].Name, V));
-			bFits = Nearest(V, 4500.f) && !(Before && Clock - *Before < Again * 4.f);
+			bFits = Nearest(V, 4500.f) && !(Before && Clock - *Before < Stale);
 		}
 		// Something topical is twice as likely, while it lasts.
 		if (bFits) { Open.Add(i); if (Table[i].Until) { Open.Add(i); } }
@@ -246,16 +261,28 @@ void ARFEVoices::Watch(float DeltaSeconds)
 		Close += Gap < 3500.f;
 		if (Gap > 6500.f) { continue; }
 		if (F->Flies()) { Call(TEXT("SeeFlyer")); }
+		else if (F->GetKind() == ERFEFoe::Glut) { Call(TEXT("SeeBoss")); }
+		else if (F->GetKind() == ERFEFoe::Sliver && !F->IsUnseen(Me->GetPawnViewLocation())) { Call(TEXT("SeeSliver")); }
 		else if (F->GetKind() == ERFEFoe::Borer) { Call(TEXT("SeeBorer")); }
 		else if (F->GetKind() == ERFEFoe::Anchor) { Call(TEXT("SeeAnchor")); }
 	}
 	if (Close >= 13) { Call(TEXT("Swarm")); }
 	if (!Me->IsDown() && Me->GetHealth() < 30.f) { if (const ARFETrooper* T = Nearest(0, 1800.f)) { Call(TEXT("PlayerLow"), T); } }
 	if (const ARFECannon* Gun = Siege.GetCannon(); Gun->IsTarget() && Gun->GetHealth() < 45.f && Gun->SinceHit() < 4.f) { Call(TEXT("CannonLow")); }
-	// Jokes need a lull: nothing near, or nobody shooting.
-	const bool bLull = Close <= 1 && Me->GetHurt() <= 0.f && !Me->IsDown();
-	Silent = bLull && !IsTalking() ? Silent + 0.5f : 0.f;
-	if (bLull && URFEProfile::Get().bBanter && Clock > NextChat && Silent > 2.5f && Chat()) { NextChat = Clock + FMath::FRandRange(20.f, 34.f); }
+	// They talk all the time. Under fire it is short and loud, between waves it is slow, and there is much more of it.
+	const bool bRest = Siege.GetBreak() > 0.f && Siege.CountUp() <= 2, bLull = (bRest || Close <= 1) && Me->GetHurt() <= 0.f && !Me->IsDown();
+	Silent = IsTalking() ? 0.f : Silent + 0.5f;
+	if (!URFEProfile::Get().bBanter || Clock < NextChat || Me->IsDown()) { return; }
+	if (bLull)
+	{
+		if (Silent >= (bRest ? 1.f : 2.f) && Chat(TEXT("Banter"))) { NextChat = Clock + (bRest ? FMath::FRandRange(3.f, 6.f) : FMath::FRandRange(10.f, 18.f)); }
+	}
+	else if (Silent >= 1.5f)
+	{
+		bool bRunning = false;
+		for (const ARFETrooper* T : Siege.GetSquad()) { bRunning |= T->IsAlive() && T->GetVelocity().Size2D() > 250.0 && FVector::Dist2D(T->GetActorLocation(), Me->GetActorLocation()) < 4000.f; }
+		if ((bRunning && FMath::FRand() < 0.45f && Chat(TEXT("RunTalk"))) || Chat(TEXT("FightTalk"))) { NextChat = Clock + FMath::FRandRange(8.f, 15.f); }
+	}
 }
 
 void ARFEVoices::Tick(float DeltaSeconds)
@@ -265,6 +292,7 @@ void ARFEVoices::Tick(float DeltaSeconds)
 	const ARFEGameMode* G = GetWorld()->GetAuthGameMode<ARFEGameMode>();
 	if (G && G->GetSiege() && G->GetSiege()->IsOn()) { Watch(DeltaSeconds); }
 	if (Ends > 0.f && Clock >= Ends) { Ends = 0.f; Rank = -1; }
+	if (Speaker.IsValid() && IsTalking()) { Radio->SetWorldLocation(Speaker->Head()); }
 	Queue.RemoveAll([this](const FWant& W) { return Clock > W.Dies; });
 	if (IsTalking()) { return; }
 	if (Queue.Num() > 0) { const FWant W = Queue[0]; Queue.RemoveAt(0); Rest.Reset(); Play(W); }

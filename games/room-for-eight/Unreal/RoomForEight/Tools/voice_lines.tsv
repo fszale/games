@@ -2,14 +2,41 @@
 # who: C is lift control, * is each of the six squad voices, 1 to 6 is one of them. Rows that share an id are one conversation, in order.
 # A line about something current needs a source, the day it was checked and the last day it may play. After that day the game skips it.
 # After a change run: python make_voices.py   (it writes the sounds and RFEVoiceLines.inl), then import with RFE_PARTS=voices.
-wc1|WaveChorus|C|Lift control to all bunkers. The Chorus is coming up through the salt.
-wc2|WaveChorus|C|Movement under the salt. Chorus inbound. Get to your slits.
+wc1|WaveChorus|C|Lift control to all bunkers. The Chorus is coming up through the mud.
+wc2|WaveChorus|C|Movement under the mud. Chorus inbound. Get to your slits.
 wl1|WaveLethari|C|Lethari machines on approach. Watch the sky.
 wl2|WaveLethari|C|That is a Lethari horn. Eyes up, and hold the high road.
 wa1|WaveAgain|C|The Chorus again, and this time they brought everyone. Watch the walls.
 wa2|WaveAgain|C|Third wave. All of it. Keep those walls alive.
-wx1|WaveLast|C|Both of them at once. Hold until six and the lift is yours.
-wx2|WaveLast|C|Last wave. Everything they have. Hold for the lift.
+wb1|WaveBoth|C|Both of them at once. Everything with legs is coming your way.
+wb2|WaveBoth|C|Chorus and Lethari together. They must really dislike you.
+wt1|Storm|C|Weather is closing in and the dropship has to wait. Keep that signal mast standing.
+wt2|Storm|C|Big storm. We only see you through the mast. Weld it, whatever happens.
+wd1|WaveDrop|C|Dropship on final. It comes down between the bunkers. Do not let them touch it.
+wd2|WaveDrop|C|Your dropship is one minute out. Clear the ground for it.
+wv1|WaveAir|C|I have wings on the screen. A lot of wings. Look up.
+wv2|WaveAir|C|Air assault inbound. Turrets, slits, anything that points up.
+wn1|Nest|C|Something is growing in front of you. A second nest. Burn it out.
+wn2|Nest|C|New nest on the field. It will not stop until you stop it.
+wk1|WaveDark|C|Fog on all my screens. I am blind up here. Use your flares.
+wk2|WaveDark|C|I can't see them. That means they can't be seen. Flares, now.
+wo1|WaveBoss|C|I have one contact. Just one. It is the size of your bunker.
+wo2|WaveBoss|C|The ground sensors just broke. All of them. Something is coming up.
+dd1|DropDown|C|Dropship is on the ground. Forty five seconds to unload.
+da1|DropAway|C|Dropship is away and clean. That is how it is done.
+da2|DropAway|C|She is up. Two more for your squad, and tools for the rest.
+dl1|DropLost|C|We lost the dropship. We lost all of it.
+mh1|MastHeld|C|Storm is passing and I still see you. Good work on that mast.
+ml1|MastLost|C|The mast is gone. We will find you by the noise.
+nd1|NestDead|C|The nest is dead. Somebody buy that soldier a drink.
+tu1|TurretUp|C|Missile turret online. They will hate that, and they will come for it.
+tu2|TurretUp|C|New turret on my board. Expect more wings.
+td1|TurretDown|C|Turret is down.
+bs1|BossHurt|C|It is bleeding. Keep going.
+bs2|BossHurt|C|That hurt it. Do that again.
+bs3|BossHurt|C|It is calling for help. Good. That means it needs some.
+bx1|BossDead|C|It is down. I don't believe it. It is down.
+bx2|BossDead|C|Contact is not moving. All bunkers, stand easy. Well. Easier.
 cl1|Clear|C|All clear. Patch the walls, patch each other, reload.
 cl2|Clear|C|The field is quiet. Use it.
 cl3|Clear|C|Nice work. You have a few seconds. Spend them on repairs.
@@ -28,7 +55,7 @@ cc2|CannonCall|C|Look up. That large object is yours. Do not stand under it.
 co1|CannonOut|C|The cannon is out. Get a Patcher on it.
 ou1|OutpostUp|C|Outpost is on the map. Room for four.
 od1|OutpostDown|C|We lost the outpost.
-wi1|Won|C|Six minutes. The crossing holds. Bring them home.
+wi1|Won|C|The crossing holds. Lift is on the way. Bring them home.
 lo1|Lost|C|We lost the crossing. Fall back. We will try again.
 cu1|CannonUp|*|The big gun is up!
 cu2|CannonUp|*|Oh, she is beautiful.
@@ -76,6 +103,13 @@ rw1|Repair|*|Wall's holding. For now.
 rw2|Repair|*|Patching the wall. Cover me.
 ne1|Arrive|*|Reporting in. What did I miss?
 ne2|Arrive|*|Fresh from the barracks. Where's the queue?
+xs1|SeeSliver|*|Did you see that? In the fog?
+xs2|SeeSliver|*|Something pale out there. It stopped when I looked.
+xg1|SeeBoss|*|What is that? What is that!
+xg2|SeeBoss|*|Oh no. No, no. That's not a hill.
+xf1|Flare|*|Flare going up!
+xf2|Flare|*|Let's see what's out there.
+xf3|Flare|*|Light! And I wish I hadn't.
 p1|Pain|*|Ow!
 p2|Pain|*|Ouch!
 p3|Pain|*|Agh!
@@ -103,9 +137,9 @@ b06|Banter|5|Fashion.
 b07|Banter|1|If I don't make it, tell them I went down fighting.
 b07|Banter|4|Last time you slipped on a grenade box.
 b07|Banter|1|Fighting the box.
-b08|Banter|3|The salt gets in everything. My boots. My tea.
+b08|Banter|3|The mud gets in everything. My boots. My tea.
 b08|Banter|2|You have tea?
-b08|Banter|3|I have salt with tea in it.
+b08|Banter|3|I have mud with tea in it.
 b09|Banter|5|Whoever tuned these walls has never lived in a flat with neighbours.
 b09|Banter|6|They bang back, I'll give them that.
 b10|Banter|2|One star. Loud. Cold. Guests eat the furniture.
@@ -114,9 +148,9 @@ b10|Banter|2|Contract says I have to.
 b11|Banter|4|I'm on my break.
 b11|Banter|6|We get breaks?
 b11|Banter|4|Twelve seconds. You're ruining it.
-b12|Banter|1|I spy with my little eye something beginning with S.
-b12|Banter|3|If it's salt again I'm leaving.
-b12|Banter|1|Skirl. Behind you. No, I'm joking.
+b12|Banter|1|I spy with my little eye something beginning with M.
+b12|Banter|3|If it's mud again I'm leaving.
+b12|Banter|1|Monster. Behind you. No, I'm joking.
 b13|Banter|6|Do you think the airship pilot gets hazard pay?
 b13|Banter|1|He gets altitude.
 b14|Banter|2|My horoscope said today I'd meet someone new.
@@ -124,7 +158,7 @@ b14|Banter|4|How many legs did it mention?
 b15|Banter|5|When this is over I'm opening a restaurant.
 b15|Banter|3|What would you serve?
 b15|Banter|5|Anything that doesn't scream.
-b16|Banter|3|Six minutes. That's all they ever ask.
+b16|Banter|3|One more wave. That's all they ever ask.
 b16|Banter|6|It's always the last one that's long.
 b17|Banter|1|I've named the wall.
 b17|Banter|5|You named the wall?
@@ -147,6 +181,118 @@ b23|Banter|4|Don't miss.
 b24|Banter|1|You know what I'd give for a door that closes?
 b24|Banter|2|Your left arm?
 b24|Banter|1|I was going to say a week's pay. But sure.
+f01|FightTalk|1|Left! On the left!
+f01|FightTalk|3|I see it, I see it!
+f02|FightTalk|2|Reloading!
+f02|FightTalk|4|Covering you!
+f02|FightTalk|2|I'm back in!
+f03|FightTalk|5|They're climbing the wall!
+f03|FightTalk|6|Then shoot down!
+f04|FightTalk|3|How many was that?
+f04|FightTalk|1|Stop counting and shoot!
+f05|FightTalk|6|It spat on me! It spat on me!
+f05|FightTalk|2|Wipe it off! Fast!
+f06|FightTalk|4|Why won't it stay down?
+f06|FightTalk|5|Shoot it again!
+f06|FightTalk|4|I did shoot it again!
+f07|FightTalk|1|Who's got the right side?
+f07|FightTalk|6|I have! Mostly!
+f08|FightTalk|2|That one had my helmet in its mouth!
+f08|FightTalk|3|Did it like it?
+f08|FightTalk|2|It came back for seconds!
+f09|FightTalk|5|I'm down to my last magazine!
+f09|FightTalk|1|Take mine! Here!
+f10|FightTalk|3|Behind the wreck! Two of them!
+f10|FightTalk|4|Got one!
+f10|FightTalk|3|Got the other!
+f11|FightTalk|6|Keep them off the slit!
+f11|FightTalk|5|I'm keeping! I'm keeping!
+f12|FightTalk|4|The smell! What is that smell?
+f12|FightTalk|2|That's the inside of one!
+f13|FightTalk|1|Aim for the pale bit!
+f13|FightTalk|5|It's all pale bits!
+f14|FightTalk|2|There's slime on my trigger!
+f14|FightTalk|6|Then pull harder!
+f15|FightTalk|3|Tell me that's the last of them!
+f15|FightTalk|6|That's the last of them!
+f15|FightTalk|3|Liar!
+f16|FightTalk|5|It's looking at me!
+f16|FightTalk|4|It has no eyes!
+f16|FightTalk|5|It's still looking at me!
+r01|RunTalk|1|Moving! Cover me!
+r01|RunTalk|4|Go, go! I've got you!
+r02|RunTalk|3|Don't stop in the mud!
+r02|RunTalk|2|The mud has my boot!
+r02|RunTalk|3|Leave the boot!
+r03|RunTalk|5|Run faster!
+r03|RunTalk|6|I'm carrying the heavy one!
+r04|RunTalk|2|Which way?
+r04|RunTalk|1|Away from the teeth!
+r05|RunTalk|6|Heads down, crossing now!
+r05|RunTalk|3|Right behind you!
+r06|RunTalk|4|I hate this part.
+r06|RunTalk|5|You hate every part.
+r06|RunTalk|4|This part more.
+b25|Banter|3|Listen.
+b25|Banter|1|I don't hear anything.
+b25|Banter|3|That's what I mean.
+b26|Banter|6|Is that rain, or is something breathing?
+b26|Banter|2|It's rain.
+b26|Banter|6|You didn't even listen.
+b27|Banter|4|My boots have something living in them.
+b27|Banter|5|Your feet.
+b27|Banter|4|Something else.
+b28|Banter|1|You holding up?
+b28|Banter|6|Ask me when it's over.
+b28|Banter|1|I'm asking now.
+b28|Banter|6|Then yes. Thanks.
+b29|Banter|2|The slime washes off, right?
+b29|Banter|3|Mostly.
+b29|Banter|2|Mostly?
+b29|Banter|3|Give it a week.
+b30|Banter|5|Something moved in that puddle.
+b30|Banter|4|That's your reflection.
+b30|Banter|5|It waved.
+b31|Banter|3|Do they feel it, when we hit them?
+b31|Banter|4|I hope so.
+b31|Banter|3|That's dark.
+b31|Banter|4|Look around. Everything's dark.
+b32|Banter|1|Check your seals. The acid finds the gaps.
+b32|Banter|5|Checked.
+b32|Banter|1|Check them again.
+b32|Banter|5|Checked again, mother.
+b33|Banter|6|I used to like the sound of rain.
+b33|Banter|1|You will again.
+b34|Banter|2|What did you do before this?
+b34|Banter|6|Piano tuner.
+b34|Banter|2|Really?
+b34|Banter|6|It was quieter.
+b35|Banter|4|Who's got the good rations?
+b35|Banter|3|There are good rations?
+b35|Banter|4|There were.
+b36|Banter|5|They planned this for a dry season.
+b36|Banter|2|This is the dry season.
+b37|Banter|1|Three hundred metres of mud, and they still want our bunker.
+b37|Banter|3|Location, location, location.
+b38|Banter|6|That egg out there. It twitched.
+b38|Banter|5|Everything twitches if you stare.
+b38|Banter|6|You stare at it, then.
+b39|Banter|2|If one gets inside, what's the plan?
+b39|Banter|1|We go outside.
+b39|Banter|2|That's the whole plan?
+b39|Banter|1|I kept it simple.
+b40|Banter|3|Somebody write this down. I was brave today.
+b40|Banter|5|You screamed.
+b40|Banter|3|Bravely.
+b41|Banter|4|The turret has a better view than us.
+b41|Banter|6|The turret doesn't get wet socks.
+b42|Banter|5|How long do we have?
+b42|Banter|1|Long enough to be scared, not long enough to sleep.
+b43|Banter|2|I can still see it when I close my eyes.
+b43|Banter|4|Then keep them open. We need them.
+b44|Banter|6|I found a tooth in the wall.
+b44|Banter|3|Ours or theirs?
+b44|Banter|6|I'm not going to check.
 c01|Banter|3|Big game's on Valentine's Day this year. My other half is thrilled.
 c01|Banter|5|About the game?
 c01|Banter|3|About the sarcasm.

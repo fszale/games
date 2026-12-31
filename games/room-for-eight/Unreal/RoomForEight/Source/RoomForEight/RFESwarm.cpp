@@ -1,5 +1,6 @@
 #include "RFESwarm.h"
 #include "RoomForEight.h"
+#include "RFEWeather.h"
 #include "RFEFx.h"
 #include "RFELane.h"
 #include "RFESiege.h"
@@ -47,7 +48,9 @@ ARFEShot* ARFEShot::Launch(ARFESiege& Siege, ERFEShot Kind, const FVector& From,
 		S->Velocity = (Aim - From) / T + FVector(0, 0, 0.5f * S->Gravity * T);
 		const bool bShell = Kind == ERFEShot::Shell;
 		const float Size = bShell ? 46.f : Kind == ERFEShot::Lob ? 34.f : 22.f;
-		RFEParts::Add(S, S->RootComponent, ERFEShape::Sphere, FVector::ZeroVector, FVector(Size * 1.5f, Size, Size), FRotator::ZeroRotator, RFEParts::Skin(bShell ? TEXT("M_JadeGlow") : TEXT("M_Acid")));
+		RFEParts::Add(S, S->RootComponent, ERFEShape::Sphere, FVector::ZeroVector, FVector(Size * 1.5f, Size, Size), FRotator::ZeroRotator, RFEParts::Skin(bShell ? TEXT("M_JadeGlow") : TEXT("M_AcidSac")));
+		// A gob, not a ball: smaller lumps trail behind it on a string.
+		if (!bShell) { for (int32 i = 1; i < 4; ++i) { RFEParts::Add(S, S->RootComponent, ERFEShape::Sphere, FVector(-Size * 0.75f * i, FMath::FRandRange(-4.f, 4.f), FMath::FRandRange(-4.f, 4.f)), FVector(Size * 0.8f, Size * 0.6f, Size * 0.6f) * (1.f - 0.24f * i), FRotator(FMath::FRand() * 60.f, 0, 0), RFEParts::Skin(TEXT("M_AcidSac"))); } }
 		break;
 	}
 	}
@@ -168,7 +171,7 @@ void ARFEShot::Tick(float DeltaSeconds)
 
 const TCHAR* ARFEFoe::Name(ERFEFoe InKind)
 {
-	static const TCHAR* Names[] = { TEXT("Skirl"), TEXT("Weeper"), TEXT("Spitter"), TEXT("Borer"), TEXT("Husher"), TEXT("Strider"), TEXT("Anchor"), TEXT("Skiff") };
+	static const TCHAR* Names[] = { TEXT("Skirl"), TEXT("Weeper"), TEXT("Spitter"), TEXT("Borer"), TEXT("Husher"), TEXT("Shrike"), TEXT("Sliver"), TEXT("Nest"), TEXT("Glut"), TEXT("Strider"), TEXT("Anchor"), TEXT("Skiff") };
 	return Names[static_cast<int32>(InKind)];
 }
 
@@ -298,14 +301,17 @@ bool ARFEFoe::TickRaid(float DeltaSeconds)
 		if (RaidLook > 0.f || Prey || !IsCalm()) { return false; }
 		RaidLook = FMath::FRandRange(0.6f, 1.1f);
 		ARFEOutwork* W = Siege->RaidNear(GetActorLocation(), 2300.f);
-		if (!W || Siege->Raiding(W) >= T.MaxRaiders || FMath::FRand() > 0.35f) { return false; }
+		if (!W || Siege->Raiding(W) >= W->Most() || FMath::FRand() > W->Pull()) { return false; }
 		Raid = W;
+		RaidAge = 0.f;
 		RaidClock = RaidStuck = 0.f;
 		DropSlot();
 	}
 	// A person in reach is still worth more than a gun.
 	Hunt(DeltaSeconds);
-	if (Prey || !Raid->IsTarget() || RaidStuck > 2.5f) { Raid = nullptr; RaidLook = 6.f; Spot = FVector::ZeroVector; return false; }
+	// It holds them up. It does not hold them for good.
+	const bool bBored = (RaidAge += DeltaSeconds) > Raid->Patience();
+	if (Prey || bBored || !Raid->IsTarget() || RaidStuck > 2.5f) { Raid = nullptr; RaidLook = bBored ? 40.f : 6.f; Spot = FVector::ZeroVector; return false; }
 	const FVector To = Raid->GetActorLocation();
 	const float Gap = FVector::Dist2D(GetActorLocation(), To) - Raid->Reach - Radius * 0.6f;
 	if (Gap > RaidRange())
@@ -339,6 +345,8 @@ bool ARFEFoe::TickRaid(float DeltaSeconds)
 float ARFEFoe::Walk(const FVector& Toward, float Speed, float DeltaSeconds, bool bTurn)
 {
 	const FRFENav& Ways = Siege->GetMap()->Ways();
+	// Rain makes the living ones bold.
+	if (!IsMachine(Kind) && Siege->GetWeather()) { Speed *= 1.f + 0.12f * Siege->GetWeather()->GetRain(); }
 	const FVector At = GetActorLocation();
 	const FVector To = (Toward - At) * FVector(1, 1, 0);
 	const float Left = To.Size();
@@ -360,6 +368,16 @@ float ARFEFoe::Walk(const FVector& Toward, float Speed, float DeltaSeconds, bool
 	}
 	// Never inside a bunker, whatever pushed it there.
 	if (Siege->GetMap()->WallAt(Next, 20.f) != 0 && Siege->GetMap()->WallAt(At, 20.f) == 0) { Next = At; }
+	// The wet ones leave a trail that shines when the light catches it.
+	if (const float Wide = Kind == ERFEFoe::Glut ? 210.f : Kind == ERFEFoe::Borer || Kind == ERFEFoe::Weeper ? 58.f : Kind == ERFEFoe::Sliver ? 36.f : 0.f; Wide > 0.f && bSalt && At.Z < 30.f)
+	{
+		Smeared += (Next - At).Size2D();
+		if (Smeared > Wide * 1.3f)
+		{
+			Smeared = 0.f;
+			if (ARFEFx* Fx = ARFEFx::Get(this)) { Fx->Print(FVector(At.X, At.Y, 0.f), (Next - At).Rotation().Yaw, Wide, ERFEMark::Trail); }
+		}
+	}
 	// Reads the ground a stride ahead, so it climbs onto cover instead of popping up when it arrives.
 	float Floor = FMath::Max(GroundZ(Next), Left > 60.f ? GroundZ(Next + To.GetSafeNormal() * FMath::Min(170.f, Left)) : -1000.f);
 	// Lids over the trench have gaps that feet step across.

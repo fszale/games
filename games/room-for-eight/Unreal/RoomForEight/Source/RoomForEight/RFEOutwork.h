@@ -24,6 +24,10 @@ public:
 	virtual float MaxHealth() const { return 100.f; }
 	float GetHealth() const { return Health; }
 	float SinceHit() const { return HitAge; }
+	/** How many may tear at it at once, how readily they turn to it, and for how long each one stays. */
+	virtual int32 Most() const;
+	virtual float Pull() const { return 0.35f; }
+	virtual float Patience() const { return 1.e6f; }
 	/** How far out its walls are, for whoever comes to claw at it. */
 	float Reach = 200.f;
 
@@ -84,7 +88,7 @@ private:
 	bool bLoaded = false;
 };
 
-/** A small extra bunker the player can build on one of three marked spots. No shield. Room for four. It heals and supplies. */
+/** A forward base the player can build on three marked spots, two at once. It draws fire. A machine gun looks over its front wall. No shield. Room for four. It heals and supplies. */
 UCLASS(NotPlaceable)
 class ARFEOutpost : public ARFEOutwork
 {
@@ -108,6 +112,10 @@ public:
 	FVector PostAt(int32 Index) const;
 	FVector Rear() const { return GetActorLocation() + FVector(-340, 0, 0); }
 	virtual bool IsTarget() const override { return bStanding; }
+	virtual int32 Most() const override;
+	virtual float Pull() const override { return 0.45f; }
+	virtual float Patience() const override;
+	class ARFEMountedGun* GetGun() const { return Gun; }
 	virtual const TCHAR* Title() const override { return TEXT("Outpost"); }
 	virtual float MaxHealth() const override;
 	virtual bool CanWeld(const ARFESoldier& Soldier) const override;
@@ -126,6 +134,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Ghost;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Solids;
 	UPROPERTY(Transient) TArray<TObjectPtr<class UPointLightComponent>> Lamps;
+	UPROPERTY(Transient) TObjectPtr<class ARFEMountedGun> Gun;
 	const TCHAR* Place = TEXT("");
 	float Built = 0.f, Wait = 0.f;
 	bool bStanding = false;

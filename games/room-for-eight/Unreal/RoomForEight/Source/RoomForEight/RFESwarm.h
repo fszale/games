@@ -9,7 +9,7 @@ class ARFESiege;
 class ARFESite;
 
 UENUM()
-enum class ERFEFoe : uint8 { Skirl, Weeper, Spitter, Borer, Husher, Strider, Anchor, Skiff, Count UMETA(Hidden) };
+enum class ERFEFoe : uint8 { Skirl, Weeper, Spitter, Borer, Husher, Shrike, Sliver, Nest, Glut, Strider, Anchor, Skiff, Count UMETA(Hidden) };
 
 /** What flies out of an enemy. One actor per shot. */
 UENUM()
@@ -51,6 +51,8 @@ public:
 	static const TCHAR* Name(ERFEFoe InKind);
 	static bool IsMachine(ERFEFoe InKind) { return InKind >= ERFEFoe::Strider; }
 	virtual bool Flies() const { return false; }
+	/** Hidden by the dark from someone looking from here. */
+	virtual bool IsUnseen(const FVector& Eye) const { return false; }
 	int32 GetSide() const { return Side; }
 	AActor* GetPrey() const { return Prey; }
 	class ARFEOutwork* GetRaid() const { return Raid; }
@@ -93,6 +95,8 @@ protected:
 
 	/** One step on foot, round neighbours, over low cover and never into a wall. Returns the distance left. */
 	float Walk(const FVector& Toward, float Speed, float DeltaSeconds, bool bTurn = true);
+	/** Ground covered since the last smear of slime. */
+	float Smeared = 0.f;
 	/** Along a field. False when it is there or there is no way. */
 	bool Travel(const FRFEField& Field, float Speed, float DeltaSeconds);
 	/** Up to the wall at a place of its own. True once it stands there. */
@@ -110,7 +114,7 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<ARFESiege> Siege;
 	UPROPERTY(Transient) TObjectPtr<AActor> Prey;
 	UPROPERTY(Transient) TObjectPtr<ARFEOutwork> Raid;
-	float RaidLook = 0.f, RaidClock = 0.f, RaidStuck = 0.f;
+	float RaidLook = 0.f, RaidClock = 0.f, RaidAge = 0.f, RaidStuck = 0.f;
 	ERFEFoe Kind = ERFEFoe::Skirl;
 	FRFELegs Limbs;
 	FVector StartAt = FVector::ZeroVector, Drift = FVector::ZeroVector, Spot = FVector::ZeroVector;

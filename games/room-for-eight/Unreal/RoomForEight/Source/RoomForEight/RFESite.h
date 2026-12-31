@@ -24,6 +24,8 @@ public:
 	void Show(float Heat);
 	/** Structure missing here. */
 	float Damage = 0.f;
+	/** How much of the look stays for good. */
+	float Scar = 0.f;
 	float Smoke = 0.f;
 
 private:
@@ -90,6 +92,11 @@ public:
 	void Hit(float Amount, const FVector& At);
 	bool IsStanding() const { return bStanding; }
 	float GetStructure() const { return Structure; }
+	/** What it can be mended to. Every scar takes a little off for the rest of the level. */
+	float StructureMax() const;
+	float StructureAlpha() const { return Structure / StructureMax(); }
+	int32 GetScars() const { return Scars; }
+	void AddScar();
 	float GetShield() const { return Shield; }
 	float ShieldMax() const;
 	int32 GetLevel() const { return Level; }
@@ -97,7 +104,7 @@ public:
 	const TCHAR* GetName2() const { return Side < 0 ? TEXT("Reed") : TEXT("Bell"); }
 	float SinceHit() const { return HitAge; }
 	/** 0 fine, 1 worth a repair, 2 urgent. */
-	int32 Need() const { return !bStanding || Structure <= 35.f ? 2 : Structure < 75.f || (Level > 0 && Shield < ShieldMax() * 0.35f) ? 1 : 0; }
+	int32 Need() const { return !bStanding || StructureAlpha() <= 0.35f ? 2 : StructureAlpha() < 0.75f || (Level > 0 && Shield < ShieldMax() * 0.35f) ? 1 : 0; }
 	FVector LastHitAt() const { return HitAt; }
 
 	/** Work from builders, summed at the end of the frame with the builder rates. */
@@ -133,7 +140,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Bulb;
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> BulbLight;
 	int32 Side = -1, Level = 0;
-	float Structure = 100.f, Shield = 0.f, Flash = 0.f, HitAge = 100.f, Clear = 0.f, Built = 0.f, Puff = 0.f, SoundRest = 0.f;
+	int32 Scars = 0;
+	float Neglected = 0.f;
+	float Structure = 130.f, Shield = 0.f, Flash = 0.f, HitAge = 100.f, Clear = 0.f, Built = 0.f, Puff = 0.f, SoundRest = 0.f;
 	bool bStanding = true;
 	FVector HitAt = FVector::ZeroVector;
 	struct FWork { ARFEPatch* Patch; float Amount; int32 Kind; };

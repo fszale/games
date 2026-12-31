@@ -1,10 +1,14 @@
 #include "RFESoldier.h"
 #include "RoomForEight.h"
+#include "RFEWorks.h"
 #include "RFEFx.h"
 #include "RFEGame.h"
 #include "RFELane.h"
 #include "RFESiege.h"
 #include "RFEVoices.h"
+#include "RFEWeather.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/Material.h"
 #include "RFETuning.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -181,6 +185,7 @@ void ARFESoldier::OnPressed(ERFEAction Action)
 	bHeld[static_cast<int32>(Action)] = true;
 	// An exchange takes both hands. Letting go of Interact ends it and gives everything back.
 	if (IsDown() || (IsExchanging() && Action != ERFEAction::Interact)) { return; }
+	if (Mounted && (Action == ERFEAction::Jump || Action == ERFEAction::Vault || Action == ERFEAction::Crouch || Action == ERFEAction::Peek || Action == ERFEAction::Reload)) { return; }
 	switch (Action)
 	{
 	case ERFEAction::Crouch:
@@ -202,6 +207,7 @@ void ARFESoldier::OnPressed(ERFEAction Action)
 		Kit->Throw();
 		break;
 	case ERFEAction::Interact:
+		if (Mounted) { Mount(nullptr); bInteractSpent = true; break; }
 		InteractTime = 0.f;
 		InteractHits = HitCount;
 		bInteractSpent = false;
@@ -245,7 +251,7 @@ void ARFESoldier::OnLook(const FInputActionValue& Value)
 
 FVector2D ARFESoldier::MoveInput() const
 {
-	if (IsExchanging()) { return FVector2D::ZeroVector; }
+	if (IsExchanging() || Mounted) { return FVector2D::ZeroVector; }
 	return FVector2D(
 		(Held(ERFEAction::Forward) ? 1.f : 0.f) - (Held(ERFEAction::Back) ? 1.f : 0.f),
 		(Held(ERFEAction::Right) ? 1.f : 0.f) - (Held(ERFEAction::Left) ? 1.f : 0.f));
@@ -342,6 +348,7 @@ void ARFESoldier::Tick(float DeltaSeconds)
 	TickEyes(DeltaSeconds);
 	TickRecoil(DeltaSeconds);
 	TickInteract(DeltaSeconds);
+	TickVisor(DeltaSeconds);
 	Kit->Advance(DeltaSeconds);
 }
 
@@ -393,6 +400,14 @@ void ARFESoldier::TickMove(float DeltaSeconds)
 			StepDistance = 0.f;
 			const float Z = Feet().Z;
 			ARFEFx::Play2D(this, Z > 60.f ? TEXT("S_StepDeck") : TEXT("S_StepSalt"), bIsCrouched ? 0.15f : bSprinting ? 0.5f : 0.32f, FMath::FRandRange(0.9f, 1.1f));
+			if (ARFEFx* Fx = ARFEFx::Get(this); Fx && Z < 60.f && !IsSupplied())
+			{
+				StepSide = -StepSide;
+				const float Yaw = GetVelocity().Rotation().Yaw;
+				const FVector At = Feet() + FRotator(0, Yaw, 0).RotateVector(FVector(0, 13.f * StepSide, 0));
+				Fx->Print(At, Yaw, 19.f);
+				if (bSprinting) { for (int32 i = 0; i < 4; ++i) { Fx->Spark(At + FVector(0, 0, 4), GetVelocity() * 0.25f + FMath::VRand() * 110.f + FVector(0, 0, 130), 1.6f, 0.4f, FLinearColor(0.16f, 0.15f, 0.12f), 0.8f, 900.f); } }
+			}
 		}
 	}
 }
@@ -618,8 +633,40 @@ void ARFESoldier::TickRecoil(float DeltaSeconds)
 	Controller->SetControlRotation(R);
 }
 
+void ARFESoldier::Mount(ARFEMountedGun* What)
+{
+	if (What == Mounted) { return; }
+	if (Mounted) { Mounted->LetGo(); }
+	Mounted = What;
+	Focus = nullptr;
+	ARFEFx::Play2D(this, TEXT("S_Pick"), 0.7f, What ? 0.8f : 1.2f);
+	if (!What) { return; }
+	StopSlide();
+	UnCrouch();
+	bPeekToggled = false;
+	Kit->Interrupt();
+	GetCharacterMovement()->StopMovementImmediately();
+	SetActorLocation(What->Stand() + FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.f), false, nullptr, ETeleportType::TeleportPhysics);
+}
+
 void ARFESoldier::TickInteract(float DeltaSeconds)
 {
+	if (Mounted)
+	{
+		if (!Mounted->IsThere() || IsDown()) { Mount(nullptr); return; }
+		// The gun turns as far as its post allows and the view goes with it.
+		if (Controller)
+		{
+			FRotator R = Controller->GetControlRotation().GetNormalized();
+			R.Yaw = FMath::Clamp(R.Yaw, -85.f, 85.f);
+			R.Pitch = FMath::Clamp(R.Pitch, -20.f, 55.f);
+			Controller->SetControlRotation(R);
+			// They stand on the step behind it and walk round as it turns.
+			GetCharacterMovement()->Velocity = FVector::ZeroVector;
+			SetActorLocation(Mounted->Stand() + FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.f));
+		}
+		return;
+	}
 	ARFEInteractable* Best = nullptr;
 	float BestDistance = 260.f;
 	const FVector From = Eyes->GetComponentLocation();
@@ -714,6 +761,7 @@ void ARFESoldier::TakeSpike(float Damage, const FVector& From)
 	if (Health <= 0.f)
 	{
 		DownTime = 0.f;
+		Mount(nullptr);
 		StopSlide();
 		if (IsVaulting()) { VaultAlpha = -1.f; GetCharacterMovement()->SetMovementMode(MOVE_Falling); }
 		bSprinting = false;
@@ -724,8 +772,35 @@ void ARFESoldier::TakeSpike(float Damage, const FVector& From)
 	}
 }
 
+void ARFESoldier::TickVisor(float DeltaSeconds)
+{
+	if (!Visor)
+	{
+		UMaterialInterface* Skin = RFEParts::Skin(TEXT("M_VisorWet"));
+		if (!Skin || Skin->GetMaterial()->MaterialDomain != MD_PostProcess) { return; }
+		Visor = UMaterialInstanceDynamic::Create(Skin, this);
+		Eyes->PostProcessSettings.AddBlendable(Visor, 1.f);
+	}
+	const ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>();
+	const ARFEWeather* Sky = Game && Game->GetSiege() ? Game->GetSiege()->GetWeather() : nullptr;
+	const float Rain = Sky ? Sky->GetRain() : 0.f;
+	const bool bOut = !IsSupplied();
+	// Looking up into it is worse. A roof lets it run off.
+	const float Want = bOut ? Rain * (0.55f + 0.6f * FMath::Clamp(GetControlRotation().GetNormalized().Pitch / 45.f, 0.f, 1.f)) : 0.f;
+	VisorWater = FMath::FInterpConstantTo(VisorWater, FMath::Min(1.f, Want), DeltaSeconds, bOut ? 0.3f : 0.13f);
+	// Rain rinses mud and slime, and a sleeve does it indoors.
+	VisorDirt = FMath::Max(0.f, FMath::Min(0.85f, VisorDirt + (bOut && SpeedXY() > 260.f ? 0.012f * DeltaSeconds : 0.f)) - DeltaSeconds * (bOut ? 0.007f + 0.02f * Rain : 0.10f));
+	VisorSlime = FMath::Max(0.f, VisorSlime - DeltaSeconds * (bOut ? 0.07f + 0.08f * Rain : 0.16f));
+	Mud = FMath::Clamp(Mud + (bOut ? DeltaSeconds * 0.0035f * (SpeedXY() > 60.f ? 1.6f : 0.4f) : 0.f), 0.f, 0.62f);
+	Visor->SetScalarParameterValue(TEXT("Water"), VisorWater);
+	Visor->SetScalarParameterValue(TEXT("Dirt"), VisorDirt);
+	Visor->SetScalarParameterValue(TEXT("Slime"), VisorSlime);
+	if (Eyes->PostProcessSettings.WeightedBlendables.Array.Num() > 0) { Eyes->PostProcessSettings.WeightedBlendables.Array[0].Weight = VisorWater + VisorDirt + VisorSlime > 0.01f ? 1.f : 0.f; }
+}
+
 void ARFESoldier::Splash(const FLinearColor& Color, float Amount)
 {
+	VisorSlime = FMath::Min(0.9f, VisorSlime + 0.4f * Amount);
 	const int32 Count = FMath::RoundToInt32(Amount * 9.f);
 	for (int32 i = 0; i < Count && Blots.Num() < 24; ++i)
 	{
@@ -737,6 +812,7 @@ void ARFESoldier::Splash(const FLinearColor& Color, float Amount)
 
 void ARFESoldier::Eject(const FVector& Where)
 {
+	Mount(nullptr);
 	StopSlide();
 	if (IsVaulting()) { VaultAlpha = -1.f; }
 	bExchanging = false;
@@ -751,6 +827,7 @@ void ARFESoldier::Eject(const FVector& Where)
 
 void ARFESoldier::ResetAt(const FTransform& Where)
 {
+	Mount(nullptr);
 	StopSlide();
 	VaultAlpha = -1.f;
 	UnCrouch();

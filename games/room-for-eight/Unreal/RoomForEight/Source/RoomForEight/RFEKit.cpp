@@ -1,5 +1,7 @@
 #include "RFEKit.h"
 #include "RoomForEight.h"
+#include "RFEWorks.h"
+#include "RFEWeather.h"
 #include "RFEFx.h"
 #include "RFEGame.h"
 #include "RFEGrenade.h"
@@ -16,6 +18,13 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
+
+/** Training from the radio makes every weld faster. */
+static float WeldBoost(const UObject* Context)
+{
+	const ARFEGameMode* G = Context->GetWorld()->GetAuthGameMode<ARFEGameMode>();
+	return G && G->GetSiege() ? G->GetSiege()->WeldBoost() : 1.f;
+}
 
 URFEKit::URFEKit() { PrimaryComponentTick.bCanEverTick = false; }
 ARFESoldier* URFEKit::Soldier() const { return CastChecked<ARFESoldier>(GetOwner()); }
@@ -199,6 +208,15 @@ void URFEKit::Advance(float DeltaSeconds)
 	// Heat leaves at one steady rate in every kit, so a short burst is forgiven at once and a long one is not.
 	SinceFlame = bFlaming ? 0.f : SinceFlame + DeltaSeconds;
 	if (!bVenting && SinceFlame > T.ScorcherCoolDelay) { Heat = FMath::Max(0.f, Heat - T.ScorcherCoolPerSecond * DeltaSeconds); }
+	if (ARFEMountedGun* Mount = Soldier()->GetMount())
+	{
+		// Both hands are on the outpost's gun. The kit hangs out of sight.
+		Interrupt();
+		if (Model) { Model->SetVisibility(false, true); }
+		Mount->Work(*Soldier(), Soldier()->Held(ERFEAction::Fire), DeltaSeconds);
+		return;
+	}
+	if (Model && !Model->IsVisible()) { Model->SetVisibility(true, true); EquipRise = 1.f; }
 	switch (Kind)
 	{
 	case ERFEKit::Rattler: AdvanceRattler(DeltaSeconds); break;
@@ -369,6 +387,16 @@ void URFEKit::AdvanceScorcher(float DeltaSeconds)
 	}
 	if (Fx && FMath::FRand() < DeltaSeconds * 18.f) { Fx->Flash(Muzzle + Dir * FMath::Min(Reach * 0.6f, 300.f), RFEColor::Amber(), 9000.f, 0.14f); }
 
+	// On wet ground it hisses, and steam comes off whatever it touches.
+	const ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>();
+	const ARFEWeather* Sky = Game && Game->GetSiege() ? Game->GetSiege()->GetWeather() : nullptr;
+	if (Fx && Sky && Sky->GetWet() > 0.3f)
+	{
+		const FVector End = Muzzle + Dir * Reach;
+		if (FMath::FRand() < DeltaSeconds * (12.f + 20.f * Sky->GetRain())) { Fx->Smoke(FMath::Lerp(Muzzle, End, FMath::FRandRange(0.35f, 1.f)) + FMath::VRand() * 50.f, Dir * 60.f + FVector(0, 0, 150), 40.f, 260.f, 2.f, FLinearColor(0.44f, 0.46f, 0.46f), 0.20f + 0.14f * Sky->GetRain()); }
+		if (FMath::FRand() < DeltaSeconds * 2.4f) { ARFEFx::Play(this, TEXT("S_Hiss"), End, 0.7f, FMath::FRandRange(0.8f, 1.2f)); }
+	}
+
 	FlameTick += DeltaSeconds;
 	constexpr float Step = 0.1f;
 	while (FlameTick >= Step)
@@ -444,7 +472,7 @@ void URFEKit::AdvancePatcher(float DeltaSeconds)
 	SetLoop(TEXT("S_WeldLoop"), bWelding || bMending, bMending ? 0.4f : 0.7f);
 	if (bWelding)
 	{
-		Work->WeldFor(DeltaSeconds, Me->GetShelter() == 0);
+		Work->WeldFor(DeltaSeconds, Me->GetShelter() == 0, WeldBoost(this));
 		if (ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>(); Game && Game->GetSiege()) { Game->GetSiege()->Credit(DeltaSeconds); }
 		WeldPuff -= DeltaSeconds;
 		if (WeldPuff <= 0.f)

@@ -86,6 +86,8 @@ void ARFETrooper::Retire()
 
 void ARFETrooper::Appear(const FVector& At, ERFEOrder InOrder)
 {
+	Mud = MudShown = 0.f;
+	{ TInlineComponentArray<UStaticMeshComponent*> Parts(this); for (UStaticMeshComponent* P : Parts) { P->SetCustomPrimitiveDataFloat(2, 0.f); } }
 	bIdle = false;
 	Health = 100.f;
 	Down = -1.f;
@@ -120,7 +122,7 @@ void ARFETrooper::Give(ERFEOrder InOrder, const FVector& Spot)
 	bGuard = false;
 	Around = FVector::ZeroVector;
 	bManned = false;
-	if (Order == ERFEOrder::Outpost) { if (const ARFEOutpost* P = Siege->GetOutpost()) { Siege->GetMap()->Ways().Solve({ Siege->GetMap()->Ways().NodeAt(P->Rear()) }, HoldField); } }
+	if (Order == ERFEOrder::Outpost) { Camp = Siege->PickCamp(this); if (const ARFEOutpost* P = Camp.Get()) { Siege->GetMap()->Ways().Solve({ Siege->GetMap()->Ways().NodeAt(P->Rear()) }, HoldField); } }
 	if (Order == ERFEOrder::Hold)
 	{
 		HoldAt = Spot;
@@ -217,14 +219,31 @@ bool ARFETrooper::Step(const FVector& To, float Pace, float DeltaSeconds)
 	}
 	SetActorLocation(FVector(Next.X, Next.Y, FMath::FInterpTo(At.Z, Floor, DeltaSeconds, 16.f) + Lift));
 	if (Left > 25.f && (!Mark || Kit == ERFEKit::Patcher)) { SetActorRotation(FMath::RInterpTo(GetActorRotation(), D.Rotation(), DeltaSeconds, 10.f)); }
+	if (Within == 0 && Left > 14.f)
+	{
+		// Out there it sticks to them, and they leave prints that fill with water.
+		Mud = FMath::Min(0.72f, Mud + DeltaSeconds * 0.011f);
+		if ((Gone += Pace * DeltaSeconds) > 92.f)
+		{
+			Gone = 0.f;
+			bLeftFoot = !bLeftFoot;
+			if (ARFEFx* Fx = ARFEFx::Get(this); Fx && Floor < 30.f) { Fx->Print(Feet() + FRotator(0, D.Rotation().Yaw, 0).RotateVector(FVector(0, bLeftFoot ? -12.f : 12.f, 0)), D.Rotation().Yaw, 18.f); }
+		}
+		if (Mud > MudShown + 0.04f)
+		{
+			MudShown = Mud;
+			TInlineComponentArray<UStaticMeshComponent*> Parts(this);
+			for (UStaticMeshComponent* P : Parts) { P->SetCustomPrimitiveDataFloat(2, Mud); }
+		}
+	}
 	return Left < 14.f;
 }
 
 /** To the open back of the outpost, then straight to a place at its front wall. */
 bool ARFETrooper::GoOutpost(float DeltaSeconds)
 {
-	const ARFEOutpost* P = Siege->GetOutpost();
-	if (!P)
+	const ARFEOutpost* P = Camp.Get();
+	if (!P || !P->IsStanding())
 	{
 		bManned = false;
 		const bool bReed = Siege->GetMap()->Site(-1)->IsStanding(), bBell = Siege->GetMap()->Site(1)->IsStanding();
@@ -376,7 +395,7 @@ bool ARFETrooper::Repair(float DeltaSeconds)
 	ARFESingingCut* Map = Siege->GetMap();
 	ARFESite* Site = Home != 0 ? Map->Site(Home) : nullptr;
 	if (!Site) { return false; }
-	const float Skill = URFETuning::Get().TrooperWeld;
+	const float Skill = URFETuning::Get().TrooperWeld * Siege->WeldBoost();
 	if (!Site->IsStanding())
 	{
 		const FVector Stand = Site->GetActorLocation() + FVector(-400, 190, 0);
@@ -470,7 +489,7 @@ void ARFETrooper::Fight(float DeltaSeconds)
 	if (bHit)
 	{
 		Mark->bByPlayer = false;
-		Mark->ApplyHit(T.TrooperDamage, FMath::FRand() < 0.12f);
+		Mark->ApplyHit(T.TrooperDamage * Siege->AimBoost(), FMath::FRand() < 0.12f);
 		if (Fx) { Fx->Impact(End, -Dir, RFEColor::Coral(), 2); }
 	}
 	if (++Rounds >= 4) { Rounds = 0; Rest = FMath::FRandRange(0.9f, 1.8f); }

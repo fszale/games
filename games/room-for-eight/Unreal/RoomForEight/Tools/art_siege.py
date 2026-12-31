@@ -26,6 +26,7 @@ def curve(points, n=24):
 
 
 def register(model, A):
+    from art_mire import goo, lump, tooth
     shell_loft, MESHES = A["shell_loft"], A["MESHES"]
 
     # ---- Chorus -------------------------------------------------------------------------------------------------
@@ -48,6 +49,8 @@ def register(model, A):
         for x in (-34, -14, 6):
             m.tube(curve([(x, -19, 6), (x - 4, -30, 28), (x - 8, -22, 54), (x - 10, -12, 66)], 14), np.linspace(3.2, 0.6, 14), "M_Shell", 8)
             m.tube(curve([(x, 19, 6), (x - 4, 30, 28), (x - 8, 22, 54), (x - 10, 12, 66)], 14), np.linspace(3.2, 0.6, 14), "M_Shell", 8)
+        lump(m, (-2, 0, -8), (42, 16, 12), "M_Flesh", 6, 20, 14, 0.3)
+        goo(m, [((108, 0, 30), 46, 1.9), ((100, 4, 30), 30, 1.4), ((40, 6, -6), 26, 1.4), ((-10, 14, -8), 34, 1.6), ((-30, -10, -8), 40, 1.5)], 13)
 
     @model
     def WeeperSac(m):
@@ -81,6 +84,10 @@ def register(model, A):
             m.tube(np.array([[-60, s * 40, 4], [-20, s * 50, 6], [30, s * 48, 5]]), [0.6, 2.2, 0.6], "M_Coral", 8)
         for s in (-1, 1):
             m.lathe([(-3, 0), (-3, 16), (0, 18), (3, 16), (3, 0)], "M_Shell", 22, frame((0, 1, 0)), (-30, s * 16, 46))
+        for k in range(9):
+            t = k * 2 * np.pi / 9 + 0.35
+            tooth(m, (74, np.cos(t) * 21, np.sin(t) * 21), (0.8, -np.cos(t) * 0.6, -np.sin(t) * 0.6), 22, 3)
+        goo(m, [((90, 6, -22), 30, 2.4), ((84, -10, -20), 36, 2.0), ((100, 0, 6), 40, 2.0), ((10, 30, -30), 24, 2.0), ((-30, -26, -30), 26, 2.0)], 15)
 
     @model
     def BorerHinge(m):
@@ -106,7 +113,9 @@ def register(model, A):
             x = q.uniform(-90, 30)
             L = q.uniform(150, 330)
             p = curve([(x, s * 14, -52), (x - L * 0.25, s * q.uniform(14, 44), -80 - L * 0.2), (x - L * 0.6, s * q.uniform(8, 60), -86 - L * 0.42), (x - L, s * q.uniform(0, 70), -70 - L * 0.62)], 22)
-            m.tube(p, np.linspace(2.6, 0.25, 22), "M_Shell", 6)
+            m.tube(p, np.linspace(2.6, 0.25, 22), "M_Flesh", 6)
+        lump(m, (-10, 0, -58), (70, 20, 17), "M_Flesh", 8, 22, 16, 0.3)
+        goo(m, [((62, 0, -92), 80, 2.4), ((50, 5, -86), 50, 1.8), ((0, 6, -72), 60, 2.0), ((-50, -4, -60), 90, 1.8)], 17)
 
     @model
     def HusherSail(m):

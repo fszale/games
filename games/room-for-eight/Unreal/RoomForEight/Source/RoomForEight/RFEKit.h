@@ -80,6 +80,8 @@ public:
 	/** Fades after something the player hit went down. */
 	float GetKillMark() const { return KillMark; }
 	void NoteKill();
+	/** The mounted gun landed one. */
+	void NoteHit(bool bHinge, bool bPlate) { HitMark = 1.f; bHingeMark = bHinge; bPlateMark = bPlate; }
 
 	/** Shots land where the eyes point unless the muzzle itself is blocked. */
 	bool Trace(const FVector& Direction, float Range, FHitResult& OutHit) const;

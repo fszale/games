@@ -57,6 +57,7 @@ private:
 	void AddWeapons();
 	void AddFeel();
 	void AddOutworks();
+	void AddWorks();
 	void AddVoices();
 	void AddNight();
 	void AddSiegeFrames();
@@ -93,6 +94,7 @@ private:
 	float Time = 0.f, Warmup = 1.f;
 	float A = 0.f, B = 0.f, C = 0.f;
 	FVector Mark = FVector::ZeroVector;
+	UPROPERTY(Transient) TObjectPtr<class ARFEFoe> Foe;
 	TArray<FVector> LastAt;
 	/** The enemy a screenshot camera keeps in frame, and where the camera sits from it. */
 	const AActor* Follow0 = nullptr;

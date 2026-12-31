@@ -118,6 +118,51 @@ public:
 	/** Enemies clawing at the cannon or the outpost do this much more than at a bunker wall, and how many may at once. */
 	UPROPERTY(Config, EditAnywhere, Category = "Outpost") float RaidScale = 2.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Outpost") int32 MaxRaiders = 4;
+	/** An outpost draws a few more, but only for this long each. Most go on to the bunker. */
+	UPROPERTY(Config, EditAnywhere, Category = "Outpost") int32 OutpostRaiders = 6;
+	UPROPERTY(Config, EditAnywhere, Category = "Outpost") float RaidPatience = 10.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Outpost") int32 OutpostsAtOnce = 2;
+
+	// The outpost's machine gun. Rounds come back slowly from an empty belt and quickly near a full one.
+	UPROPERTY(Config, EditAnywhere, Category = "Mounted gun") float MountDamage = 26.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Mounted gun") float MountInterval = 0.07f;
+	UPROPERTY(Config, EditAnywhere, Category = "Mounted gun") float MountBelt = 100.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Mounted gun") float MountDelay = 0.2f;
+	UPROPERTY(Config, EditAnywhere, Category = "Mounted gun") float MountSlow = 6.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Mounted gun") float MountFast = 70.f;
+	/** The reload pause after running dry, and how much of the belt must be back before it fires again. */
+	UPROPERTY(Config, EditAnywhere, Category = "Mounted gun") float MountPause = 0.6f;
+	UPROPERTY(Config, EditAnywhere, Category = "Mounted gun") float MountUnlock = 0.25f;
+	UPROPERTY(Config, EditAnywhere, Category = "Mounted gun") float MountSpread = 0.9f;
+
+	// Missile turrets. Every one that stands adds flyers to every air group.
+	UPROPERTY(Config, EditAnywhere, Category = "Turret") float TurretBuild = 12.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Turret") float TurretStructure = 70.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Turret") float TurretRepair = 10.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Turret") float TurretRest = 45.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Turret") float TurretRange = 5600.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Turret") float TurretLoad = 2.8f;
+	UPROPERTY(Config, EditAnywhere, Category = "Turret") float MissileDamage = 120.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Turret") float MissileSpeed = 3600.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Turret") float AirPerTurret = 1.5f;
+
+	// The dropship and the signal mast.
+	UPROPERTY(Config, EditAnywhere, Category = "Siege") float DropshipStructure = 150.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Siege") float DropshipRepair = 12.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Siege") float DropshipTime = 45.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Siege") float MastTime = 70.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Siege") float MastRepair = 14.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Siege") float MastWind = 1.7f;
+
+	// Squad training, per level. Two levels each.
+	UPROPERTY(Config, EditAnywhere, Category = "Training") float ArmorPerLevel = 0.18f;
+	UPROPERTY(Config, EditAnywhere, Category = "Training") float WeldPerLevel = 0.30f;
+	UPROPERTY(Config, EditAnywhere, Category = "Training") float AimPerLevel = 0.20f;
+
+	// Flares.
+	UPROPERTY(Config, EditAnywhere, Category = "Flare") float FlareRestMin = 30.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Flare") float FlareRestMax = 45.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Flare") float FlareCall = 25.f;
 
 	// Grenades. Each kit has its own pouch, refilled slowly in a working bunker. They never hurt our own side.
 	UPROPERTY(Config, EditAnywhere, Category = "Grenades") int32 RattlerGrenades = 2;
@@ -171,7 +216,12 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Sky") float FlybyRestMax = 90.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Sky") float FlybyTime = 48.f;
 
-	// Bunkers. Structure is out of 100.
+	// Bunkers.
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float BunkerStructure = 130.f;
+	/** Left below a third this long, a bunker keeps a scar. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float ScarTime = 20.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float ScarCost = 8.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") int32 MostScars = 4;
 	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float ShieldPerLevel = 50.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float RepairInside = 5.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float RepairOutside = 10.f;
@@ -179,7 +229,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float InstallTime = 4.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float RebuildClearTime = 3.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float RebuildTime = 12.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float RebuildStructure = 40.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float RebuildStructure = 50.f;
 	/** Two and three builders together work this many times faster than one. */
 	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float TwoBuilders = 1.6f;
 	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float ThreeBuilders = 1.9f;
@@ -223,6 +273,16 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float AnchorSpeed = 240.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float SkiffPlate = 160.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float SkiffHealth = 160.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float ShrikeHealth = 95.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float SliverHealth = 170.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float SliverSpeed = 330.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float SliverRush = 860.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float SliverClaw = 3.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float SliverDamage = 24.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float NestHealth = 1500.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float GlutHealth = 7000.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float GlutSpeed = 170.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float GlutStamp = 12.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float PlateMendTime = 6.f;
 
 	// Squad.

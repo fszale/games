@@ -104,7 +104,7 @@ namespace
 	constexpr int32 SpriteCount = 360;
 	constexpr int32 SolidCount = 150;
 	constexpr int32 LightCount = 6;
-	constexpr int32 MarkCount = 72;
+	constexpr int32 MarkCount = 90, PrintCount = 110;
 }
 
 ARFEFx::ARFEFx()
@@ -153,7 +153,7 @@ void ARFEFx::BeginPlay()
 		Light->RegisterComponent();
 		Lights.Add(Light);
 	}
-	for (int32 i = 0; i < MarkCount; ++i)
+	for (int32 i = 0; i < MarkCount + PrintCount; ++i)
 	{
 		UDecalComponent* Decal = NewObject<UDecalComponent>(this);
 		Decal->SetupAttachment(RootComponent);
@@ -297,11 +297,29 @@ void ARFEFx::Mark(const FVector& Location, const FVector& Normal, float Size, ER
 	MarkMids[i]->SetScalarParameterValue(TEXT("Seed"), FMath::FRand());
 }
 
+void ARFEFx::Print(const FVector& At, float Yaw, float Size, ERFEMark Kind)
+{
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (Marks.Num() < MarkCount + PrintCount || !Camera || FVector::DistSquared(Camera->GetCameraLocation(), At) > FMath::Square(3200.f)) { return; }
+	const int32 i = MarkCount + NextPrint;
+	NextPrint = (NextPrint + 1) % PrintCount;
+	Marks[i]->DecalSize = FVector(22.f, Size, Size);
+	Marks[i]->SetWorldLocationAndRotation(At, FRotator(-90.f, Yaw, 0.f));
+	Marks[i]->SetSortOrder(-1);
+	Marks[i]->SetVisibility(true);
+	Marks[i]->MarkRenderStateDirty();
+	MarkMids[i]->SetScalarParameterValue(TEXT("Kind"), static_cast<float>(Kind));
+	MarkMids[i]->SetScalarParameterValue(TEXT("Born"), GetWorld()->GetTimeSeconds());
+	MarkMids[i]->SetScalarParameterValue(TEXT("Seed"), FMath::FRand());
+}
+
 void ARFEFx::Dust(const FVector& Location, const FVector& Velocity, float Size)
 {
 	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	if (!Camera || FVector::DistSquared(Camera->GetCameraLocation(), Location) > FMath::Square(4500.f)) { return; }
-	Smoke(Location, Velocity, Size * 0.3f, Size, FMath::FRandRange(0.7f, 1.3f), RFEColor::Salt() * 0.9f, 0.30f);
+	Smoke(Location, Velocity, Size * 0.3f, Size, FMath::FRandRange(0.7f, 1.3f), FLinearColor(0.20f, 0.17f, 0.13f), 0.30f);
+	// Clods and drops, since the ground is wet.
+	for (int32 i = 0; i < 2; ++i) { Spark(Location, Velocity * 0.6f + FMath::VRand() * 130.f + FVector(0, 0, 150), Size * 0.016f, 0.45f, FLinearColor(0.10f, 0.08f, 0.055f), 0.7f, 900.f); }
 }
 
 // Solid bits

@@ -81,7 +81,7 @@ bool ARFEDrills::Passed() const
 	case Shoot: return Left() == 0;
 	case Throw: return Me->Kit->GetGrenades() < Pouch && Age > 3.f && Left() <= 3;
 	case Swap: return Me->Kit->GetKind() == ERFEKit::Patcher;
-	case Weld: return Worked > 4.f || Game.GetMap()->Site(-1)->GetStructure() > 95.f;
+	case Weld: return Worked > 4.f || Game.GetMap()->Site(-1)->StructureAlpha() > 0.95f;
 	case Mend: return Man && Man->GetHealth() >= 100.f;
 	case Burn: return Me->Kit->GetKind() == ERFEKit::Scorcher && Left() == 0;
 	case Send: return Man && Man->GetOrder() == ERFEOrder::Bell;

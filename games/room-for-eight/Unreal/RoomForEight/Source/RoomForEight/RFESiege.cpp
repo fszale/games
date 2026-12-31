@@ -4,6 +4,9 @@
 #include "RFEGame.h"
 #include "RFELane.h"
 #include "RFELethari.h"
+#include "RFEMonsters.h"
+#include "RFEWeather.h"
+#include "RFEWorks.h"
 #include "RFEOutwork.h"
 #include "RFEVoices.h"
 #include "RFESite.h"
@@ -15,8 +18,6 @@
 
 namespace
 {
-	/** Waves change at 1:15, 2:40 and 4:15. */
-	constexpr float Starts[] = { 0.f, 75.f, 160.f, 255.f, 360.f };
 	const TCHAR* const Names[] = { TEXT("Ansa"), TEXT("Brook"), TEXT("Cade"), TEXT("Dunya"), TEXT("Emre"), TEXT("Fenn"), TEXT("Gita"), TEXT("Holt"), TEXT("Iven"), TEXT("Joss"), TEXT("Kemi"), TEXT("Lark"),
 		TEXT("Moss"), TEXT("Nadi"), TEXT("Orrin"), TEXT("Pell"), TEXT("Quill"), TEXT("Rune"), TEXT("Sable"), TEXT("Tarn"), TEXT("Umber"), TEXT("Vesna"), TEXT("Wick"), TEXT("Yarrow"), TEXT("Zuri"), TEXT("Ash"), TEXT("Birk"), TEXT("Corin"), TEXT("Dell"), TEXT("Esk") };
 	ARFEGameMode* GameOf(const AActor* A) { return A->GetWorld()->GetAuthGameMode<ARFEGameMode>(); }
@@ -75,7 +76,26 @@ void ARFESiege::Setup(ARFESingingCut* InMap)
 		Plots.Add(P);
 		UE_LOG(LogRFE, Display, TEXT("Outpost plot %s at %.0f %.0f%s"), W.Value, Best.X, Best.Y, BestGap > 1.e8f ? TEXT(", NOT CLEAR") : TEXT(""));
 	}
-	for (int32 i = 0; i < 14; ++i)
+	// Two turret plots beside each bunker, one at each front corner.
+	for (const int32 Side : { -1, 1 })
+	{
+		for (const float Y : { -760.f, 760.f })
+		{
+			ARFETurret* T = GetWorld()->SpawnActor<ARFETurret>(FindClear(Map->Center(Side) + FVector(120, Y, 0), 190.f, 600.f, 380.f), FRotator::ZeroRotator);
+			T->Setup(this, Side);
+			Turrets.Add(T);
+			UE_LOG(LogRFE, Display, TEXT("Turret plot at %.0f %.0f"), T->GetActorLocation().X, T->GetActorLocation().Y);
+		}
+	}
+	Drop = GetWorld()->SpawnActor<ARFEDropship>(FindClear(FVector(900, 0, 0), 430.f, 1500.f, 720.f), FRotator::ZeroRotator);
+	Drop->Setup(this);
+	Mast = GetWorld()->SpawnActor<ARFEMast>(FindClear(FVector(500, 500, 0), 220.f, 1300.f, 600.f), FRotator::ZeroRotator);
+	Mast->Setup(this);
+	UE_LOG(LogRFE, Display, TEXT("Dropship at %.0f %.0f, mast at %.0f %.0f"), Drop->GetActorLocation().X, Drop->GetActorLocation().Y, Mast->GetActorLocation().X, Mast->GetActorLocation().Y);
+	Weather = GetWorld()->SpawnActor<ARFEWeather>();
+	Weather->Setup(Map);
+	Weather->Jump(0.15f, 0.12f, 0.f, 0.55f);
+	for (int32 i = 0; i < 26; ++i)
 	{
 		UStaticMeshComponent* Look = RFEParts::Add(this, RootComponent, ERFEShape::Cylinder, FVector::ZeroVector, FVector(240, 240, 4), FRotator::ZeroRotator, RFEParts::Skin(TEXT("M_Acid")));
 		Look->SetCastShadow(false);
@@ -86,9 +106,36 @@ void ARFESiege::Setup(ARFESingingCut* InMap)
 	Marker = RFEParts::Add(this, RootComponent, ERFEShape::Cylinder, FVector::ZeroVector, FVector(90, 90, 3), FRotator::ZeroRotator, RFEParts::Material(this, RFEColor::Mint(), 3.f));
 	Marker->SetVisibility(false);
 	// Everyone the night can need is built now, so nothing hitches mid-fight.
-	const int32 Want[] = { 40, 6, 4, 4, 2, 6, 2, 3 };
+	const int32 Want[] = { 46, 8, 5, 5, 3, 14, 8, 1, 1, 7, 3, 4 };
 	for (int32 k = 0; k < static_cast<int32>(ERFEFoe::Count); ++k) { for (int32 i = 0; i < Want[k]; ++i) { Grab(static_cast<ERFEFoe>(k)); } }
 	UE_LOG(LogRFE, Display, TEXT("Siege: %d enemies waiting, %d places at the walls"), Foes.Num(), Slots.Num());
+}
+
+FVector ARFESiege::FindClear(const FVector& Near, float Room, float Reach, float Apart) const
+{
+	const FRFENav& Ways = Map->Ways();
+	FVector Best = Near;
+	float Least = 1.e9f;
+	for (float X = -Reach; X <= Reach; X += 100.f)
+	{
+		for (float Y = -Reach; Y <= Reach; Y += 100.f)
+		{
+			const FVector Try = Near + FVector(X, Y, 0);
+			const float Gap = FVector::Dist2D(Try, Near);
+			if (Gap >= Least) { continue; }
+			bool bClear = Ways.IsOpen(Try);
+			for (float R = 90.f; R <= Room && bClear; R += 90.f) { for (int32 i = 0; i < 12 && bClear; ++i) { bClear = Ways.IsOpen(Try + FRotator(0, i * 30.f, 0).Vector() * R); } }
+			for (const ARFEBurrow* H : Map->Holes) { bClear &= FVector::Dist2D(H->GetActorLocation(), Try) > Room + 160.f; }
+			if (Apart > 0.f)
+			{
+				for (const ARFEOutpost* P : Plots) { bClear &= FVector::Dist2D(P->GetActorLocation(), Try) > Apart; }
+				for (const ARFETurret* T : Turrets) { bClear &= FVector::Dist2D(T->GetActorLocation(), Try) > Apart; }
+				if (Drop) { bClear &= FVector::Dist2D(Drop->GetActorLocation(), Try) > Apart; }
+			}
+			if (bClear) { Best = Try; Least = Gap; }
+		}
+	}
+	return Best;
 }
 
 void ARFESiege::Remap()
@@ -131,6 +178,7 @@ FVector ARFESiege::CannonSpot() const
 			const FVector Try = C + FVector(X, Side * Y, 0);
 			bool bClear = true;
 			for (int32 i = 0; i < 8 && bClear; ++i) { bClear = Map->Ways().IsOpen(Try + FRotator(0, i * 45.f, 0).Vector() * 230.f); }
+			for (const ARFETurret* T : Turrets) { bClear &= FVector::Dist2D(T->GetActorLocation(), Try) > 400.f; }
 			if (const float Off = FMath::Abs(X - 100.f) + Y; bClear && Off < Least) { Best = Try; Least = Off; }
 		}
 	}
@@ -149,28 +197,156 @@ ARFEOutpost* ARFESiege::GetOutpost() const { for (ARFEOutpost* P : Plots) { if (
 void ARFESiege::OnOutpost(ARFEOutpost* Which, bool bUp)
 {
 	const FVector C = Which->GetActorLocation();
-	Map->Outpost = bUp ? Which : nullptr;
+	if (bUp) { Map->Outposts.AddUnique(Which); } else { Map->Outposts.Remove(Which); }
 	Map->Ways().Shut(C + FVector(-240, -285, 0), C + FVector(265, 285, 0), bUp);
 	Remap();
-	for (ARFEOutpost* P : Plots) { if (P != Which && bUp && !P->IsStanding()) { P->Remove(); } }
 	ARFEVoices::Cue(this, bUp ? TEXT("OutpostUp") : TEXT("OutpostDown"));
 	if (bUp) { Say(this, FString::Printf(TEXT("Outpost is up %s. It heals, supplies and holds four"), Which->GetPlace()), RFEColor::Mint()); }
 	else if (IsOn()) { Say(this, FString::Printf(TEXT("The outpost %s is gone"), Which->GetPlace()), RFEColor::Coral()); }
 }
 
-int32 ARFESiege::OutpostCount() const
+int32 ARFESiege::OutpostsUp() const { int32 N = 0; for (const ARFEOutpost* P : Plots) { N += P->IsStanding(); } return N; }
+
+int32 ARFESiege::OutpostCount(const ARFEOutpost* Which) const
 {
 	const ARFESoldier* Me = Player();
-	int32 N = Me && Map->ShelterAt(Me->Feet()) == 2 ? 1 : 0;
-	for (const ARFETrooper* T : Squad) { N += T->IsAlive() && T->GetOrder() == ERFEOrder::Outpost; }
+	int32 N = Me && Which && Which->Holds(Me->Feet()) ? 1 : 0;
+	for (const ARFETrooper* T : Squad) { N += T->IsAlive() && T->GetOrder() == ERFEOrder::Outpost && T->GetCamp() == Which; }
 	return N;
 }
 
 int32 ARFESiege::OutpostIndex(const ARFETrooper& Who) const
 {
 	int32 N = 0;
-	for (const ARFETrooper* T : Squad) { if (T == &Who) { break; } N += T->IsAlive() && T->GetOrder() == ERFEOrder::Outpost; }
+	for (const ARFETrooper* T : Squad) { if (T == &Who) { break; } N += T->IsAlive() && T->GetOrder() == ERFEOrder::Outpost && T->GetCamp() == Who.GetCamp(); }
 	return N;
+}
+
+ARFEOutpost* ARFESiege::PickCamp(const ARFETrooper* Who) const
+{
+	// Near the player first, since that is usually the one they mean.
+	const FVector From = Player() ? Player()->GetActorLocation() : Map->Barracks();
+	ARFEOutpost* Best = nullptr;
+	float Least = 1.e9f;
+	for (ARFEOutpost* P : Plots)
+	{
+		const bool bOwn = Who && Who->GetOrder() == ERFEOrder::Outpost && Who->GetCamp() == P;
+		if (!P->IsStanding() || OutpostCount(P) - (bOwn ? 1 : 0) >= URFETuning::Get().OutpostRoom) { continue; }
+		const float Gap = FVector::Dist2D(P->GetActorLocation(), From);
+		if (Gap < Least) { Least = Gap; Best = P; }
+	}
+	return Best;
+}
+
+// Turrets
+
+int32 ARFESiege::TurretCount() const { int32 N = 0; for (const ARFETurret* T : Turrets) { N += T->IsStanding(); } return N; }
+int32 ARFESiege::AirGroup() const { return 1 + FMath::RoundToInt32(TurretCount() * URFETuning::Get().AirPerTurret); }
+
+ARFETurret* ARFESiege::TurretNear(const FVector& At, float Range) const
+{
+	ARFETurret* Best = nullptr;
+	for (ARFETurret* T : Turrets) { const float Gap = FVector::Dist2D(T->GetActorLocation(), At); if (T->IsStanding() && Gap < Range) { Range = Gap; Best = T; } }
+	return Best;
+}
+
+void ARFESiege::OnTurret(ARFETurret* Which, bool bUp)
+{
+	const FVector C = Which->GetActorLocation();
+	Map->Ways().Shut(C + FVector(-130, -130, 0), C + FVector(130, 130, 0), bUp);
+	Remap();
+	ARFEVoices::Cue(this, bUp ? TEXT("TurretUp") : TEXT("TurretDown"));
+	const TCHAR* Where = Which->GetSide() < 0 ? TEXT("Reed") : TEXT("Bell");
+	if (bUp) { Say(this, FString::Printf(TEXT("Missile turret up by %s, %d of %d. More flyers will come for it"), Where, TurretCount(), Turrets.Num()), RFEColor::Mint()); }
+	else if (IsOn()) { Say(this, FString::Printf(TEXT("The missile turret by %s is gone"), Where), RFEColor::Coral()); }
+}
+
+// The dropship and the mast
+
+void ARFESiege::OnDropshipDown()
+{
+	const FVector C = Drop->GetActorLocation();
+	Map->Ways().Shut(C + FVector(-320, -230, 0), C + FVector(320, 230, 0), true);
+	Remap();
+	ARFEVoices::Cue(this, TEXT("DropDown"));
+	Say(this, FString::Printf(TEXT("The dropship is down. Keep it whole for %.0f seconds"), URFETuning::Get().DropshipTime), RFEColor::Saffron());
+}
+
+void ARFESiege::OnDropship(bool bSafe)
+{
+	const FVector C = Drop->GetActorLocation();
+	Map->Ways().Shut(C + FVector(-320, -230, 0), C + FVector(320, 230, 0), false);
+	Remap();
+	ARFEVoices::Cue(this, bSafe ? TEXT("DropAway") : TEXT("DropLost"));
+	if (!bSafe) { Say(this, TEXT("The dropship is lost, and everything on it"), RFEColor::Coral()); return; }
+	for (int32 i = 0; i < 2; ++i) { Reinforce(); }
+	if (ARFESoldier* Me = Player()) { for (int32 i = 0; i < 6; ++i) { Me->Kit->Resupply(); } }
+	Award(2, TEXT("The dropship is away. Two upgrades and two soldiers"));
+}
+
+void ARFESiege::OnMast(bool bHeld)
+{
+	ARFEVoices::Cue(this, bHeld ? TEXT("MastHeld") : TEXT("MastLost"));
+	if (bHeld) { Award(1, TEXT("The mast held through the storm. An upgrade is ready")); }
+	else { Say(this, TEXT("The signal mast is down. The dropship has to find us by itself"), RFEColor::Coral()); }
+}
+
+void ARFESiege::Award(int32 Count, const FString& Why)
+{
+	if (ARFEGameMode* Game = GameOf(this)) { Game->Upgrades += Count; }
+	ARFEFx::Play2D(this, TEXT("S_Ready"), 0.9f);
+	Say(this, Why, RFEColor::Mint());
+}
+
+// Training and flares
+
+float ARFESiege::ArmorScale() const { return 1.f - Trained[0] * URFETuning::Get().ArmorPerLevel; }
+float ARFESiege::WeldBoost() const { return 1.f + Trained[1] * URFETuning::Get().WeldPerLevel; }
+float ARFESiege::AimBoost() const { return 1.f + Trained[2] * URFETuning::Get().AimPerLevel; }
+
+bool ARFESiege::Train(ETrain What)
+{
+	ARFEGameMode* Game = GameOf(this);
+	int32& Level = Trained[static_cast<int32>(What)];
+	if (!Game || Game->Upgrades <= 0 || Level >= 2) { ARFEFx::Play2D(this, TEXT("S_Deny"), 0.6f); return false; }
+	--Game->Upgrades;
+	++Level;
+	static const TCHAR* const Said[] = { TEXT("Thicker armor for everyone"), TEXT("Every weld is faster now"), TEXT("Steadier aim for the squad") };
+	ARFEFx::Play2D(this, TEXT("S_Rebuilt"), 0.7f, 1.35f);
+	Say(this, FString::Printf(TEXT("%s, level %d"), Said[static_cast<int32>(What)], Level), RFEColor::Mint());
+	return true;
+}
+
+bool ARFESiege::CallFlare(bool bPlayer)
+{
+	if (!Weather || FlareRest > (bPlayer ? URFETuning::Get().FlareRestMin - 5.f : 0.f)) { return false; }
+	// Over the closest thing nobody can see, or where the player looks.
+	const ARFESoldier* Me = Player();
+	const FVector Eye = Me ? Me->GetPawnViewLocation() : Map->Center(-1);
+	FVector Over = Eye + (Me ? Me->GetControlRotation().Vector().GetSafeNormal2D() : FVector::ForwardVector) * 2600.f;
+	if (!bPlayer)
+	{
+		float Least = 7000.f;
+		bool bAny = false;
+		for (const int32 Side : { -1, 1 })
+		{
+			const FVector C = Map->Center(Side) + FVector(0, 0, 250);
+			for (const ARFEFoe* F : Foes)
+			{
+				const float Gap = FVector::Dist2D(F->GetActorLocation(), C);
+				if (F->IsActive() && Gap < Least && F->IsUnseen(C)) { Least = Gap; Over = F->GetActorLocation(); bAny = true; }
+			}
+		}
+		if (!bAny) { return false; }
+	}
+	const ARFETrooper* By = nullptr;
+	float Near = 1.e9f;
+	for (const ARFETrooper* Man : Squad) { const float Gap = FVector::Dist2D(Man->GetActorLocation(), Over); if (Man->IsAlive() && Gap < Near) { Near = Gap; By = Man; } }
+	if (!By && !bPlayer) { return false; }
+	Weather->Flare(By && !bPlayer ? By->Head() + FVector(0, 0, 60) : Eye + FVector(0, 0, 60), Over);
+	FlareRest = bPlayer ? URFETuning::Get().FlareRestMin : FMath::FRandRange(URFETuning::Get().FlareRestMin, URFETuning::Get().FlareRestMax);
+	ARFEVoices::Cue(this, TEXT("Flare"), By);
+	return true;
 }
 
 ARFEOutwork* ARFESiege::RaidNear(const FVector& At, float Range) const
@@ -178,7 +354,10 @@ ARFEOutwork* ARFESiege::RaidNear(const FVector& At, float Range) const
 	ARFEOutwork* Best = nullptr;
 	auto Try = [&](ARFEOutwork* W) { if (W && W->IsTarget()) { const float Gap = FVector::Dist2D(At, W->GetActorLocation()); if (Gap < Range) { Range = Gap; Best = W; } } };
 	Try(Cannon);
-	Try(GetOutpost());
+	Try(Drop);
+	Try(Mast);
+	for (ARFEOutpost* P : Plots) { Try(P); }
+	for (ARFETurret* T : Turrets) { Try(T); }
 	return Best;
 }
 
@@ -188,31 +367,45 @@ void ARFESiege::HitOutworks(const FVector& At, float Amount)
 {
 	auto Try = [&](ARFEOutwork* W) { if (W && W->IsTarget() && FVector::Dist2D(At, W->GetActorLocation()) < W->Reach + 70.f && At.Z < W->GetActorLocation().Z + 420.f) { W->Hit(Amount, At); } };
 	Try(Cannon);
-	Try(GetOutpost());
+	Try(Drop);
+	Try(Mast);
+	for (ARFEOutpost* P : Plots) { Try(P); }
+	for (ARFETurret* T : Turrets) { Try(T); }
 }
 
 ARFESoldier* ARFESiege::Player() const { return Cast<ARFESoldier>(UGameplayStatics::GetPlayerPawn(this, 0)); }
 
 const TCHAR* ARFESiege::DifficultyName(ERFEDifficulty D) { return D == ERFEDifficulty::Easy ? TEXT("Easy") : D == ERFEDifficulty::Medium ? TEXT("Medium") : TEXT("Hard"); }
-float ARFESiege::WaveStart(int32 Wave) { return Starts[FMath::Clamp(Wave, 0, Waves)]; }
-
-int32 ARFESiege::GetWave() const
+const TCHAR* ARFESiege::PartName(ERFEPart Part)
 {
-	for (int32 i = Waves - 1; i > 0; --i) { if (Clock >= Starts[i]) { return i; } }
-	return 0;
+	static const TCHAR* const Names2[] = { TEXT("THE CHORUS"), TEXT("LETHARI"), TEXT("THE SWARM"), TEXT("THE STORM"), TEXT("THE DROPSHIP"), TEXT("AIR ASSAULT"), TEXT("THE SECOND NEST"), TEXT("BOTH AT ONCE"), TEXT("THE DARK"), TEXT("THE GLUT") };
+	return Names2[static_cast<int32>(Part)];
 }
+
+int32 ARFESiege::PartAt(float At) const { for (int32 i = Parts.Num() - 1; i > 0; --i) { if (At >= Parts[i].At) { return i; } } return 0; }
+int32 ARFESiege::GetWave() const { return PartAt(Clock); }
+int32 ARFESiege::WaveNumber() const { int32 N = 0; for (int32 i = 0; i <= GetWave() && i < Parts.Num(); ++i) { N += !IsSurprise(Parts[i].Kind) && Parts[i].Kind != ERFEPart::Boss; } return N; }
+int32 ARFESiege::WaveTotal() const { int32 N = 0; for (const FPart& P : Parts) { N += !IsSurprise(P.Kind) && P.Kind != ERFEPart::Boss; } return N; }
+float ARFESiege::PartStart(ERFEPart Part) const { for (const FPart& P : Parts) { if (P.Kind == Part) { return P.At; } } return -1.f; }
+float ARFESiege::PartFight(ERFEPart Part) const { for (const FPart& P : Parts) { if (P.Kind == Part) { return P.Fight; } } return -1.f; }
 
 void ARFESiege::ScanBreaks(TArray<float>& Out) const
 {
-	for (int32 i = 1; i < Arrivals.Num(); ++i) { for (int32 w = 1; w < Waves; ++w) { if (Arrivals[i].At >= Starts[w] && Arrivals[i - 1].At < Starts[w]) { Out.Add(Arrivals[i].At - Arrivals[i - 1].At); } } }
+	for (int32 i = 1; i < Arrivals.Num(); ++i) { if (PartAt(Arrivals[i].At) > PartAt(Arrivals[i - 1].At)) { Out.Add(Arrivals[i].At - Arrivals[i - 1].At); } }
 }
 
 float ARFESiege::GetBreak() const
 {
-	if (!bWaves || !Arrivals.IsValidIndex(NextArrival)) { return 0.f; }
-	auto WaveOf = [](float At) { for (int32 i = Waves - 1; i > 0; --i) { if (At >= Starts[i]) { return i; } } return 0; };
-	const int32 Coming = WaveOf(Arrivals[NextArrival].At);
-	return NextArrival > 0 && WaveOf(Arrivals[NextArrival - 1].At) < Coming ? FMath::Max(0.f, Arrivals[NextArrival].At - Clock) : 0.f;
+	if (!bWaves || !Arrivals.IsValidIndex(NextArrival) || (Nest && Nest->IsUp())) { return 0.f; }
+	const int32 Coming = PartAt(Arrivals[NextArrival].At);
+	return NextArrival > 0 && PartAt(Arrivals[NextArrival - 1].At) < Coming ? FMath::Max(0.f, Arrivals[NextArrival].At - Clock) : 0.f;
+}
+
+void ARFESiege::Hurry(float By)
+{
+	if (By <= 0.f) { return; }
+	for (int32 i = NextArrival; i < Arrivals.Num(); ++i) { Arrivals[i].At -= By; }
+	for (FPart& P : Parts) { if (P.At > Clock) { P.At = FMath::Max(Clock + 0.1f, P.At - By); } if (P.Fight > Clock) { P.Fight -= By; } }
 }
 
 // Beginning and ending
@@ -228,8 +421,22 @@ void ARFESiege::Clear()
 	for (AActor* S : Shots) { S->Destroy(); }
 	for (ARFESite* S : Map->Sites) { S->Restore(); }
 	Cannon->Remove();
-	if (ARFEOutpost* P = GetOutpost()) { P->Remove(); Map->Outpost = nullptr; Map->Ways().Shut(FVector(-1.e6f), FVector(1.e6f), false); Remap(); }
+	const bool bShut = OutpostsUp() + TurretCount() > 0 || Drop->GetStage() == ARFEDropship::EStage::Down;
 	for (ARFEOutpost* P : Plots) { P->Remove(); }
+	for (ARFETurret* T : Turrets) { T->Remove(); }
+	Map->Outposts.Reset();
+	Drop->Remove();
+	Mast->Remove();
+	if (bShut) { Map->Ways().Shut(FVector(-1.e6f), FVector(1.e6f), false); Remap(); }
+	Weather->ClearFlares();
+	Weather->Jump(0.15f, 0.12f, 0.f, 0.55f);
+	Boss = nullptr;
+	Nest = nullptr;
+	Parts.Reset();
+	for (int32& T : Trained) { T = 0; }
+	FlareRest = FlareLook = BossRest = BossDown = 0.f;
+	BossWave = 0;
+	bNestPaid = bDropCalled = bMastOn = false;
 	Work = 0.f;
 	CreditAge = 100.f;
 	bCannonCalled = bOutpostTime = bRadio = false;
@@ -238,11 +445,12 @@ void ARFESiege::Clear()
 	HoleFree.Reset();
 	Selected = nullptr;
 	Marker->SetVisibility(false);
+	for (ARFEBurrow* H : Map->GetHoles()) { H->Creep(0.f, true); }
 	Clock = Fallen = RoadHeld = SelectedFor = 0.f;
 	Kills = MyKills = Lost = NextArrival = NextName = 0;
 	WaveSeen = QuietSeen = -1;
 	LastTick = 0;
-	bRoadDone = bRoadPaid = bFirstPaid = false;
+	bRoadDone = bRoadPaid = false;
 	Recruiting = URFETuning::Get().BarracksTime;
 	FieldAge = 10.f;
 	if (ARFEGameMode* G = GameOf(this)) { G->Upgrades = 0; }
@@ -288,55 +496,138 @@ void ARFESiege::Plan()
 {
 	const float Share = Difficulty == ERFEDifficulty::Easy ? 0.75f : Difficulty == ERFEDifficulty::Hard ? 1.25f : 1.f;
 	const float Quiet = Difficulty == ERFEDifficulty::Easy ? 20.f : Difficulty == ERFEDifficulty::Hard ? 5.f : 12.f;
+	float Cursor = 0.f, Last = 0.f, T0 = 0.f;
+	int32 Bits = Surprises;
+	if (Bits < 0 && !FParse::Value(FCommandLine::Get(), TEXT("RFESurprise="), Bits))
+	{
+		// One in three games has none, two in five have one, the rest have both.
+		const float Luck = FMath::FRand();
+		Bits = Luck < 0.33f ? 0 : Luck < 0.73f ? (FMath::RandBool() ? 1 : 2) : 3;
+	}
 	auto Pack = [&](float At, ERFEFoe Kind, int32 Side, int32 Count, float Gap)
 	{
 		const int32 N = Kind == ERFEFoe::Skirl ? FMath::Max(1, FMath::CeilToInt32(Count * Share)) : Count;
-		for (int32 i = 0; i < N; ++i) { Arrivals.Add({ At + i * Gap, Kind, Side }); }
+		for (int32 i = 0; i < N; ++i) { Arrivals.Add({ T0 + At + i * Gap, Kind, Side }); Last = FMath::Max(Last, T0 + At + i * Gap); }
+	};
+	// How many flyers an air group has is decided when it comes, by the turrets that stand then.
+	auto Air = [&](float At, int32 Side) { Arrivals.Add({ T0 + At, ERFEFoe::Shrike, Side, true }); Last = FMath::Max(Last, T0 + At); };
+	auto Open = [&](ERFEPart Kind, float More = 0.f)
+	{
+		Cursor = Parts.IsEmpty() ? 0.f : Last + 10.f;
+		T0 = Parts.IsEmpty() ? 0.f : Cursor + Quiet + More;
+		Parts.Add({ Kind, Cursor, T0 });
 	};
 	using K = ERFEFoe;
 	constexpr int32 R = -1, B = 1;
-	// One: the Chorus feels out both bunkers.
+
+	Open(ERFEPart::Chorus);
 	Pack(4, K::Skirl, R, 10, 0.9f);
 	Pack(22, K::Weeper, R, 2, 3.f);
 	Pack(34, K::Skirl, B, 11, 0.9f);
 	Pack(46, K::Weeper, B, 2, 3.f);
-	Pack(56, K::Skirl, R, 6, 0.8f);
-	// Two: the Lethari, slower and armoured.
-	const float W2 = Starts[1] + Quiet * 0.5f;
-	Pack(W2, K::Strider, R, 3, 4.f);
-	Pack(W2 + 14, K::Skiff, B, 1, 0.f);
-	Pack(W2 + 24, K::Strider, B, 3, 4.f);
-	Pack(W2 + 34, K::Anchor, R, 1, 0.f);
-	Pack(W2 + 48, K::Skiff, R, 1, 0.f);
-	// Three: the full swarm.
-	const float W3 = Starts[2] + Quiet * 0.5f;
-	Pack(W3, K::Skirl, B, 10, 0.8f);
-	Pack(W3 + 4, K::Borer, R, 1, 0.f);
-	Pack(W3 + 8, K::Borer, B, 1, 0.f);
-	Pack(W3 + 12, K::Spitter, R, 2, 5.f);
-	Pack(W3 + 18, K::Husher, R, 1, 0.f);
-	Pack(W3 + 24, K::Weeper, B, 3, 3.f);
-	Pack(W3 + 32, K::Skirl, R, 12, 0.7f);
-	Pack(W3 + 40, K::Spitter, B, 2, 5.f);
-	Pack(W3 + 46, K::Skirl, B, 10, 0.8f);
-	Pack(W3 + 52, K::Husher, B, 1, 0.f);
-	Pack(W3 + 60, K::Borer, R, 1, 0.f);
-	// Four: both at once.
-	const float W4 = Starts[3] + Quiet * 0.5f;
-	Pack(W4, K::Skirl, R, 14, 0.7f);
-	Pack(W4 + 6, K::Strider, B, 3, 4.f);
-	Pack(W4 + 16, K::Borer, R, 1, 0.f);
-	Pack(W4 + 20, K::Skirl, B, 14, 0.7f);
-	Pack(W4 + 28, K::Anchor, B, 1, 0.f);
-	Pack(W4 + 34, K::Borer, B, 1, 0.f);
-	Pack(W4 + 40, K::Weeper, R, 3, 3.f);
-	Pack(W4 + 46, K::Skiff, R, 2, 5.f);
-	Pack(W4 + 52, K::Skirl, R, 14, 0.7f);
-	Pack(W4 + 60, K::Husher, B, 1, 0.f);
-	Pack(W4 + 64, K::Strider, R, 2, 4.f);
-	Pack(W4 + 70, K::Skirl, B, 12, 0.7f);
-	Arrivals.Sort([](const FArrival& X, const FArrival& Y) { return X.At < Y.At; });
+	Pack(54, K::Skirl, R, 6, 0.8f);
+
+	Open(ERFEPart::Lethari);
+	Pack(0, K::Strider, R, 3, 4.f);
+	Pack(14, K::Skiff, B, 1, 0.f);
+	Pack(24, K::Strider, B, 3, 4.f);
+	Air(30, R);
+	Pack(34, K::Anchor, R, 1, 0.f);
+	Pack(48, K::Skiff, R, 1, 0.f);
+	Air(52, B);
+
+	Open(ERFEPart::Swarm);
+	Pack(0, K::Skirl, B, 10, 0.8f);
+	Pack(4, K::Borer, R, 1, 0.f);
+	Pack(8, K::Borer, B, 1, 0.f);
+	Pack(12, K::Spitter, R, 2, 5.f);
+	Pack(18, K::Husher, R, 1, 0.f);
+	Pack(24, K::Weeper, B, 3, 3.f);
+	Pack(32, K::Skirl, R, 12, 0.7f);
+	Pack(40, K::Spitter, B, 2, 5.f);
+	Pack(46, K::Skirl, B, 10, 0.8f);
+	Pack(52, K::Husher, B, 1, 0.f);
+
+	if (Bits & 1)
+	{
+		// The first surprise: rain so thick that the dropship waits, and a mast to keep standing.
+		Open(ERFEPart::Storm);
+		Pack(0, K::Skirl, R, 7, 1.f);
+		Pack(12, K::Sliver, B, 2, 5.f);
+		Pack(22, K::Skirl, B, 7, 1.f);
+		Pack(34, K::Weeper, R, 3, 3.f);
+		Pack(46, K::Sliver, R, 2, 5.f);
+		Pack(54, K::Skirl, R, 8, 0.9f);
+	}
+
+	Open(ERFEPart::Dropship, 8.f);
+	Pack(0, K::Skirl, R, 8, 0.8f);
+	Pack(5, K::Strider, B, 2, 5.f);
+	Pack(12, K::Skirl, B, 9, 0.8f);
+	Air(16, R);
+	Pack(20, K::Borer, R, 1, 0.f);
+	Pack(24, K::Weeper, B, 3, 3.f);
+	Pack(32, K::Skirl, R, 10, 0.7f);
+	Air(38, B);
+
+	Open(ERFEPart::Air);
+	Air(0, R);
+	Pack(3, K::Skirl, B, 6, 1.f);
+	Air(10, B);
+	Pack(16, K::Skiff, R, 1, 0.f);
+	Air(20, R);
+	Pack(24, K::Husher, B, 1, 0.f);
+	Air(30, B);
+	Pack(34, K::Skirl, R, 7, 1.f);
+	Air(40, R);
+	Pack(44, K::Skiff, B, 1, 0.f);
+	Air(50, B);
+
+	if (Bits & 2)
+	{
+		// The second surprise. It keeps making more until it is dead, and the level waits for nobody.
+		Open(ERFEPart::Nest);
+		Pack(0, K::Nest, FMath::RandBool() ? R : B, 1, 0.f);
+		Pack(30, K::Weeper, R, 2, 4.f);
+		Pack(46, K::Weeper, B, 2, 4.f);
+		Last = T0 + 78.f;
+	}
+
+	Open(ERFEPart::Both);
+	Pack(0, K::Skirl, R, 13, 0.7f);
+	Pack(6, K::Strider, B, 3, 4.f);
+	Pack(16, K::Borer, R, 1, 0.f);
+	Pack(20, K::Skirl, B, 13, 0.7f);
+	Air(24, B);
+	Pack(28, K::Anchor, B, 1, 0.f);
+	Pack(34, K::Borer, B, 1, 0.f);
+	Pack(40, K::Weeper, R, 3, 3.f);
+	Pack(46, K::Skiff, R, 2, 5.f);
+	Pack(52, K::Skirl, R, 13, 0.7f);
+	Air(56, R);
+	Pack(60, K::Strider, R, 2, 4.f);
+
+	Open(ERFEPart::Dark);
+	Pack(0, K::Sliver, R, 3, 4.f);
+	Pack(10, K::Sliver, B, 3, 4.f);
+	Pack(18, K::Skirl, B, 13, 0.7f);
+	Pack(24, K::Husher, R, 1, 0.f);
+	Pack(30, K::Spitter, R, 2, 4.f);
+	Pack(34, K::Skirl, R, 13, 0.7f);
+	Pack(40, K::Sliver, B, 3, 3.f);
+	Air(44, R);
+	Pack(48, K::Borer, B, 2, 5.f);
+	Pack(54, K::Sliver, R, 3, 3.f);
+	Pack(60, K::Skirl, B, 12, 0.7f);
+
+	Open(ERFEPart::Boss, 6.f);
+	Pack(0, K::Glut, FMath::RandBool() ? R : B, 1, 0.f);
+
+	Arrivals.StableSort([](const FArrival& X, const FArrival& Y) { return X.At < Y.At; });
 	NextArrival = 0;
+	FString Said;
+	for (const FPart& P : Parts) { Said += FString::Printf(TEXT(" %s %d:%02d"), PartName(P.Kind), FMath::FloorToInt32(P.Fight) / 60, FMath::FloorToInt32(P.Fight) % 60); }
+	UE_LOG(LogRFE, Display, TEXT("Level plan:%s"), *Said);
 }
 
 void ARFESiege::SetClock(float Now)
@@ -345,6 +636,7 @@ void ARFESiege::SetClock(float Now)
 	NextArrival = 0;
 	while (Arrivals.IsValidIndex(NextArrival) && Arrivals[NextArrival].At < Clock) { ++NextArrival; }
 	WaveSeen = GetWave() - 1;
+	bSnap = true;
 }
 
 void ARFESiege::TickWaves(float DeltaSeconds)
@@ -354,28 +646,27 @@ void ARFESiege::TickWaves(float DeltaSeconds)
 	const int32 Wave = GetWave();
 	if (bWaves && Wave != WaveSeen)
 	{
+		const int32 Was = WaveSeen;
 		WaveSeen = Wave;
-		if (Wave == 1 && !bFirstPaid)
-		{
-			bFirstPaid = true;
-			++Game->Upgrades;
-			ARFEFx::Play2D(this, TEXT("S_Ready"), 0.9f);
-			Say(this, TEXT("You held the first wave. A shield level is ready"), RFEColor::Mint());
-		}
-		if (Wave == 2 && bRoadDone && !bRoadPaid)
-		{
-			bRoadPaid = true;
-			++Game->Upgrades;
-			ARFEFx::Play2D(this, TEXT("S_Ready"), 0.9f);
-			Say(this, TEXT("The high road held. Another shield level is ready"), RFEColor::Mint());
-		}
-		static const TCHAR* const Lines[] = { TEXT("The Chorus is coming up through the salt"), TEXT("Lethari in the sky. Hold the high road clear for 20 seconds"), TEXT("The Chorus again, all of it. Watch the walls"), TEXT("Both of them. Hold until six") };
-		ARFEFx::Play2D(this, Wave == 1 ? TEXT("S_HornLethari") : TEXT("S_HornSwarm"), 0.9f);
-		if (Wave == 3) { ARFEFx::Play2D(this, TEXT("S_HornLethari"), 0.8f); }
-		static const TCHAR* const Calls[] = { TEXT("WaveChorus"), TEXT("WaveLethari"), TEXT("WaveAgain"), TEXT("WaveLast") };
-		ARFEVoices::Cue(this, Calls[Wave]);
-		Say(this, Lines[Wave], Wave == 1 ? RFEColor::Violet() : RFEColor::Coral());
+		if (Parts.IsValidIndex(Was) && Was == Wave - 1 && !bSnap) { ClosePart(Parts[Was].Kind); }
+		if (Parts.IsValidIndex(Wave)) { OpenPart(Parts[Wave].Kind); }
 	}
+	// The ship sets off early, so it touches down as the first of them arrive.
+	const float Lands = PartFight(ERFEPart::Dropship);
+	if (bWaves && !bDropCalled && Lands > 0.f && Clock >= Lands - 9.f && Clock < Lands + 20.f) { bDropCalled = true; Drop->Call(); }
+	const float Blows = PartFight(ERFEPart::Storm);
+	if (bWaves && !bMastOn && Blows > 0.f && Clock >= Blows && Clock < Blows + 20.f) { bMastOn = true; Mast->Begin(T.MastTime); }
+	if (Nest && !Nest->IsUp() && !bNestPaid)
+	{
+		bNestPaid = true;
+		ARFEVoices::Cue(this, TEXT("NestDead"));
+		Award(1, TEXT("The second nest is dead. An upgrade is ready"));
+		// What was saved is not spent waiting.
+		const float Next = PartFight(ERFEPart::Both);
+		if (Next > Clock) { Hurry(Next - Clock - 26.f); }
+	}
+	FlareRest = FMath::Max(0.f, FlareRest - DeltaSeconds);
+	if ((FlareLook -= DeltaSeconds) <= 0.f) { FlareLook = 0.7f; if (Weather->GetGloom() > 0.35f && Weather->FlareCount() == 0) { CallFlare(false); } }
 	if (const float Left = GetBreak(); Left > 0.f)
 	{
 		bOutpostTime = true;
@@ -391,12 +682,16 @@ void ARFESiege::TickWaves(float DeltaSeconds)
 		if (Tick != LastTick && Tick <= 5) { ARFEFx::Play2D(this, TEXT("S_Tick"), 0.8f, Tick == 1 ? 1.5f : 1.f); }
 		LastTick = Tick;
 	}
-	if (!bCannonCalled && Work >= T.CannonNeed && Clock >= T.CannonFrom && Clock < Length - 25.f) { CallCannon(); }
+	if (!bCannonCalled && Work >= T.CannonNeed && Clock >= T.CannonFrom && GetPart() != ERFEPart::Boss) { CallCannon(); }
 	while (bWaves && Arrivals.IsValidIndex(NextArrival) && Arrivals[NextArrival].At <= Clock)
 	{
 		const FArrival& A = Arrivals[NextArrival++];
-		Spawn(A.Kind, A.Side);
+		if (!A.bAir) { Spawn(A.Kind, A.Side); continue; }
+		const int32 Turned = TurretCount();
+		for (int32 i = 0; i < AirGroup(); ++i) { Spawn(ERFEFoe::Shrike, A.Side, i * 0.5f); }
+		if (Turned >= 3 && NextArrival % 2 == 0) { Spawn(ERFEFoe::Skiff, A.Side, 1.f); }
 	}
+	TickBoss(DeltaSeconds);
 
 	// The high road, for the second award: 20 seconds in a row on it, with nothing hostile there.
 	if (IsRoadTask())
@@ -411,7 +706,7 @@ void ARFESiege::TickWaves(float DeltaSeconds)
 		{
 			bRoadDone = true;
 			ARFEFx::Play2D(this, TEXT("S_Order"), 0.9f);
-			Say(this, TEXT("The high road is ours. The shield level comes when this wave ends"), RFEColor::Mint());
+			Say(this, TEXT("The high road is ours. The upgrade comes when this wave ends"), RFEColor::Mint());
 		}
 	}
 
@@ -425,8 +720,8 @@ void ARFESiege::TickWaves(float DeltaSeconds)
 	if (!bAny && Fallen <= 0.f) { ARFEVoices::Cue(this, TEXT("BothDown")); }
 	Fallen = bAny ? 0.f : Fallen + DeltaSeconds;
 	if (Fallen >= T.LoseTime) { State = EState::Lost; }
-	// The lift locks at six o'clock. With nothing standing there is no overtime.
-	else if (bWaves && Clock >= Length) { State = bAny ? EState::Won : EState::Lost; }
+	// The level is over when the boss is. A few seconds are left to watch it fall.
+	else if (bWaves && Boss && BossDown > 5.f) { State = bAny ? EState::Won : EState::Lost; }
 	if (State != EState::Fighting)
 	{
 		UE_LOG(LogRFE, Display, TEXT("Siege: %s at %.0f s, %d broken, %d by the player, %d lost"), State == EState::Won ? TEXT("held") : TEXT("lost"), Clock, Kills, MyKills, Lost);
@@ -435,6 +730,82 @@ void ARFESiege::TickWaves(float DeltaSeconds)
 		ARFEFx::Play2D(this, State == EState::Won ? TEXT("S_Rebuilt") : TEXT("S_Collapse"), 1.f, 0.8f);
 		Game->OnSiegeOver();
 	}
+}
+
+void ARFESiege::OpenPart(ERFEPart Part)
+{
+	struct FWords { const TCHAR* Line; const TCHAR* Cue; const TCHAR* Horn; float Rain, Fog, Storm; bool bViolet; };
+	static const FWords All[] = {
+		{ TEXT("The Chorus is coming up through the mud"), TEXT("WaveChorus"), TEXT("S_HornSwarm"), 0.f, 0.10f, 0.f, false },
+		{ TEXT("Lethari machines. Hold the high road clear for 20 seconds"), TEXT("WaveLethari"), TEXT("S_HornLethari"), 0.12f, 0.05f, 0.f, true },
+		{ TEXT("The Chorus again, all of it. Watch the walls"), TEXT("WaveAgain"), TEXT("S_HornSwarm"), 0.75f, 0.18f, 0.15f, false },
+		{ TEXT("A storm. The dropship has to wait. Keep the signal mast welded"), TEXT("Storm"), TEXT("S_Alarm"), 1.f, 0.55f, 1.f, true },
+		{ TEXT("The dropship is coming down between the bunkers. Keep them off it"), TEXT("WaveDrop"), TEXT("S_HornSwarm"), 0.35f, 0.10f, 0.f, false },
+		{ TEXT("They are coming from the air"), TEXT("WaveAir"), TEXT("S_HornLethari"), 0.f, 0.f, 0.f, true },
+		{ TEXT("Something is breaking through. A second nest. Kill it before it fills the field"), TEXT("Nest"), TEXT("S_HornSwarm"), 0.5f, 0.25f, 0.2f, false },
+		{ TEXT("Both of them at once"), TEXT("WaveBoth"), TEXT("S_HornLethari"), 0.85f, 0.15f, 0.55f, false },
+		{ TEXT("Fog. They move where nobody looks. Use your flares"), TEXT("WaveDark"), TEXT("S_HornSwarm"), 0.55f, 1.f, 0.7f, false },
+		{ TEXT("The ground is moving. Something big"), TEXT("WaveBoss"), TEXT("S_HornSwarm"), 0.9f, 0.4f, 0.9f, false } };
+	const FWords& W = All[static_cast<int32>(Part)];
+	ARFEFx::Play2D(this, W.Horn, 0.9f);
+	if (Part == ERFEPart::Both) { ARFEFx::Play2D(this, TEXT("S_HornSwarm"), 0.8f); }
+	ARFEVoices::Cue(this, W.Cue);
+	Say(this, W.Line, W.bViolet ? RFEColor::Violet() : RFEColor::Coral());
+	Weather->Ask(W.Rain, W.Fog, W.Storm);
+	for (ARFEBurrow* H : Map->GetHoles()) { H->Creep(FMath::Clamp(Clock / 560.f, 0.f, 1.f), bSnap); }
+	if (bSnap && Clock > 1.f) { Weather->Jump(W.Rain, W.Fog, W.Storm, FMath::Clamp(0.55f + Clock / 900.f, 0.f, 1.f)); }
+	bSnap = false;
+	// They move without being seen at the start of a dark part, so the first flare is ready.
+	if (W.Fog > 0.4f) { FlareRest = FMath::Min(FlareRest, 4.f); }
+}
+
+void ARFESiege::ClosePart(ERFEPart Part)
+{
+	switch (Part)
+	{
+	case ERFEPart::Chorus: Award(1, TEXT("You held the first wave. An upgrade is ready")); break;
+	case ERFEPart::Lethari: if (bRoadDone && !bRoadPaid) { bRoadPaid = true; Award(1, TEXT("The high road held. Another upgrade is ready")); } break;
+	case ERFEPart::Swarm: Award(1, TEXT("The swarm broke. An upgrade is ready")); break;
+	case ERFEPart::Air: Award(1, TEXT("The sky is clear. An upgrade is ready")); break;
+	case ERFEPart::Both: Award(1, TEXT("Both of them, and you are still here. An upgrade is ready")); break;
+	default: break;
+	}
+}
+
+/** While the boss stands, small groups keep coming, so nobody can only shoot at one thing. */
+void ARFESiege::TickBoss(float DeltaSeconds)
+{
+	if (!Boss || !bWaves) { return; }
+	if (!Boss->IsUp())
+	{
+		if (BossDown <= 0.f)
+		{
+			ARFEVoices::Cue(this, TEXT("BossDead"));
+			Say(this, TEXT("It is down. The rest are running"), RFEColor::Mint());
+			// Without it they have no will left.
+			for (ARFEFoe* F : Foes) { if (F->IsActive() && F != Boss && !ARFEFoe::IsMachine(F->GetKind())) { F->Blow = FMath::VRand() * 200.f; F->bByPlayer = false; F->ApplyHit(1.e5f, false); } }
+		}
+		BossDown += DeltaSeconds;
+		return;
+	}
+	BossRest -= DeltaSeconds;
+	if (BossRest > 0.f || !Boss->IsActive()) { return; }
+	BossRest = Difficulty == ERFEDifficulty::Easy ? 26.f : Difficulty == ERFEDifficulty::Hard ? 16.f : 20.f;
+	const int32 Side = ++BossWave % 2 ? -1 : 1;
+	for (int32 i = 0; i < 6; ++i) { Spawn(ERFEFoe::Skirl, Side, i * 0.8f); }
+	if (BossWave % 3 == 0) { for (int32 i = 0; i < AirGroup(); ++i) { Spawn(ERFEFoe::Shrike, -Side, i * 0.5f); } }
+	else if (BossWave % 3 == 1) { for (int32 i = 0; i < 2; ++i) { Spawn(ERFEFoe::Sliver, Side, 3.f + i * 2.f); } }
+	else { Spawn(ERFEFoe::Weeper, Side, 2.f); }
+}
+
+void ARFESiege::CallMore(int32 Side, int32 Time)
+{
+	if (!bWaves) { return; }
+	ARFEVoices::Cue(this, Time <= 1 ? TEXT("SeeBoss") : TEXT("BossHurt"));
+	const float Share = Difficulty == ERFEDifficulty::Easy ? 0.7f : Difficulty == ERFEDifficulty::Hard ? 1.f : 0.9f;
+	for (int32 i = 0; i < FMath::CeilToInt32((6 + 2 * Time) * Share); ++i) { Spawn(ERFEFoe::Skirl, i % 3 ? Side : -Side, i * 0.6f); }
+	if (Time == 3) { for (int32 i = 0; i < 3; ++i) { Spawn(ERFEFoe::Sliver, Side, i * 1.5f); } }
+	if (Time >= 4) { Spawn(ERFEFoe::Spitter, Side); Spawn(ERFEFoe::Borer, -Side); }
 }
 
 void ARFESiege::Tick(float DeltaSeconds)
@@ -467,7 +838,7 @@ void ARFESiege::Tick(float DeltaSeconds)
 	}
 	CreditAge += DeltaSeconds;
 	RadioAge += DeltaSeconds;
-	if (bRadio && (RadioAge > 9.f || Alive() == 0 || !Player() || Player()->IsDown())) { bRadio = false; }
+	if (bRadio && (RadioAge > 9.f || !Player() || Player()->IsDown())) { bRadio = false; }
 	if (bRadio) { RadioRow = FMath::Clamp(RadioRow, 0, FMath::Max(0, RadioRows().Num() - 1)); }
 	SelectedFor = FMath::Max(0.f, SelectedFor - DeltaSeconds);
 	if (SelectedFor <= 0.f || (Selected && !Selected->IsAlive())) { Selected = nullptr; }
@@ -482,7 +853,7 @@ void ARFESiege::Tick(float DeltaSeconds)
 
 ARFEFoe* ARFESiege::Grab(ERFEFoe Kind)
 {
-	static UClass* const Classes[] = { ARFEHuntSkirl::StaticClass(), ARFEWeeper::StaticClass(), ARFELobber::StaticClass(), ARFEBorer::StaticClass(), ARFEHusher::StaticClass(), ARFEStrider::StaticClass(), ARFEAnchor::StaticClass(), ARFESkiff::StaticClass() };
+	static UClass* const Classes[] = { ARFEHuntSkirl::StaticClass(), ARFEWeeper::StaticClass(), ARFELobber::StaticClass(), ARFEBorer::StaticClass(), ARFEHusher::StaticClass(), ARFEShrike::StaticClass(), ARFESliver::StaticClass(), ARFENest::StaticClass(), ARFEGlut::StaticClass(), ARFEStrider::StaticClass(), ARFEAnchor::StaticClass(), ARFESkiff::StaticClass() };
 	if (State != EState::Idle) { for (ARFEFoe* F : Foes) { if (F->GetKind() == Kind && F->IsDormant()) { return F; } } }
 	ARFEFoe* F = GetWorld()->SpawnActor<ARFEFoe>(Classes[static_cast<int32>(Kind)], FVector(0, 0, -3000), FRotator::ZeroRotator);
 	Foes.Add(F);
@@ -504,6 +875,16 @@ ARFEFoe* ARFESiege::Spawn(ERFEFoe Kind, int32 Side, float Delay)
 	{
 		const FVector C = Map->Center(Side);
 		F->Deploy(this, Side, nullptr, C + FVector(8200, FMath::FRandRange(-1800.f, 1800.f), 2300), Delay);
+		return F;
+	}
+	if (Kind == ERFEFoe::Glut || Kind == ERFEFoe::Nest)
+	{
+		// Both break out of open ground, nowhere near a burrow.
+		const bool bBoss = Kind == ERFEFoe::Glut;
+		const FVector At = FindClear(Map->Center(Side) + FVector(bBoss ? 4000.f : 2900.f, FMath::FRandRange(-500.f, 500.f), 0), bBoss ? 270.f : 330.f, 1100.f, bBoss ? 0.f : 800.f);
+		if (ARFEGlut* G = Cast<ARFEGlut>(F)) { G->FullNow = ARFEGlut::FullHealth(static_cast<int32>(Difficulty)); Boss = G; BossRest = 22.f; }
+		else { Nest = F; bNestPaid = false; }
+		F->Deploy(this, Side, nullptr, At, Delay);
 		return F;
 	}
 	if (ARFEFoe::IsMachine(Kind))
@@ -581,7 +962,10 @@ FVector ARFESiege::Crowding(const ARFEFoe& Foe) const
 		if (Gap < Want && Gap > 1.f) { Push += D / Gap * (1.f - Gap / Want) * 2.5f; }
 	};
 	Around(Cannon);
-	Around(GetOutpost());
+	Around(Drop);
+	Around(Mast);
+	for (ARFEOutpost* P : Plots) { Around(P); }
+	for (ARFETurret* T : Turrets) { Around(T); }
 	return Push;
 }
 
@@ -631,6 +1015,7 @@ FVector ARFESiege::FeetOf(const AActor* P) const { const ARFESoldier* Me = Cast<
 
 void ARFESiege::Hurt(AActor* Person, float Damage, const FVector& From)
 {
+	Damage *= ArmorScale();
 	if (ARFESoldier* Me = Cast<ARFESoldier>(Person)) { Me->TakeSpike(Damage, From); }
 	else if (ARFETrooper* Man = Cast<ARFETrooper>(Person)) { Man->Hurt(Damage, From); }
 }
@@ -754,7 +1139,7 @@ ARFETrooper* ARFESiege::Reinforce()
 	const bool bReed = Map->Site(-1)->IsStanding(), bBell = Map->Site(1)->IsStanding();
 	int32 To = AtReed <= AtBell ? -1 : 1;
 	if (bReed != bBell) { const int32 Up = bReed ? -1 : 1; if ((bReed ? AtReed : AtBell) < Room) { To = Up; } }
-	if (GetOutpost() && OutpostCount() < URFETuning::Get().OutpostRoom && Kit != ERFEKit::Patcher && FMath::Min(AtReed, AtBell) >= 5)
+	if (PickCamp(nullptr) && Kit != ERFEKit::Patcher && FMath::Min(AtReed, AtBell) >= 5)
 	{
 		Man->Appear(Map->Barracks(), ERFEOrder::Outpost);
 		Say(this, FString::Printf(TEXT("%s is on the way to the outpost"), *Man->Called()), RFEColor::Bone());
@@ -842,7 +1227,8 @@ ARFETarget* ARFESiege::PickMark(const ARFETrooper& Who, const FVector& Eye, floa
 	{
 		if (!F->IsActive()) { continue; }
 		const float Gap = FVector::Dist(F->Center(), Eye);
-		if (Gap < Range) { Near.Add({ Gap * (F->GetPrey() ? 0.7f : 1.f) * FMath::FRandRange(0.85f, 1.15f), F }); }
+		if (F->IsUnseen(Eye)) { continue; }
+		if (Gap < Range * (Weather->IsLit(F->GetActorLocation()) ? 1.f : 1.f - 0.4f * Weather->GetFog())) { Near.Add({ Gap * (F->GetPrey() ? 0.7f : 1.f) * FMath::FRandRange(0.85f, 1.15f), F }); }
 	}
 	Near.Sort([](const TPair<float, ARFEFoe*>& A, const TPair<float, ARFEFoe*>& B) { return A.Key < B.Key; });
 	for (int32 i = 0; i < FMath::Min(4, Near.Num()); ++i)
@@ -918,10 +1304,10 @@ bool ARFESiege::OrderOne(ARFETrooper* Man, ERFEOrder What, FString& Line)
 	}
 	else if (What == ERFEOrder::Outpost)
 	{
-		const bool bCan = GetOutpost() && OutpostCount() - (Man->GetOrder() == ERFEOrder::Outpost ? 1 : 0) < URFETuning::Get().OutpostRoom;
+		const bool bCan = PickCamp(Man) != nullptr;
 		if (!bCan)
 		{
-			Line = GetOutpost() ? TEXT("The outpost is full") : TEXT("There is no outpost. Build one with a Patcher");
+			Line = GetOutpost() ? TEXT("The outposts are full") : TEXT("There is no outpost. Build one with a Patcher");
 			return false;
 		}
 		Man->Give(What);
@@ -952,6 +1338,13 @@ void ARFESiege::Order(ERFEOrder What)
 	{
 		const TArray<FRadioRow> Rows = RadioRows();
 		if (!Rows.IsValidIndex(RadioRow)) { return; }
+		if (const int32 Deal = Rows[RadioRow].Deal; Deal != INDEX_NONE)
+		{
+			RadioAge = 0.f;
+			if (Deal < 3) { Train(static_cast<ETrain>(Deal)); }
+			else if (!CallFlare(true)) { ARFEFx::Play2D(this, TEXT("S_Deny"), 0.6f); Say(this, TEXT("No flare ready yet"), RFEColor::Bone()); }
+			return;
+		}
 		Men = Rows[RadioRow].Men;
 		if (Men.Num() > 1) { Group = Rows[RadioRow].Name; }
 		RadioAge = 0.f;
@@ -997,12 +1390,17 @@ TArray<ARFESiege::FRadioRow> ARFESiege::RadioRows() const
 	static const TCHAR* const Kits[] = { TEXT("rifle"), TEXT("flame"), TEXT("repairs") };
 	static const TCHAR* const Jobs[] = { TEXT("Reed"), TEXT("Bell"), TEXT("with you"), TEXT("holding"), TEXT("outpost") };
 	for (ARFETrooper* M : All.Men) { Rows.Add({ M->Called(), FString::Printf(TEXT("%s   %s   %d"), Kits[static_cast<int32>(M->GetKit())], Jobs[static_cast<int32>(M->GetOrder())], FMath::CeilToInt32(M->GetHealth())), { M } }); }
+	// Things to ask for that are not soldiers. They come last, one step up from the top.
+	const ARFEGameMode* Game = GameOf(this);
+	static const TCHAR* const Deals[] = { TEXT("Train: armor"), TEXT("Train: welding"), TEXT("Train: aim") };
+	if (Game && Game->Upgrades > 0) { for (int32 i = 0; i < 3; ++i) { if (Trained[i] < 2) { Rows.Add({ Deals[i], FString::Printf(TEXT("level %d"), Trained[i] + 1), {}, i }); } } }
+	Rows.Add({ TEXT("Fire a flare"), FlareRest > URFETuning::Get().FlareRestMin - 5.f ? TEXT("loading") : TEXT("ready"), {}, 3 });
 	return Rows;
 }
 
 void ARFESiege::SetRadio(bool bOn)
 {
-	bRadio = bOn && IsOn() && Alive() > 0;
+	bRadio = bOn && IsOn();
 	RadioAge = 0.f;
 	if (bRadio) { RadioRow = FMath::Clamp(RadioRow, 0, FMath::Max(0, RadioRows().Num() - 1)); }
 	ARFEFx::Play2D(this, bRadio ? TEXT("S_Pick") : TEXT("S_Deny"), 0.45f, bRadio ? 1.f : 1.3f);

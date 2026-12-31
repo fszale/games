@@ -165,14 +165,18 @@ public:
 	void SetLamps(int32 Side, bool bOn);
 	/** The barracks door, where reinforcements come out. */
 	FVector Barracks() const { return FVector(-2380, 0, 0); }
+	/** Light and air for this weather. Each value runs 0 to 1. */
+	void SetMood(float Rain, float Fog, float Storm, float Bolt);
 	/** Practice targets, or an empty field for a siege. */
 	void SetPractice(bool bOn);
 	const FRFENav& Ways() const { return Nav; }
 	FRFENav& Ways() { return Nav; }
-	/** The outpost's floor counts as shelter number 2 while it stands. */
-	UPROPERTY(Transient) TObjectPtr<class ARFEOutpost> Outpost;
+	/** The floor of a standing outpost counts as shelter number 2. */
+	UPROPERTY(Transient) TArray<TObjectPtr<class ARFEOutpost>> Outposts;
 	UPROPERTY(Transient) TArray<TObjectPtr<ARFESite>> Sites;
 	UPROPERTY(Transient) TArray<TObjectPtr<ARFEBurrow>> Holes;
+public:
+	const TArray<TObjectPtr<ARFEBurrow>>& GetHoles() const { return Holes; }
 
 	static constexpr float SillZ = 182.f;
 	static constexpr float LintelZ = 214.f;

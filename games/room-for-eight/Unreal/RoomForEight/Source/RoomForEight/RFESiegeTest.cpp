@@ -9,6 +9,9 @@
 #include "RFEDrills.h"
 #include "RFEOutwork.h"
 #include "RFESiege.h"
+#include "RFEMonsters.h"
+#include "RFEWeather.h"
+#include "RFEWorks.h"
 #include "RFESite.h"
 #include "RFESoldier.h"
 #include "RFETrooper.h"
@@ -40,7 +43,7 @@ void ARFESelfTest::AddSites()
 		S.Hit(20.f, S.GetActorLocation() + FVector(300, 0, 100));
 		float Sum = 0.f;
 		for (const ARFEPatch* P : S.GetPatches()) { Sum += P->Damage; }
-		return Expect(Left == 12.f && S.GetShield() == 0.f && S.GetStructure() == 92.f && Near(Sum, 8.f, 0.01f), FString::Printf(TEXT("12 shield and a 20 hit leave %.0f and %.0f, %.0f marked on the walls"), S.GetShield(), S.GetStructure(), Sum));
+		return Expect(Left == 12.f && S.GetShield() == 0.f && S.GetStructure() == 122.f && Near(Sum, 8.f, 0.01f), FString::Printf(TEXT("12 shield and a 20 hit leave %.0f and %.0f, %.0f marked on the walls"), S.GetShield(), S.GetStructure(), Sum));
 	});
 
 	Check(TEXT("The Patcher mends a wall at 5 a second inside and 10 outside"), [this](float T)
@@ -169,7 +172,7 @@ void ARFESelfTest::AddSites()
 		if (Phase == 3 && S.IsStanding())
 		{
 			Me->Kit->Equip(ERFEKit::Rattler);
-			return Expect(Near(A, 3.f, 0.35f) && Mark.X > 0.2 && Mark.X == Mark.Y && Mark.Z == 1.0 && S.GetStructure() == 40.f && S.GetLevel() == 1 && S.GetShield() == 0.f,
+			return Expect(Near(A, 3.f, 0.35f) && Mark.X > 0.2 && Mark.X == Mark.Y && Mark.Z == 1.0 && S.GetStructure() == URFETuning::Get().RebuildStructure && S.GetLevel() == 1 && S.GetShield() == 0.f,
 				FString::Printf(TEXT("welding counted from %.1f s, frozen at %.0f%% with an enemy there, back %.1f s after it left at %.0f structure, shield level %d, empty"), A, Mark.X * 100.0, T - C, S.GetStructure(), S.GetLevel()));
 		}
 		return EResult::Running;
@@ -261,7 +264,7 @@ void ARFESelfTest::AddSquad()
 		ARFETrooper* M = nullptr;
 		for (ARFETrooper* X : G.GetSquad()) { if (X->IsAlive()) { M = X; } }
 		if (Phase == 0 && M && T > 1.8f) { A = M->GetHealth(); Phase = 1; }
-		if (Phase == 1 && Map->Site(-1)->GetStructure() == 100.f && M && M->GetHealth() == 100.f) { return Expect(A == 50.f, FString::Printf(TEXT("still %.0f health at 1.8 s, wall and soldier whole at %.1f s"), A, T)); }
+		if (Phase == 1 && Map->Site(-1)->GetStructure() == Map->Site(-1)->StructureMax() && M && M->GetHealth() == 100.f) { return Expect(A == 50.f, FString::Printf(TEXT("still %.0f health at 1.8 s, wall and soldier whole at %.1f s"), A, T)); }
 		return EResult::Running;
 	}, 25.f);
 }
@@ -282,7 +285,7 @@ void ARFESelfTest::AddHunters()
 			// The player sits in the other bunker, so there is nobody to chase.
 			if (T == 0.f) { G.BeginEmpty(); Place(Map->Bell() + FVector(-150, 0, 0), 180); G.SpawnAt(W.Kind, -1, Map->Reed() + W.From); return EResult::Running; }
 			if (T < W.Seconds) { return EResult::Running; }
-			const float Done = 100.f - Map->Site(-1)->GetStructure();
+			const float Done = URFETuning::Get().BunkerStructure - Map->Site(-1)->GetStructure();
 			return Expect(Done >= W.Low && Done <= W.High, FString::Printf(TEXT("%.0f off Reed in %.0f s"), Done, W.Seconds));
 		}, 30.f);
 	}
@@ -330,7 +333,7 @@ void ARFESelfTest::AddHunters()
 		{
 			int32 Inside = 0;
 			for (const ARFEFoe* F : G.GetFoes()) { Inside += F->IsActive() && Map->WallAt(F->GetActorLocation(), 0.f) != 0; }
-			return Expect(A == 6.f && C == 0.f && Inside == 0 && Map->Site(-1)->GetStructure() < 90.f && Me->GetHealth() == 100.f, FString::Printf(TEXT("%.0f chased, %.0f after stepping in, %d inside the walls, Reed down to %.0f"), A, C, Inside, Map->Site(-1)->GetStructure()));
+			return Expect(A == 6.f && C == 0.f && Inside == 0 && Map->Site(-1)->GetStructure() < 120.f && Me->GetHealth() == 100.f, FString::Printf(TEXT("%.0f chased, %.0f after stepping in, %d inside the walls, Reed down to %.0f"), A, C, Inside, Map->Site(-1)->GetStructure()));
 		}
 		return EResult::Running;
 	}, 25.f);
@@ -398,6 +401,18 @@ void ARFESelfTest::AddNight()
 		// As if somebody had earned them: the cannon at the start of wave three, the outpost after the first wave.
 		if (FParse::Param(FCommandLine::Get(), TEXT("RFEGun")) && G.GetClock() > 162.f && Mark.X == 0.f) { Mark.X = 1.f; G.CallCannon(); }
 		if (FParse::Param(FCommandLine::Get(), TEXT("RFEPost")) && G.GetClock() > 72.f && !G.GetOutpost() && Mark.Y == 0.f) { Mark.Y = 1.f; G.GetPlots()[0]->Raise(); }
+		// -RFETurrets=2 builds that many and builds them again, as somebody would who wanted them.
+		int32 Want = 0;
+		if (FParse::Value(FCommandLine::Get(), TEXT("RFETurrets="), Want) && G.GetPart() >= ERFEPart::Swarm && G.TurretCount() < Want && FMath::Fmod(G.GetClock(), 60.f) < 0.05f) { for (ARFETurret* X : G.GetTurrets()) { if (X->IsFree()) { X->Raise(); break; } } }
+		if (FParse::Param(FCommandLine::Get(), TEXT("RFEPost")) && G.GetPart() >= ERFEPart::Dropship && G.OutpostsUp() == 1 && Mark.Y == 1.f) { Mark.Y = 2.f; for (ARFEOutpost* X : G.GetPlots()) { if (X->IsFree()) { X->Raise(); break; } } }
+		// Whoever plays spends what they earn: a shield on both, then the squad.
+		if (bHelp && Game->Upgrades > 0 && G.IsOn())
+		{
+			ARFESite *R = Map->Site(-1), *L = Map->Site(1);
+			ARFESite* Next = R->GetLevel() <= L->GetLevel() ? R : L;
+			if (Next->IsStanding() && Next->GetLevel() < 2 && Next->GetLevel() <= G.GetTraining(ARFESiege::ETrain::Armor)) { --Game->Upgrades; Next->Install(); }
+			else if (!G.Train(ARFESiege::ETrain::Armor) && !G.Train(ARFESiege::ETrain::Weld)) { G.Train(ARFESiege::ETrain::Aim); }
+		}
 		if (G.GetCannon()) { C = G.GetCannon()->Reached; }
 		// Enemies that walk but get nowhere for 12 seconds, away from any wall.
 		LastAt.SetNum(G.GetFoes().Num());
@@ -406,7 +421,7 @@ void ARFESelfTest::AddNight()
 		{
 			const ARFEFoe* F = G.GetFoes()[i];
 			const FVector At = F->GetActorLocation();
-			const bool bBusy = !F->IsActive() || F->Flies() || F->GetKind() == ERFEFoe::Spitter || F->GetKind() == ERFEFoe::Anchor || F->GetPrey() || F->GetRaid() || Map->WallAt(At, 900.f) != 0;
+			const bool bBusy = !F->IsActive() || F->Flies() || F->GetKind() == ERFEFoe::Spitter || F->GetKind() == ERFEFoe::Anchor || F->GetKind() == ERFEFoe::Nest || F->GetKind() == ERFEFoe::Glut || F->GetPrey() || F->GetRaid() || Map->WallAt(At, 900.f) != 0;
 			if (bBusy || FVector::Dist2D(At, LastAt[i]) > 160.f) { LastAt[i] = At; Times[i] = T; }
 			else if (T - Times[i] > 12.f) { ++Waypoint; Times[i] = T; UE_LOG(LogRFE, Display, TEXT("RFETEST STUCK | %s at %s"), ARFEFoe::Name(F->GetKind()), *At.ToCompactString()); }
 			if (F->IsActive() && !F->Flies() && Map->WallAt(At, -15.f) != 0 && Map->IsWorking(Map->WallAt(At, -15.f))) { Mark.Z += 1.f; }
@@ -427,23 +442,25 @@ void ARFESelfTest::AddNight()
 		Cast<ARFEPlayerController>(GetWorld()->GetFirstPlayerController())->Open(ARFEPlayerController::EScreen::None);
 		return Expect(Waypoint == 0 && Mark.Z == 0.f, FString::Printf(TEXT("%s at %.0f s. Reed %.0f, Bell %.0f, %d broken (%d by the player), %d soldiers lost. %d stuck, %.0f frames of anyone inside a wall, %.0f broken or hurt by the cannon"),
 			G.GetState() == ARFESiege::EState::Won ? TEXT("held") : TEXT("lost"), G.GetClock(), Map->Site(-1)->GetStructure(), Map->Site(1)->GetStructure(), G.Kills, G.MyKills, G.Lost, Waypoint, Mark.Z, C));
-	}, 420.f);
+	}, 1100.f);
 
-	Check(TEXT("Awards: one for the first wave, one for the high road"), [this](float T)
+	Check(TEXT("Awards: one for the first wave, one for the high road, one for the swarm"), [this](float T)
 	{
 		ARFESiege& G = *Game->GetSiege();
-		if (T == 0.f) { Game->StartSiege(); G.SetClock(74.f); return EResult::Running; }
+		if (T == 0.f) { G.Surprises = 0; Game->StartSiege(); G.Surprises = -1; G.SetClock(G.PartStart(ERFEPart::Lethari) - 1.f); return EResult::Running; }
 		for (ARFEFoe* F : G.GetFoes()) { if (F->IsUp()) { F->SetDormant(true); } }
 		if (Phase == 0 && T > 2.f) { A = Game->Upgrades; Place(FVector(-180, 0, 240), 0); Phase = 1; }
-		if (Phase == 1 && G.IsRoadDone()) { B = T; Phase = 2; C = Game->Upgrades; G.SetClock(159.f); }
-		if (Phase == 2 && G.GetClock() > 161.f) { return Expect(A == 1.f && C == 1.f && Game->Upgrades == 2 && Near(B, 22.f, 0.6f), FString::Printf(TEXT("%.0f after wave one, road held at %.1f s, %d once wave two ended"), A, B, Game->Upgrades)); }
+		if (Phase == 1 && G.IsRoadDone()) { B = T; Phase = 2; C = Game->Upgrades; G.SetClock(G.PartStart(ERFEPart::Swarm) - 0.5f); }
+		if (Phase == 2 && G.GetPart() == ERFEPart::Swarm && T > B + 1.5f) { Mark.X = Game->Upgrades; G.SetClock(G.PartStart(ERFEPart::Dropship) - 0.5f); Phase = 3; Mark.Y = T; }
+		if (Phase == 3 && T > Mark.Y + 1.5f) { return Expect(A == 1.f && C == 1.f && Mark.X == 2.0 && Game->Upgrades == 3 && Near(B, 22.f, 0.6f), FString::Printf(TEXT("%.0f after wave one, road held at %.1f s, %d once wave two ended"), A, B, Game->Upgrades)); }
 		return EResult::Running;
 	}, 40.f);
 
-	Check(TEXT("Six o'clock with a bunker standing wins"), [this](float T)
+	Check(TEXT("The level ends when the boss falls, with a bunker standing"), [this](float T)
 	{
 		ARFESiege& G = *Game->GetSiege();
-		if (T == 0.f) { Game->StartSiege(); G.SetClock(358.f); return EResult::Running; }
+		if (T == 0.f) { Game->StartSiege(); G.ToPart(ERFEPart::Boss, -0.5f); return EResult::Running; }
+		if (Phase == 0 && G.GetBoss() && G.GetBoss()->IsActive()) { A = T; G.GetBoss()->ApplyHit(1.e6f, false); Phase = 1; }
 		if (G.IsOn()) { return EResult::Running; }
 		ARFEPlayerController* PC = Cast<ARFEPlayerController>(GetWorld()->GetFirstPlayerController());
 		const bool bOk = G.GetState() == ARFESiege::EState::Won && PC->GetScreen() == ARFEPlayerController::EScreen::End && PC->IsPaused();
@@ -503,10 +520,12 @@ void ARFESelfTest::AddSiegeFrames()
 			{
 				G.Begin(ERFEDifficulty::Hard);
 				while (G.Alive() < 21 && G.Reinforce()) {}
-				G.SetClock(255.f);
+				G.ToPart(ERFEPart::Both, -1.f);
 				// Everything the player can earn is up and working.
 				G.AllowOutpost();
 				G.GetPlots()[1]->Raise();
+				G.GetPlots()[2]->Raise();
+				for (ARFETurret* X : G.GetTurrets()) { X->Raise(); }
 				G.CallCannon();
 				Place(V.At, V.Yaw);
 				if (V.bPeek) { Press(EKeys::V); }
@@ -622,7 +641,7 @@ void ARFESelfTest::AddSiegeShots()
 	{
 		Own();
 		Game->GetSiege()->Begin(ERFEDifficulty::Medium);
-		Game->GetSiege()->SetClock(255.f);
+		Game->GetSiege()->ToPart(ERFEPart::Both);
 		Map->Site(-1)->Install();
 		Map->Site(-1)->Hit(75.f, Map->Reed() + FVector(300, 100, 100));
 		Place(Map->Reed() + FVector(500, -900, 0), 12);
@@ -663,7 +682,7 @@ void ARFESelfTest::AddSiegeShots()
 	{
 		Me->Kit->Equip(ERFEKit::Rattler);
 		Game->GetSiege()->Begin(ERFEDifficulty::Medium);
-		Game->GetSiege()->SetClock(255.f);
+		Game->GetSiege()->ToPart(ERFEPart::Both);
 		Observer(Map->Reed() + FVector(1500, -1500, 520), Map->Reed() + FVector(200, 200, 100), 65);
 	}, 27.f);
 	auto Gun = [this, Observer](const TCHAR* Name, const FVector& Eye, const FVector& Mid, float Fov, float Settle)
@@ -672,7 +691,7 @@ void ARFESelfTest::AddSiegeShots()
 		{
 			ARFESiege& G = *Game->GetSiege();
 			G.Begin(ERFEDifficulty::Medium);
-			G.SetClock(262.f);
+			G.ToPart(ERFEPart::Both, 7.f);
 			G.CallCannon();
 			const FVector At = G.GetCannon()->GetActorLocation();
 			Observer(At + Eye, At + Mid, Fov);
@@ -687,8 +706,8 @@ void ARFESelfTest::AddSiegeShots()
 	Shot(TEXT("c07_outpost_in"), [this, Own]() { Own(); Me->Kit->Equip(ERFEKit::Rattler); Game->GetSiege()->SetClock(80.f); Place(Game->GetSiege()->GetPlots()[0]->GetActorLocation() + FVector(-330, 60, 0), -4); Look(-4, -3); }, 1.2f);
 	Shot(TEXT("d01_radio"), [this, Own]() { Own(); ARFESiege& G = *Game->GetSiege(); G.Begin(ERFEDifficulty::Medium); G.SetClock(80.f); for (int32 i = 0; i < 6; ++i) { G.Reinforce(); } Place(Map->Reed() + FVector(-900, 60, 0), 0); G.SetRadio(true); G.RadioStep(1); G.RadioStep(5); }, 1.f);
 	Shot(TEXT("d02_training"), [this, Own]() { Own(); Game->StartTraining(); for (int32 i = 0; i < 6; ++i) { Game->GetDrills()->Skip(); } Me->Kit->Equip(ERFEKit::Patcher); Place(Map->Reed() + FVector(-400, -60, 0), 158); }, 1.5f);
-	Shot(TEXT("d03_low"), [this, Own]() { Own(); Me->Kit->Equip(ERFEKit::Rattler); ARFESiege& G = *Game->GetSiege(); G.Begin(ERFEDifficulty::Medium); G.SetClock(262.f); Place(Map->Reed() + FVector(500, -900, 0), 10); Me->TakeSpike(82.f, FVector(4000, -4000, 100)); Me->Splash(RFEColor::Coral(), 1.f); }, 1.f);
-	Shot(TEXT("d04_countdown"), [this, Own]() { Own(); Me->Kit->Equip(ERFEKit::Rattler); ARFESiege& G = *Game->GetSiege(); G.Begin(ERFEDifficulty::Medium); G.SetClock(66.f); Place(Map->Reed() + FVector(205, -90, 0), 0); Press(EKeys::V); }, 3.f);
+	Shot(TEXT("d03_low"), [this, Own]() { Own(); Me->Kit->Equip(ERFEKit::Rattler); ARFESiege& G = *Game->GetSiege(); G.Begin(ERFEDifficulty::Medium); G.ToPart(ERFEPart::Both, 7.f); Place(Map->Reed() + FVector(500, -900, 0), 10); Me->TakeSpike(82.f, FVector(4000, -4000, 100)); Me->Splash(RFEColor::Coral(), 1.f); }, 1.f);
+	Shot(TEXT("d04_countdown"), [this, Own]() { Own(); Me->Kit->Equip(ERFEKit::Rattler); ARFESiege& G = *Game->GetSiege(); G.Begin(ERFEDifficulty::Medium); G.SetClock(G.PartStart(ERFEPart::Lethari) - 3.f); Place(Map->Reed() + FVector(205, -90, 0), 0); Press(EKeys::V); }, 3.f);
 	// The same cameras before and after every change to the look.
 	Shot(TEXT("g01_bunker"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); for (int32 i = 0; i < 4; ++i) { G.Recruit(i == 3 ? ERFEKit::Scorcher : ERFEKit::Rattler)->Station(-1); } Observer(Map->Reed() + FVector(980, 760, 190), Map->Reed() + FVector(120, 20, 170), 62); }, 1.5f);
 	Shot(TEXT("g05_flank_crack"), [this, Own]() { Own(); ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); Me->Kit->Equip(ERFEKit::Patcher); Map->Site(-1)->Hit(30.f, Map->Reed() + FVector(110, -380, 105)); Place(Map->Reed() + FVector(110, -610, 0), 90); Look(90, -8); }, 1.f);
@@ -696,25 +715,78 @@ void ARFESelfTest::AddSiegeShots()
 	Shot(TEXT("g03_pack"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); for (int32 i = 0; i < 16; ++i) { G.SpawnAt(i % 7 == 6 ? ERFEFoe::Weeper : ERFEFoe::Skirl, -1, Map->Reed() + FVector(1500 + (i % 4) * 330, -1750 + (i / 4) * 330 + (i % 3) * 70, 0)); } Observer(Map->Reed() + FVector(760, -1150, 140), Map->Reed() + FVector(2000, -1250, 100), 64); }, 1.4f);
 	Shot(TEXT("g04_lethari"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); const ERFEFoe Kinds[] = { ERFEFoe::Strider, ERFEFoe::Anchor, ERFEFoe::Strider }; for (int32 i = 0; i < 3; ++i) { G.SpawnAt(Kinds[i], -1, Map->Reed() + FVector(2100, -420 + i * 420, 0)); } Observer(Map->Reed() + FVector(1300, 60, 150), Map->Reed() + FVector(2100, 0, 170), 60); }, 1.0f);
 	// The last wave through the player's own eyes.
-	auto Fray = [this, Own](const TCHAR* Name, const FVector& At, float Yaw, float Pitch, float Clock, float Settle, bool bPeek)
+	auto Fray = [this, Own](const TCHAR* Name, const FVector& At, float Yaw, float Pitch, ERFEPart Part, float Settle, bool bPeek)
 	{
-		Shot(Name, [this, Own, At, Yaw, Pitch, Clock, bPeek]()
+		Shot(Name, [this, Own, At, Yaw, Pitch, Part, bPeek]()
 		{
 			Own();
 			ARFESiege& G = *Game->GetSiege();
 			G.Begin(ERFEDifficulty::Medium);
 			while (G.Alive() < 15 && G.Reinforce()) {}
-			G.SetClock(Clock);
+			G.ToPart(Part);
 			Place(At, Yaw);
 			Look(Yaw, Pitch);
 			if (bPeek) { Press(EKeys::V); }
 			Press(EKeys::LeftMouseButton);
 		}, Settle);
 	};
-	Fray(TEXT("s15_slit_fight"), FVector(205, -2340, 0), -4, -4, 255.f, 15.f, true);
-	Fray(TEXT("s16_road_fight"), FVector(-180, -900, 240), -52, -12, 255.f, 18.f, false);
-	Fray(TEXT("s17_lethari_fight"), FVector(205, -2340, 0), 0, -1, 77.f, 14.f, true);
+	Fray(TEXT("s15_slit_fight"), FVector(205, -2340, 0), -4, -4, ERFEPart::Both, 15.f, true);
+	Fray(TEXT("s16_road_fight"), FVector(-180, -900, 240), -52, -12, ERFEPart::Both, 18.f, false);
+	Fray(TEXT("s17_lethari_fight"), FVector(205, -2340, 0), 0, -1, ERFEPart::Lethari, 14.f, true);
 	Shot(TEXT("d05_start"), [this, Own, PC]() { Own(); Game->StartPractice(); PC()->Open(ARFEPlayerController::EScreen::Start); }, 0.6f);
 	Shot(TEXT("d06_controls"), [PC]() { PC()->Open(ARFEPlayerController::EScreen::Pause); PC()->Open(ARFEPlayerController::EScreen::Controls); }, 0.6f);
-	Shot(TEXT("s14_end"), [this, PC]() { PC()->Open(ARFEPlayerController::EScreen::None); Game->StartSiege(); Game->GetSiege()->SetClock(359.7f); }, 1.2f);
+	Shot(TEXT("s14_end"), [this, PC]() { PC()->Open(ARFEPlayerController::EScreen::None); Game->StartSiege(); Game->GetSiege()->ToPart(ERFEPart::Boss, -0.3f); }, 0.5f);
+	Shot(TEXT("s14b_end"), [this]() { if (ARFEGlut* B0 = Game->GetSiege()->GetBoss()) { B0->ApplyHit(1.e6f, false); } }, 9.f);
+	// Iteration five.
+	auto Closer = [this, Observer](ERFEFoe Kind, const FVector& From, const FVector& Eye, float Settle, float Rain, float Fog)
+	{
+		Shot(FString::Printf(TEXT("m01_%s"), ARFEFoe::Name(Kind)), [this, Observer, Kind, From, Eye, Rain, Fog]()
+		{
+			ARFESiege& G = *Game->GetSiege();
+			G.BeginEmpty();
+			G.GetWeather()->Jump(Rain, Fog, 0.f, 1.f);
+			Place(Map->Bell() + FVector(-150, 0, 0), 180);
+			const FVector At = Map->Reed() + From;
+			Follow0 = G.SpawnAt(Kind, -1, At);
+			Boom = Eye;
+			Observer(At + Eye, At + FVector(0, 0, Eye.Z * 0.5f), 58);
+		}, Settle);
+	};
+	Closer(ERFEFoe::Shrike, FVector(1500, 0, 900), FVector(-420, 330, -120), 4.f, 0.4f, 0.f);
+	Closer(ERFEFoe::Sliver, FVector(2600, 60, 0), FVector(-330, 260, 190), 4.f, 0.8f, 0.3f);
+	Closer(ERFEFoe::Nest, FVector(2700, 0, 0), FVector(-820, 420, 330), 9.f, 0.5f, 0.2f);
+	Closer(ERFEFoe::Glut, FVector(3300, 0, 0), FVector(-1250, 520, 330), 9.f, 0.9f, 0.3f);
+	auto Scene = [this, Own](const TCHAR* Name, const FVector& At, float Yaw, float Pitch, ERFEPart Part, float Into, float Settle, int32 Surprise, bool bPeek, TFunction<void()> Also)
+	{
+		Shot(Name, [this, Own, At, Yaw, Pitch, Part, Into, Surprise, bPeek, Also]()
+		{
+			Own();
+			Follow0 = nullptr;
+			ARFESiege& G = *Game->GetSiege();
+			G.Surprises = Surprise;
+			G.Begin(ERFEDifficulty::Medium);
+			G.Surprises = -1;
+			while (G.Alive() < 13 && G.Reinforce()) {}
+			G.ToPart(Part, Into);
+			Me->Kit->Equip(ERFEKit::Rattler);
+			Place(At, Yaw);
+			Look(Yaw, Pitch);
+			if (bPeek) { Press(EKeys::V); }
+			if (Also) { Also(); }
+		}, Settle);
+	};
+	const FVector Slit(205, -2340, 0);
+	Scene(TEXT("m02_storm"), Slit, 24, 0, ERFEPart::Storm, 2.f, 13.f, 1, true, nullptr);
+	Scene(TEXT("m03_dropship"), FVector(-250, -900, 240), 32, -6, ERFEPart::Dropship, -9.f, 17.f, 0, false, nullptr);
+	Scene(TEXT("m04_air"), FVector(-420, -2900, 0), 34, 17, ERFEPart::Air, 0.f, 9.f, 0, false, [this]() { for (ARFETurret* X : Game->GetSiege()->GetTurrets()) { X->Raise(); } });
+	Scene(TEXT("m05_nest"), Slit, 0, 0, ERFEPart::Nest, 0.f, 14.f, 2, true, nullptr);
+	Scene(TEXT("m06_dark"), Slit, 0, 0, ERFEPart::Dark, 1.f, 9.f, 0, true, nullptr);
+	Scene(TEXT("m07_flare"), Slit, 0, 6, ERFEPart::Dark, 14.f, 5.f, 0, true, [this]() { ARFEWeather* X = Game->GetSiege()->GetWeather(); X->Flare(Map->Reed() + FVector(0, 0, 420), Map->Reed() + FVector(2100, 500, 0)); });
+	Scene(TEXT("m08_boss"), Slit, 0, 2, ERFEPart::Boss, 0.f, 20.f, 0, true, nullptr);
+	Scene(TEXT("m09_gun"), FVector(0, 0, 0), 0, 0, ERFEPart::Swarm, 14.f, 7.f, 0, false, [this]() { ARFEOutpost* P = Game->GetSiege()->GetPlots()[0]; P->Raise(); Me->Mount(P->GetGun()); Look(6, -2); Press(EKeys::LeftMouseButton); });
+	Scene(TEXT("m10_puddles"), FVector(-60, -1100, 0), 20, -12, ERFEPart::Both, -8.f, 4.f, 0, false, nullptr);
+	Shot(TEXT("m11_bolt"), [this]() { Look(0, 3); Game->GetSiege()->GetWeather()->Strike(); }, 0.17f);
+	Shot(TEXT("m12_turret"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); G.AllowOutpost(); G.GetTurrets()[1]->Raise(); G.GetTurrets()[0]->Raise(); G.SpawnAt(ERFEFoe::Shrike, -1, Map->Reed() + FVector(3500, 300, 1200)); const FVector At = G.GetTurrets()[1]->GetActorLocation(); Observer(At + FVector(560, 420, 210), At + FVector(0, 0, 180), 58); }, 1.6f);
+	Shot(TEXT("m13_ship"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); G.GetDropship()->Call(); const FVector At = G.GetDropship()->GetActorLocation(); Observer(At + FVector(900, 760, 330), At + FVector(0, 0, 170), 62); }, 11.f);
+	Shot(TEXT("m14_mast"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); G.GetWeather()->Jump(1.f, 0.5f, 1.f, 1.f); G.GetMast()->Begin(70.f); const FVector At = G.GetMast()->GetActorLocation(); Observer(At + FVector(620, 520, 190), At + FVector(0, 0, 290), 66); }, 2.f);
 }

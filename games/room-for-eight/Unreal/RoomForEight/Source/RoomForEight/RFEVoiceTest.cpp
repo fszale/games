@@ -38,15 +38,18 @@ void ARFESelfTest::AddVoices()
 		if (T < 170.f && Game->GetSiege()->IsOn()) { return EResult::Running; }
 		int32 Twice = 0, Spoken = 0, Jokes = 0, Ows = 0;
 		TSet<FString> Different;
+		FString Which;
 		for (int32 i = 0; i < V.Said.Num(); ++i)
 		{
 			if (V.Said[i].Rank < 0) { ++Ows; continue; }
 			++Spoken;
 			Jokes += V.Said[i].Rank == 0;
 			Different.Add(V.Said[i].Key);
-			for (int32 k = 0; k < i; ++k) { if (V.Said[i].Rank < 3 && V.Said[k].Rank >= 0 && V.Said[k].Key == V.Said[i].Key && V.Said[i].At - V.Said[k].At < 120.f) { ++Twice; } }
+			for (int32 k = 0; k < i; ++k) { if (V.Said[i].Rank < 3 && V.Said[k].Rank >= 0 && V.Said[k].Key == V.Said[i].Key && V.Said[i].At - V.Said[k].At < 120.f) { ++Twice; Which += TEXT(" ") + V.Said[i].Key + FString::Printf(TEXT(" at %.0f and %.0f"), V.Said[k].At, V.Said[i].At); } }
 		}
-		return Expect(Twice == 0 && Different.Num() >= 15 && Ows > 0, FString::Printf(TEXT("%d radio lines in %.0f s, %d different, %d of them jokes, %d cries of pain, %d repeats"), Spoken, T, Different.Num(), Jokes, Ows, Twice));
+		// Nobody at the keyboard can lose it before the time is up. The checks after this one need a level that is on.
+		if (!Game->GetSiege()->IsOn()) { Cast<ARFEPlayerController>(GetWorld()->GetFirstPlayerController())->Open(ARFEPlayerController::EScreen::None); Game->StartSiege(); }
+		return Expect(Twice == 0 && Different.Num() >= 15 && Ows > 0, FString::Printf(TEXT("%d radio lines in %.0f s, %d different, %d of them jokes, %d cries of pain, %d repeats%s"), Spoken, T, Different.Num(), Jokes, Ows, Twice, *Which));
 	}, 200.f);
 
 	Check(TEXT("Current jokes stop after their last day, and enough others remain"), [this](float T)
@@ -102,14 +105,14 @@ void ARFESelfTest::AddVoices()
 			Release(EKeys::Two);
 			Phase = 2;
 		}
-		if (Phase == 2 && T > 0.8f) { for (const ARFETrooper* M : G.GetSquad()) { C += M->IsAlive() && M->Belongs() == 1; } G.RadioRow = G.RadioRows().Num() - 1; Press(EKeys::One); Release(EKeys::One); Phase = 3; }
+		if (Phase == 2 && T > 0.8f) { for (const ARFETrooper* M : G.GetSquad()) { C += M->IsAlive() && M->Belongs() == 1; } G.RadioRow = G.RadioRows().IndexOfByPredicate([](const ARFESiege::FRadioRow& R) { return R.Men.Num() == 1; }); Press(EKeys::One); Release(EKeys::One); Phase = 3; }
 		if (Phase == 3 && T > 1.1f)
 		{
 			int32 Home = 0;
 			for (const ARFETrooper* M : G.GetSquad()) { Home += M->IsAlive() && M->Belongs() == -1; }
 			if (Waypoint == 0) { Waypoint = 1; Press(EKeys::Q); Release(EKeys::Q); return EResult::Running; }
 			if (T < 1.4f) { return EResult::Running; }
-			return Expect(A == 1.f && B == 7.f && Mark.X == 1.f && C == 4.f && Home == 1 && !G.IsRadioOn(), FString::Printf(TEXT("%.0f rows, wheel moved to %.0f, both from Reed now belong to Bell (%.0f), then one called back (%d)"), B, Mark.X, C, Home));
+			return Expect(A == 1.f && B == 8.f && Mark.X == 1.f && C == 4.f && Home == 1 && !G.IsRadioOn(), FString::Printf(TEXT("%.0f rows, wheel moved to %.0f, both from Reed now belong to Bell (%.0f), then one called back (%d)"), B, Mark.X, C, Home));
 		}
 		return EResult::Running;
 	}, 4.f);
@@ -135,7 +138,7 @@ void ARFESelfTest::AddVoices()
 		case ARFEDrills::Mend: if (In > 0.6f && Phase == 0) { Place(R + FVector(-470, 60, 0), 180); Phase = 1; } if (Phase == 1 && In > 0.9f) { Look(180, -8); Press(EKeys::LeftMouseButton); Phase = 2; } break;
 		case ARFEDrills::Burn: Me->Kit->Equip(ERFEKit::Scorcher); if (In > 1.5f) { Clear(); } break;
 		case ARFEDrills::Send: if (Phase == 0) { Place(R + FVector(-900, 60, 0), 0); Phase = 1; } if (Phase == 1 && In > 0.5f) { Look(0, -6); Phase = 2; } else if (Phase == 2) { Tap(EKeys::T); Phase = 3; } else if (Phase == 3) { Tap(EKeys::Two); Phase = 4; } break;
-		case ARFEDrills::Radio: if (Phase == 0 && In > 0.4f) { Tap(EKeys::Q); Phase = 1; } else if (Phase == 1) { G.RadioRow = G.RadioRows().Num() - 1; Tap(EKeys::One); Phase = 2; } break;
+		case ARFEDrills::Radio: if (Phase == 0 && In > 0.4f) { Tap(EKeys::Q); Phase = 1; } else if (Phase == 1) { G.RadioRow = G.RadioRows().IndexOfByPredicate([](const ARFESiege::FRadioRow& R) { return R.Men.Num() == 1; }); Tap(EKeys::One); Phase = 2; } break;
 		default: break;
 		}
 		if (D.IsDone()) { D.End(); return Expect(Waypoint == ARFEDrills::Count + 1, FString::Printf(TEXT("%d lessons in %.0f s"), Waypoint - 1, T)); }

@@ -4,6 +4,9 @@
 #include "RFEKit.h"
 #include "RFELane.h"
 #include "RFEOutwork.h"
+#include "RFEMonsters.h"
+#include "RFEWeather.h"
+#include "RFEWorks.h"
 #include "RFEVoices.h"
 #include "RFEDrills.h"
 #include "RFESelfTest.h"
@@ -796,7 +799,7 @@ void ARFEHUD::DrawMenu(const ARFEPlayerController& PC)
 	float Y = H * 0.17f + 100.f * S;
 	if (Now == EScreen::Start)
 	{
-		Text(TEXT("Two bunkers, one high road and six minutes. Hold at least one of them."), W * 0.5f, Y, 21, Faint, 0.5f);
+		Text(TEXT("Two bunkers in the mud and about twelve minutes. Hold at least one until the last thing falls."), W * 0.5f, Y, 21, Faint, 0.5f);
 	}
 	else if (Now == EScreen::End && Siege)
 	{
@@ -836,7 +839,7 @@ void ARFEHUD::DrawSites(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 		const ARFESite* Site = Game.GetMap()->Site(Side);
 		const float X = W * 0.5f + (Side < 0 ? -Wide - 90.f * S : 90.f * S), Y = 26.f * S;
 		const bool bHit = Site->IsStanding() && Site->SinceHit() < 3.f;
-		const bool bLow = Site->GetStructure() <= 50.f;
+		const bool bLow = Site->StructureAlpha() <= 0.5f;
 		const float Beat = 0.55f + 0.45f * FMath::Sin(GetWorld()->GetTimeSeconds() * 9.f);
 		DrawRect(Shade, X - 10.f * S, Y - 6.f * S, Wide + 20.f * S, 72.f * S);
 		if (bHit) { DrawRect(RFEColor::Coral().CopyWithNewOpacity(0.25f + 0.6f * Beat), X - 10.f * S, Y - 6.f * S, Wide + 20.f * S, 3.f * S); }
@@ -861,8 +864,14 @@ void ARFEHUD::DrawSites(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 				Text(Site->GetLevel() == 1 ? TEXT("I") : TEXT("II"), X + Wide, SY - 7.f * S, 17, RFEColor::Mint(), 1.f, true);
 			}
 			DrawRect(FLinearColor(1, 1, 1, 0.12f), X, Y + 45.f * S, Wide, 11.f * S);
-			DrawRect(bLow ? RFEColor::Coral() : RFEColor::Bone(), X, Y + 45.f * S, Wide * Site->GetStructure() / 100.f, 11.f * S);
-			Text(FString::Printf(TEXT("%d"), FMath::CeilToInt32(Site->GetStructure())), X + Wide - 4.f * S, Y + 41.f * S, 15, Site->GetStructure() > 92.f ? FLinearColor(0.02f, 0.02f, 0.03f) : Ink, 1.f, true);
+			DrawRect(bLow ? RFEColor::Coral() : RFEColor::Bone(), X, Y + 45.f * S, Wide * Site->GetStructure() / URFETuning::Get().BunkerStructure, 11.f * S);
+			// What the scars have taken for good.
+			if (Site->GetScars() > 0)
+			{
+				const float Gone = Wide * (1.f - Site->StructureMax() / URFETuning::Get().BunkerStructure);
+				DrawRect(FLinearColor(0.22f, 0.05f, 0.04f, 0.9f), X + Wide - Gone, Y + 45.f * S, Gone, 11.f * S);
+			}
+			Text(FString::Printf(TEXT("%d"), FMath::CeilToInt32(Site->GetStructure())), X + Wide - 4.f * S, Y + 41.f * S, 15, Site->GetStructure() > 0.92f * URFETuning::Get().BunkerStructure ? FLinearColor(0.02f, 0.02f, 0.03f) : Ink, 1.f, true);
 			DrawRect(Shade, X + Wide * 0.25f, Y + 45.f * S, 1.5f * S, 11.f * S);
 			DrawRect(Shade, X + Wide * 0.5f, Y + 45.f * S, 1.5f * S, 11.f * S);
 			if (bHit)
@@ -955,7 +964,10 @@ void ARFEHUD::DrawHints(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 		{ TEXT("Mend"), Weak != nullptr && Siege.GetClock() > 20.f, Kit.IsMending(), bPatcher ? FString::Printf(TEXT("%s is hurt. Walk up close and hold %s to heal them"), Weak ? *Weak->Called() : TEXT(""), *K(ERFEAction::Fire)) : FString::Printf(TEXT("%s is hurt. The Patcher heals people too, up close"), Weak ? *Weak->Called() : TEXT("")) },
 		{ TEXT("Earn"), Siege.GetClock() > 45.f && !Siege.IsCannonCalled() && Siege.GetCredit() < 1.f, Siege.GetCredit() > 4.f, TEXT("Repairing and patching with the Patcher earns a siege cannon. Watch the small bar over your health") },
 		{ TEXT("Gun"), Siege.GetCannon()->GetStage() == ARFECannon::EStage::Ready && Siege.GetCannon()->GetHealth() < 60.f, Kit.IsWelding() && Kit.GetWork() == Siege.GetCannon(), TEXT("Every shot wears the cannon and enemies claw at it. Point a Patcher at it and hold the trigger") },
-		{ TEXT("Build"), Siege.IsOutpostTime() && !Siege.GetOutpost() && Siege.GetBreak() > 0.f, Siege.GetOutpost() != nullptr, bPatcher ? TEXT("Mint marks show where an outpost can stand. Hold the Patcher on one for 15 seconds") : TEXT("With a Patcher you can build one outpost. It heals, supplies and holds four") },
+		{ TEXT("Build"), Siege.IsOutpostTime() && !Siege.GetOutpost() && Siege.GetBreak() > 0.f, Siege.GetOutpost() != nullptr, bPatcher ? TEXT("Mint marks show where an outpost can stand. Hold the Patcher on one for 15 seconds") : TEXT("With a Patcher you can build two outposts. Each draws fire off the bunkers, holds four and has a machine gun") },
+		{ TEXT("Mount"), Siege.GetOutpost() != nullptr && Siege.CountUp() > 0, Soldier.GetMount() != nullptr, FString::Printf(TEXT("The outpost has a machine gun at its front wall. %s takes it. Short bursts recover fastest"), *K(ERFEAction::Interact)) },
+		{ TEXT("Turret"), Siege.GetPart() >= ERFEPart::Swarm && Siege.TurretCount() == 0 && Siege.GetBreak() > 0.f, Siege.TurretCount() > 0, TEXT("A Patcher can build missile turrets beside the bunkers. They hit only flyers, and each one brings more of them") },
+		{ TEXT("Flare"), Siege.GetWeather()->GetGloom() > 0.5f, Siege.GetWeather()->FlareCount() > 0, FString::Printf(TEXT("Too dark to see. Open the radio with %s and ask for a flare. It is the last line"), *K(ERFEAction::Radio)) },
 		{ TEXT("Throw"), Kit.GetGrenades() > 0 && Siege.CountUp() >= 5 && Siege.GetClock() > 25.f, Kit.GetGrenades() < URFEKit::GrenadesFor(Kit.GetKind()), FString::Printf(TEXT("%s throws a grenade. Best into a crowd, and it never hurts your own"), *K(ERFEAction::Grenade)) },
 		{ TEXT("Point"), Siege.GetClock() > 60.f && Siege.Alive() > 2, Siege.GetSelected() != nullptr, FString::Printf(TEXT("Point at a soldier and press %s, then %s or %s to send them to a bunker"), *K(ERFEAction::Order), *K(ERFEAction::OrderReed), *K(ERFEAction::OrderBell)) },
 	};
@@ -988,10 +1000,27 @@ void ARFEHUD::DrawSiege(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 	const float W = Canvas->ClipX, H = Canvas->ClipY;
 	const ARFESiege& Siege = *Game.GetSiege();
 	const bool bDrill = Game.GetDrills()->IsOn();
-	const int32 Left = FMath::Max(0, FMath::CeilToInt32(ARFESiege::Length - Siege.GetClock()));
+	const URFETuning& Tune0 = URFETuning::Get();
+	const int32 Left = FMath::FloorToInt32(Siege.GetClock());
+	const ERFEPart Part = Siege.GetPart();
 	Text(bDrill ? FString(TEXT("TRAINING")) : FString::Printf(TEXT("%d:%02d"), Left / 60, Left % 60), W * 0.5f, 22.f * S, bDrill ? 22 : 32, Ink, 0.5f, true);
-	if (!bDrill) Text(FString::Printf(TEXT("WAVE %d OF %d"), Siege.GetWave() + 1, ARFESiege::Waves), W * 0.5f, 60.f * S, 16, Ink, 0.5f);
+	if (!bDrill) Text((ARFESiege::IsSurprise(Part) || Part == ERFEPart::Boss ? FString(ARFESiege::PartName(Part)) : FString::Printf(TEXT("%d OF %d   %s"), Siege.WaveNumber(), Siege.WaveTotal(), ARFESiege::PartName(Part))), W * 0.5f, 60.f * S, 16, Ink, 0.5f);
 	float Y = 108.f * S;
+	// The one thing to keep alive or to kill right now, with its health.
+	auto Task = [&](const FString& Words, float Alpha, const FLinearColor& Color, float Wide)
+	{
+		Text(Words, W * 0.5f, Y - 14.f * S, 18, Ink, 0.5f, true);
+		DrawRect(Shade, W * 0.5f - Wide * 0.5f * S, Y + 12.f * S, Wide * S, 9.f * S);
+		DrawRect(Color, W * 0.5f - Wide * 0.5f * S, Y + 12.f * S, Wide * S * FMath::Clamp(Alpha, 0.f, 1.f), 9.f * S);
+		Y += 44.f * S;
+	};
+	if (const ARFEGlut* Boss = Siege.GetBoss(); Boss && Boss->IsUp()) { Task(TEXT("THE GLUT"), Boss->GetHealth() / Boss->FullNow, RFEColor::Coral(), 620.f); }
+	if (const ARFEDropship* Ship = Siege.GetDropship(); Ship->GetStage() == ARFEDropship::EStage::Down)
+	{
+		Task(FString::Printf(TEXT("DROPSHIP  %d     away in %d"), FMath::CeilToInt32(Ship->GetHealth()), FMath::CeilToInt32(Tune0.DropshipTime * (1.f - Ship->GetAlpha()))), Ship->WeldAlpha(), Ship->SinceHit() < 3.f ? RFEColor::Coral() : RFEColor::Mint(), 320.f);
+	}
+	if (const ARFEMast* Mast = Siege.GetMast(); Mast->IsOn()) { Task(FString::Printf(TEXT("SIGNAL MAST  %d     hold for %d"), FMath::CeilToInt32(Mast->GetHealth()), FMath::CeilToInt32(Mast->GetLeft())), Mast->WeldAlpha(), Mast->WeldAlpha() < 0.45f ? RFEColor::Coral() : RFEColor::Mint(), 320.f); }
+	if (const ARFEFoe* Nest = Siege.GetNest(); Nest && Nest->IsUp()) { Task(TEXT("SECOND NEST"), Nest->GetHealth() / Tune0.NestHealth, RFEColor::Coral(), 320.f); }
 	if (const float Rest = Siege.GetBreak(); Rest > 0.f)
 	{
 		const int32 Secs = FMath::CeilToInt32(Rest);
@@ -1008,13 +1037,13 @@ void ARFEHUD::DrawSiege(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 	}
 	if (Game.Upgrades > 0)
 	{
-		Text(Game.Upgrades > 1 ? TEXT("2 UPGRADES READY") : TEXT("UPGRADE READY"), W * 0.5f, Y, 22, RFEColor::Mint(), 0.5f, true);
-		Text(TEXT("Take a Patcher to the yellow box outside either bunker"), W * 0.5f, Y + 28.f * S, 17, Ink, 0.5f);
+		Text(Game.Upgrades > 1 ? FString::Printf(TEXT("%d UPGRADES READY"), Game.Upgrades) : FString(TEXT("UPGRADE READY")), W * 0.5f, Y, 22, RFEColor::Mint(), 0.5f, true);
+		Text(FString::Printf(TEXT("Shields: a Patcher at the yellow box outside a bunker. Squad training: radio, %s"), *URFEProfile::Get().KeyName(ERFEAction::Radio)), W * 0.5f, Y + 28.f * S, 17, Ink, 0.5f);
 		Y += 60.f * S;
 	}
 	if (Siege.IsRoadTask())
 	{
-		Text(TEXT("Hold the high road for a shield level"), W * 0.5f, Y, 17, Ink, 0.5f);
+		Text(TEXT("Hold the high road for an upgrade"), W * 0.5f, Y, 17, Ink, 0.5f);
 		DrawRect(Shade, W * 0.5f - 110.f * S, Y + 26.f * S, 220.f * S, 6.f * S);
 		DrawRect(RFEColor::Saffron(), W * 0.5f - 110.f * S, Y + 26.f * S, 220.f * S * FMath::Clamp(Siege.GetRoadHeld() / URFETuning::Get().HoldRoadTime, 0.f, 1.f), 6.f * S);
 	}
@@ -1038,7 +1067,18 @@ void ARFEHUD::DrawSiege(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 	}
 	else if (Siege.IsCannonCalled()) { Bar(TEXT("CANNON  on its way"), 1.f, RFEColor::Saffron(), 0.5f + 0.5f * FMath::Sin(GetWorld()->GetTimeSeconds() * 5.f)); }
 	else { Bar(Siege.GetCredit() >= Tune.CannonNeed ? TEXT("CANNON  earned, comes with wave 3") : TEXT("CANNON  repair and patch to earn it"), Siege.GetCredit() / Tune.CannonNeed, RFEColor::Saffron(), Fresh); }
-	if (const ARFEOutpost* Post = Siege.GetOutpost()) { Bar(FString::Printf(TEXT("OUTPOST  %d%s     %d OF %d"), FMath::CeilToInt32(Post->GetHealth()), Post->SinceHit() < 3.f ? TEXT("   under attack") : TEXT(""), Siege.OutpostCount(), Tune.OutpostRoom), Post->WeldAlpha(), Post->WeldAlpha() < 0.4f ? RFEColor::Coral() : RFEColor::Mint(), Post->SinceHit() < 3.f ? 1.f : 0.f); }
+	for (const ARFEOutpost* Post : Siege.GetPlots()) { if (!Post->IsStanding()) { continue; } Bar(FString::Printf(TEXT("OUTPOST  %d%s     %d OF %d"), FMath::CeilToInt32(Post->GetHealth()), Post->SinceHit() < 3.f ? TEXT("   under attack") : TEXT(""), Siege.OutpostCount(Post), Tune.OutpostRoom), Post->WeldAlpha(), Post->WeldAlpha() < 0.4f ? RFEColor::Coral() : RFEColor::Mint(), Post->SinceHit() < 3.f ? 1.f : 0.f); }
+	if (const ARFEMountedGun* Mount = Soldier.GetMount())
+	{
+		// The belt, large and in the middle, since nothing else matters at the gun.
+		const float A = Mount->GetBelt(), X = W * 0.5f - 170.f * S, BY = H * 0.80f;
+		const FLinearColor C = Mount->IsDry() ? RFEColor::Coral() : A < 0.3f ? RFEColor::Amber() : RFEColor::Mint();
+		DrawRect(Shade, X, BY, 340.f * S, 14.f * S);
+		DrawRect(C, X, BY, 340.f * S * A, 14.f * S);
+		if (Mount->IsDry()) { DrawRect(Ink, X + 340.f * S * Tune.MountUnlock, BY - 4.f * S, 2.f * S, 22.f * S); }
+		Text(Mount->IsDry() ? FString(TEXT("RELOADING")) : FString::Printf(TEXT("BELT %d"), FMath::FloorToInt32(Mount->GetRounds())), X, BY - 27.f * S, 18, C, 0.f, true);
+		Text(FString::Printf(TEXT("%s   let go"), *URFEProfile::Get().KeyName(ERFEAction::Interact)), X + 340.f * S, BY - 25.f * S, 16, Ink, 1.f);
+	}
 	// Squad count over the health bar.
 	Text(FString::Printf(TEXT("SQUAD %d     next from the barracks in %d s"), Siege.Alive() + 1, FMath::Max(0, FMath::CeilToInt32(Siege.GetNextRecruit()))), 56.f * S, H - 114.f * S, 18, Ink);
 }
@@ -1094,7 +1134,10 @@ void ARFEHUD::DrawRadar(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 		}
 	}
 	// The cannon and the outpost: a cross and a small square.
-	for (const ARFEOutwork* W : { static_cast<const ARFEOutwork*>(Siege.GetCannon()), static_cast<const ARFEOutwork*>(Siege.GetOutpost()) })
+	TArray<const ARFEOutwork*, TInlineAllocator<12>> Works = { Siege.GetCannon(), Siege.GetDropship(), Siege.GetMast() };
+	for (const ARFEOutpost* P : Siege.GetPlots()) { Works.Add(P); }
+	for (const ARFETurret* T : Siege.GetTurrets()) { Works.Add(T); }
+	for (const ARFEOutwork* W : Works)
 	{
 		if (!W || (!W->IsTarget() && !(W == Siege.GetCannon() && Siege.GetCannon()->GetStage() != ARFECannon::EStage::Away))) { continue; }
 		const FVector2D P = FVector2D(CX, CY) + Place(W->GetActorLocation()).GetClampedToMaxSize(R - 8.f * S);
@@ -1112,7 +1155,7 @@ void ARFEHUD::DrawRadar(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 	}
 	for (const ARFEFoe* F : Siege.GetFoes())
 	{
-		if (!F->IsUp() || F->GetPhase() == ARFETarget::EPhase::Under) { continue; }
+		if (!F->IsUp() || F->GetPhase() == ARFETarget::EPhase::Under || F->IsUnseen(Soldier.GetPawnViewLocation())) { continue; }
 		const FVector2D P = Place(F->GetActorLocation());
 		if (P.Size() > R - 4.f * S) { continue; }
 		const FLinearColor Red(1.f, 0.16f, 0.1f);
@@ -1142,8 +1185,18 @@ void ARFEHUD::DrawWork(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 	const ARFECannon* Gun = Siege.GetCannon();
 	if (Gun->GetStage() == ARFECannon::EStage::Coming || Gun->GetStage() == ARFECannon::EStage::Falling) { Mark(Gun->GetActorLocation() + FVector(0, 0, 60), RFEColor::Saffron(), 14.f, TEXT("Cannon drop   ")); }
 	else if (Gun->GetStage() == ARFECannon::EStage::Ready && (Gun->GetHealth() < 40.f || (bPatcher && Gun->GetHealth() < 90.f)) && Soldier.Kit->GetWork() != Gun) { Mark(Gun->GetActorLocation() + FVector(0, 0, 260), Gun->GetHealth() < 40.f ? RFEColor::Coral() : RFEColor::Amber(), 11.f, TEXT("Cannon   ")); }
+	const ARFEDropship* Ship = Siege.GetDropship();
+	if (Ship->GetStage() == ARFEDropship::EStage::Coming || Ship->GetStage() == ARFEDropship::EStage::Down) { Mark(Ship->GetActorLocation() + FVector(0, 0, 420), Ship->SinceHit() < 3.f ? RFEColor::Coral() : RFEColor::Saffron(), 13.f, TEXT("Dropship   ")); }
+	if (Siege.GetMast()->IsOn()) { Mark(Siege.GetMast()->GetActorLocation() + FVector(0, 0, 620), Siege.GetMast()->WeldAlpha() < 0.45f ? RFEColor::Coral() : RFEColor::Saffron(), 13.f, TEXT("Signal mast   ")); }
+	if (Siege.GetNest() && Siege.GetNest()->IsUp()) { Mark(Siege.GetNest()->GetActorLocation() + FVector(0, 0, 420), RFEColor::Coral(), 13.f, TEXT("Nest   ")); }
 	if (bPatcher)
 	{
+		for (const ARFETurret* T : Siege.GetTurrets())
+		{
+			if (Soldier.Kit->GetWork() == T) { continue; }
+			if (T->IsStanding()) { if (T->WeldAlpha() < 0.95f) { Mark(T->GetActorLocation() + FVector(0, 0, 200), RFEColor::Amber(), 9.f, TEXT("Turret   ")); } }
+			else if (T->IsFree()) { Mark(T->GetActorLocation() + FVector(0, 0, 60), RFEColor::Mint(), 8.f, T->BuildAlpha() > 0.f ? FString::Printf(TEXT("Turret %d%%   "), FMath::FloorToInt32(T->BuildAlpha() * 100.f)) : FString(TEXT("Build turret   "))); }
+		}
 		for (const ARFEOutpost* Plot : Siege.GetPlots())
 		{
 			if (Soldier.Kit->GetWork() == Plot) { continue; }
@@ -1215,7 +1268,7 @@ void ARFEHUD::DrawRadio(const ARFEGameMode& Game)
 	{
 		const ARFESiege::FRadioRow& R = Rows[First + i];
 		const float At = Y + 46.f * S + i * Line;
-		const bool bOn = First + i == Siege.RadioRow, bGroup = R.Men.Num() > 1, bWeak = !bGroup && R.Men[0]->GetHealth() < 45.f;
+		const bool bOn = First + i == Siege.RadioRow, bGroup = R.Men.Num() != 1, bWeak = !bGroup && R.Men[0]->GetHealth() < 45.f;
 		if (bOn) { DrawRect(FLinearColor(1.f, 0.7f, 0.2f, 0.2f), X + 8.f * S, At - 2.f * S, Wide - 16.f * S, Line - 2.f * S); }
 		Text(R.Name, X + 20.f * S, At, 18, bOn ? RFEColor::Saffron() : bGroup ? RFEColor::Mint() : Ink, 0.f, bOn || bGroup);
 		Text(R.Note, X + Wide - 20.f * S, At + 2.f * S, 15, bWeak ? RFEColor::Coral() : bOn ? Ink : Faint, 1.f);
