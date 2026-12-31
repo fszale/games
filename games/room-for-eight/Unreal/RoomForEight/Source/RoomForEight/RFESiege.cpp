@@ -232,7 +232,8 @@ void ARFESiege::Clear()
 	for (ARFEOutpost* P : Plots) { P->Remove(); }
 	Work = 0.f;
 	CreditAge = 100.f;
-	bCannonCalled = bOutpostTime = false;
+	bCannonCalled = bOutpostTime = bRadio = false;
+	RadioRow = RadioOrders = 0;
 	Arrivals.Reset();
 	HoleFree.Reset();
 	Selected = nullptr;
@@ -465,6 +466,9 @@ void ARFESiege::Tick(float DeltaSeconds)
 		}
 	}
 	CreditAge += DeltaSeconds;
+	RadioAge += DeltaSeconds;
+	if (bRadio && (RadioAge > 9.f || Alive() == 0 || !Player() || Player()->IsDown())) { bRadio = false; }
+	if (bRadio) { RadioRow = FMath::Clamp(RadioRow, 0, FMath::Max(0, RadioRows().Num() - 1)); }
 	SelectedFor = FMath::Max(0.f, SelectedFor - DeltaSeconds);
 	if (SelectedFor <= 0.f || (Selected && !Selected->IsAlive())) { Selected = nullptr; }
 	MarkerFor = FMath::Max(0.f, MarkerFor - DeltaSeconds);
@@ -891,11 +895,8 @@ void ARFESiege::Select()
 	if (!Selected) { Say(this, TEXT("Point at a soldier first"), RFEColor::Bone()); }
 }
 
-void ARFESiege::Order(ERFEOrder What)
+bool ARFESiege::OrderOne(ARFETrooper* Man, ERFEOrder What, FString& Line)
 {
-	if (!Selected || !Selected->IsAlive()) { return; }
-	ARFETrooper* Man = Selected;
-	FString Line;
 	if (What == ERFEOrder::Hold)
 	{
 		// The ground under the crosshair, or where they stand when it points at nothing walkable.
@@ -920,9 +921,8 @@ void ARFESiege::Order(ERFEOrder What)
 		const bool bCan = GetOutpost() && OutpostCount() - (Man->GetOrder() == ERFEOrder::Outpost ? 1 : 0) < URFETuning::Get().OutpostRoom;
 		if (!bCan)
 		{
-			ARFEFx::Play2D(this, TEXT("S_Deny"), 0.6f);
-			Say(this, GetOutpost() ? TEXT("The outpost is full") : TEXT("There is no outpost. Build one with a Patcher"), RFEColor::Bone());
-			return;
+			Line = GetOutpost() ? TEXT("The outpost is full") : TEXT("There is no outpost. Build one with a Patcher");
+			return false;
 		}
 		Man->Give(What);
 		Line = FString::Printf(TEXT("%s goes to the outpost"), *Man->Called());
@@ -941,12 +941,79 @@ void ARFESiege::Order(ERFEOrder What)
 		Line = !Map->Site(Side)->IsStanding() ? FString::Printf(TEXT("%s goes to what is left of %s"), *Man->Called(), Where)
 			: bFull ? FString::Printf(TEXT("%s is full. %s guards outside"), Where, *Man->Called()) : FString::Printf(TEXT("%s goes to %s"), *Man->Called(), Where);
 	}
+	return true;
+}
+
+void ARFESiege::Order(ERFEOrder What)
+{
+	TArray<ARFETrooper*> Men;
+	FString Group, Line;
+	if (bRadio)
+	{
+		const TArray<FRadioRow> Rows = RadioRows();
+		if (!Rows.IsValidIndex(RadioRow)) { return; }
+		Men = Rows[RadioRow].Men;
+		if (Men.Num() > 1) { Group = Rows[RadioRow].Name; }
+		RadioAge = 0.f;
+	}
+	else if (Selected && Selected->IsAlive()) { Men.Add(Selected); }
+	if (Men.IsEmpty()) { return; }
+	ARFETrooper* First = nullptr;
+	int32 Did = 0;
+	for (ARFETrooper* M : Men) { FString One; if (OrderOne(M, What, One)) { ++Did; if (!First) { First = M; Line = One; } } else if (!First) { Line = One; } }
+	if (!First)
+	{
+		ARFEFx::Play2D(this, TEXT("S_Deny"), 0.6f);
+		Say(this, Line, RFEColor::Bone());
+		return;
+	}
+	if (bRadio) { ++RadioOrders; }
+	if (!Group.IsEmpty())
+	{
+		static const TCHAR* const Where[] = { TEXT("to Reed"), TEXT("to Bell"), TEXT("to you"), TEXT("to that spot"), TEXT("to the outpost") };
+		Line = FString::Printf(TEXT("%d soldiers go %s"), Did, Where[static_cast<int32>(What)]);
+	}
 	ARFEFx::Play2D(this, TEXT("S_Order"), 0.8f);
 	static const TCHAR* const Answers[] = { TEXT("AckReed"), TEXT("AckBell"), TEXT("AckFollow"), TEXT("AckHold"), TEXT("AckOutpost") };
-	ARFEVoices::Cue(this, Answers[static_cast<int32>(What)], Man);
+	ARFEVoices::Cue(this, Answers[static_cast<int32>(What)], First);
 	Say(this, Line, RFEColor::Mint());
 	Selected = nullptr;
 	SelectedFor = 0.f;
+}
+
+TArray<ARFESiege::FRadioRow> ARFESiege::RadioRows() const
+{
+	TArray<FRadioRow> Rows;
+	FRadioRow All{ TEXT("Everyone"), FString(), {} }, AtReed{ TEXT("All at Reed"), FString(), {} }, AtBell{ TEXT("All at Bell"), FString(), {} }, Fixers{ TEXT("All Patchers"), FString(), {} };
+	for (ARFETrooper* M : Squad)
+	{
+		if (!M->IsAlive()) { continue; }
+		All.Men.Add(M);
+		if (M->Belongs() == -1) { AtReed.Men.Add(M); }
+		if (M->Belongs() == 1) { AtBell.Men.Add(M); }
+		if (M->GetKit() == ERFEKit::Patcher) { Fixers.Men.Add(M); }
+	}
+	for (const FRadioRow& G : { All, AtReed, AtBell, Fixers }) { if (G.Men.Num() > 1) { Rows.Add(G); Rows.Last().Note = FString::Printf(TEXT("%d"), G.Men.Num()); } }
+	static const TCHAR* const Kits[] = { TEXT("rifle"), TEXT("flame"), TEXT("repairs") };
+	static const TCHAR* const Jobs[] = { TEXT("Reed"), TEXT("Bell"), TEXT("with you"), TEXT("holding"), TEXT("outpost") };
+	for (ARFETrooper* M : All.Men) { Rows.Add({ M->Called(), FString::Printf(TEXT("%s   %s   %d"), Kits[static_cast<int32>(M->GetKit())], Jobs[static_cast<int32>(M->GetOrder())], FMath::CeilToInt32(M->GetHealth())), { M } }); }
+	return Rows;
+}
+
+void ARFESiege::SetRadio(bool bOn)
+{
+	bRadio = bOn && IsOn() && Alive() > 0;
+	RadioAge = 0.f;
+	if (bRadio) { RadioRow = FMath::Clamp(RadioRow, 0, FMath::Max(0, RadioRows().Num() - 1)); }
+	ARFEFx::Play2D(this, bRadio ? TEXT("S_Pick") : TEXT("S_Deny"), 0.45f, bRadio ? 1.f : 1.3f);
+}
+
+void ARFESiege::RadioStep(int32 By)
+{
+	const int32 N = RadioRows().Num();
+	if (N > 0) { RadioRow = (RadioRow + By + N) % N; }
+	RadioAge = 0.f;
+	ARFEFx::Play2D(this, TEXT("S_Tick"), 0.35f, 1.6f);
 }
 
 FTransform ARFESiege::SpawnPoint() const

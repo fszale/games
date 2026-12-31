@@ -142,6 +142,14 @@ public:
 	/** The soldier under the crosshair, if any. */
 	ARFETrooper* Pointed() const;
 	void Select();
+
+	/** One line of the radio: a name, or a whole group. */
+	struct FRadioRow { FString Name, Note; TArray<ARFETrooper*> Men; };
+	TArray<FRadioRow> RadioRows() const;
+	void SetRadio(bool bOn);
+	bool IsRadioOn() const { return bRadio; }
+	void RadioStep(int32 By);
+	int32 RadioRow = 0, RadioOrders = 0;
 	void Order(ERFEOrder What);
 	ARFETrooper* GetSelected() const { return Selected; }
 	/** Picks one outright, for the checks. */
@@ -158,6 +166,10 @@ private:
 	void TickPools(float DeltaSeconds);
 	/** Fields to the bunkers, made again whenever the ground changes. */
 	void Remap();
+	/** False when it could not be done. Line is what to show. */
+	bool OrderOne(ARFETrooper* Man, ERFEOrder What, FString& Line);
+	bool bRadio = false;
+	float RadioAge = 0.f;
 	ARFEFoe* Grab(ERFEFoe Kind);
 
 	UPROPERTY(Transient) TObjectPtr<ARFESingingCut> Map;

@@ -107,6 +107,7 @@ FKey ARFESoldier::DefaultKey(ERFEAction Action)
 	case ERFEAction::OrderHold: return EKeys::Four;
 	case ERFEAction::Grenade: return EKeys::G;
 	case ERFEAction::OrderOutpost: return EKeys::Five;
+	case ERFEAction::Radio: return EKeys::Q;
 	default: return EKeys::Invalid;
 	}
 }
@@ -115,7 +116,7 @@ const TCHAR* ARFESoldier::ActionName(ERFEAction Action)
 {
 	static const TCHAR* Names[] = { TEXT("Move forward"), TEXT("Move left"), TEXT("Move back"), TEXT("Move right"), TEXT("Sprint"), TEXT("Crouch or slide"),
 		TEXT("Jump"), TEXT("Vault"), TEXT("Peek"), TEXT("Fire"), TEXT("Aim, vent or brace"), TEXT("Reload or cool"), TEXT("Interact"),
-		TEXT("Pick a soldier"), TEXT("Send to Reed"), TEXT("Send to Bell"), TEXT("Follow me"), TEXT("Hold this spot"), TEXT("Throw a grenade"), TEXT("Send to the outpost") };
+		TEXT("Pick a soldier"), TEXT("Send to Reed"), TEXT("Send to Bell"), TEXT("Follow me"), TEXT("Hold this spot"), TEXT("Throw a grenade"), TEXT("Send to the outpost"), TEXT("Radio") };
 	static_assert(UE_ARRAY_COUNT(Names) == static_cast<int32>(ERFEAction::Count));
 	return Names[static_cast<int32>(Action)];
 }
@@ -211,9 +212,11 @@ void ARFESoldier::OnPressed(ERFEAction Action)
 	case ERFEAction::OrderFollow:
 	case ERFEAction::OrderHold:
 	case ERFEAction::OrderOutpost:
+	case ERFEAction::Radio:
 		if (const ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>(); Game && Game->GetSiege() && Game->GetSiege()->IsOn())
 		{
-			if (Action == ERFEAction::Order) { Game->GetSiege()->Select(); }
+			if (Action == ERFEAction::Radio) { Game->GetSiege()->SetRadio(!Game->GetSiege()->IsRadioOn()); }
+			else if (Action == ERFEAction::Order) { Game->GetSiege()->Select(); }
 			else if (Action == ERFEAction::OrderOutpost) { Game->GetSiege()->Order(ERFEOrder::Outpost); }
 			else { Game->GetSiege()->Order(static_cast<ERFEOrder>(static_cast<int32>(Action) - static_cast<int32>(ERFEAction::OrderReed))); }
 		}

@@ -6,6 +6,7 @@
 #include "RFEKit.h"
 #include "RFELane.h"
 #include "RFELethari.h"
+#include "RFEDrills.h"
 #include "RFEOutwork.h"
 #include "RFESiege.h"
 #include "RFESite.h"
@@ -674,6 +675,10 @@ void ARFESelfTest::AddSiegeShots()
 	Shot(TEXT("c05_plot"), [this, Own]() { Own(); ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); G.AllowOutpost(); Me->Kit->Equip(ERFEKit::Patcher); Place(G.GetPlots()[0]->GetActorLocation() + FVector(-520, -160, 0), 16); Look(16, -9); }, 1.2f);
 	Shot(TEXT("c06_outpost"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); G.AllowOutpost(); G.GetPlots()[0]->Raise(); for (int32 i = 0; i < 4; ++i) { ARFETrooper* M = G.Recruit(i == 1 ? ERFEKit::Scorcher : ERFEKit::Rattler); M->Appear(G.GetPlots()[0]->Rear() + FVector(0, i * 40, 0), ERFEOrder::Outpost); M->Give(ERFEOrder::Outpost); } const FVector At = G.GetPlots()[0]->GetActorLocation(); Observer(At + FVector(760, -620, 280), At + FVector(0, 0, 110), 60); }, 4.f);
 	Shot(TEXT("c07_outpost_in"), [this, Own]() { Own(); Me->Kit->Equip(ERFEKit::Rattler); Game->GetSiege()->SetClock(80.f); Place(Game->GetSiege()->GetPlots()[0]->GetActorLocation() + FVector(-330, 60, 0), -4); Look(-4, -3); }, 1.2f);
+	Shot(TEXT("d01_radio"), [this, Own]() { Own(); ARFESiege& G = *Game->GetSiege(); G.Begin(ERFEDifficulty::Medium); G.SetClock(80.f); for (int32 i = 0; i < 6; ++i) { G.Reinforce(); } Place(Map->Reed() + FVector(-900, 60, 0), 0); G.SetRadio(true); G.RadioStep(1); G.RadioStep(5); }, 1.f);
+	Shot(TEXT("d02_training"), [this, Own]() { Own(); Game->StartTraining(); for (int32 i = 0; i < 6; ++i) { Game->GetDrills()->Skip(); } Me->Kit->Equip(ERFEKit::Patcher); Place(Map->Reed() + FVector(-400, -60, 0), 158); }, 1.5f);
+	Shot(TEXT("d03_low"), [this, Own]() { Own(); Me->Kit->Equip(ERFEKit::Rattler); ARFESiege& G = *Game->GetSiege(); G.Begin(ERFEDifficulty::Medium); G.SetClock(262.f); Place(Map->Reed() + FVector(500, -900, 0), 10); Me->TakeSpike(82.f, FVector(4000, -4000, 100)); Me->Splash(RFEColor::Coral(), 1.f); }, 1.f);
+	Shot(TEXT("d04_countdown"), [this, Own]() { Own(); Me->Kit->Equip(ERFEKit::Rattler); ARFESiege& G = *Game->GetSiege(); G.Begin(ERFEDifficulty::Medium); G.SetClock(66.f); Place(Map->Reed() + FVector(205, -90, 0), 0); Press(EKeys::V); }, 3.f);
 	// The last wave through the player's own eyes.
 	auto Fray = [this, Own](const TCHAR* Name, const FVector& At, float Yaw, float Pitch, float Clock, float Settle, bool bPeek)
 	{
@@ -693,7 +698,7 @@ void ARFESelfTest::AddSiegeShots()
 	Fray(TEXT("s15_slit_fight"), FVector(205, -2340, 0), -4, -4, 255.f, 15.f, true);
 	Fray(TEXT("s16_road_fight"), FVector(-180, -900, 240), -52, -12, 255.f, 18.f, false);
 	Fray(TEXT("s17_lethari_fight"), FVector(205, -2340, 0), 0, -1, 77.f, 14.f, true);
-	Shot(TEXT("s12_start"), [this, Own, PC]() { Own(); Game->StartPractice(); PC()->Open(ARFEPlayerController::EScreen::Start); }, 0.6f);
-	Shot(TEXT("s13_controls"), [PC]() { PC()->Open(ARFEPlayerController::EScreen::Pause); PC()->Open(ARFEPlayerController::EScreen::Controls); }, 0.6f);
+	Shot(TEXT("d05_start"), [this, Own, PC]() { Own(); Game->StartPractice(); PC()->Open(ARFEPlayerController::EScreen::Start); }, 0.6f);
+	Shot(TEXT("d06_controls"), [PC]() { PC()->Open(ARFEPlayerController::EScreen::Pause); PC()->Open(ARFEPlayerController::EScreen::Controls); }, 0.6f);
 	Shot(TEXT("s14_end"), [this, PC]() { PC()->Open(ARFEPlayerController::EScreen::None); Game->StartSiege(); Game->GetSiege()->SetClock(359.7f); }, 1.2f);
 }

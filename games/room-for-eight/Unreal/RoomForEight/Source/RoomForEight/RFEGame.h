@@ -32,6 +32,8 @@ public:
 	UPROPERTY(Config) bool bBanter = true;
 	/** Which of the six voices the player has when it hurts. */
 	UPROPERTY(Config) int32 MyVoice = 1;
+	/** Went through the training once. */
+	UPROPERTY(Config) bool bTrained = false;
 	/** 0 easy, 1 medium, 2 hard. */
 	UPROPERTY(Config) int32 Difficulty = 1;
 	UPROPERTY(Config) bool bPeekToggle = false;
@@ -77,6 +79,8 @@ public:
 	/** The firing lane with its practice targets. */
 	void StartPractice();
 	void OnSiegeOver();
+	void StartTraining();
+	class ARFEDrills* GetDrills() const { return Drills; }
 
 	/** Shield levels earned and not yet installed. */
 	int32 Upgrades = 0;
@@ -97,6 +101,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<ARFESingingCut> Map;
 	UPROPERTY(Transient) TObjectPtr<ARFESiege> Siege;
 	UPROPERTY(Transient) TObjectPtr<class ARFEVoices> Voices;
+	UPROPERTY(Transient) TObjectPtr<class ARFEDrills> Drills;
 	TArray<FCaption> Captions;
 	bool bIncomingFire = true, bCrossing = false;
 	int32 From = 0;
@@ -166,6 +171,8 @@ private:
 	void DrawWork(const ARFESoldier& Soldier, const ARFEGameMode& Game);
 	void DrawOrders(const ARFESoldier& Soldier, const ARFEGameMode& Game);
 	void DrawCaptions(const ARFEGameMode& Game);
+	void DrawRadio(const ARFEGameMode& Game);
+	void DrawDrill(const ARFEGameMode& Game);
 	void DrawHarm(const ARFESoldier& Soldier);
 	/** One line of advice at a time, until the player has done the thing once. */
 	void DrawHints(const ARFESoldier& Soldier, const ARFEGameMode& Game);

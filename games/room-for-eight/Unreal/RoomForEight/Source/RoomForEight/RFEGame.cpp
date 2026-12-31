@@ -5,6 +5,7 @@
 #include "RFELane.h"
 #include "RFEOutwork.h"
 #include "RFEVoices.h"
+#include "RFEDrills.h"
 #include "RFESelfTest.h"
 #include "RFESiege.h"
 #include "RFESite.h"
@@ -94,6 +95,7 @@ void ARFEGameMode::StartPlay()
 		if (ARFESoldier* Soldier = Cast<ARFESoldier>(Pawn)) { Soldier->ResetAt(SpawnPoint()); }
 	}
 	Voices = GetWorld()->SpawnActor<ARFEVoices>();
+	Drills = GetWorld()->SpawnActor<ARFEDrills>();
 	Siege = GetWorld()->SpawnActor<ARFESiege>();
 	Siege->Setup(Map);
 	Siege->Stop();
@@ -108,6 +110,7 @@ void ARFEGameMode::StartSiege()
 {
 	Captions.Reset();
 	Voices->Hush();
+	Drills->End();
 	bCrossing = false;
 	Siege->Begin(static_cast<ERFEDifficulty>(FMath::Clamp(URFEProfile::Get().Difficulty, 0, 2)));
 	if (ARFESoldier* Soldier = Cast<ARFESoldier>(UGameplayStatics::GetPlayerPawn(this, 0)))
@@ -117,10 +120,24 @@ void ARFEGameMode::StartSiege()
 	}
 }
 
+void ARFEGameMode::StartTraining()
+{
+	Captions.Reset();
+	Voices->Hush();
+	bCrossing = false;
+	Drills->Begin();
+	if (ARFESoldier* Soldier = Cast<ARFESoldier>(UGameplayStatics::GetPlayerPawn(this, 0)))
+	{
+		Soldier->Kit->Equip(ERFEKit::Rattler);
+		Soldier->ResetAt(FTransform(FRotator::ZeroRotator, Map->Reed() + FVector(-60, 0, 95)));
+	}
+}
+
 void ARFEGameMode::StartPractice()
 {
 	Captions.Reset();
 	Voices->Hush();
+	Drills->End();
 	Siege->Stop();
 	Map->SetPractice(true);
 	ResetLane();
@@ -146,6 +163,7 @@ FTransform ARFEGameMode::SpawnPoint() const
 
 void ARFEGameMode::ResetLane()
 {
+	if (Drills && Drills->IsOn()) { StartTraining(); return; }
 	if (Siege && Siege->GetState() != ARFESiege::EState::Idle) { StartSiege(); return; }
 	if (Map)
 	{
@@ -246,7 +264,7 @@ TArray<FString> ARFEPlayerController::Items() const
 	const FString Hardness = FString::Printf(TEXT("Difficulty   %s"), Level[FMath::Clamp(URFEProfile::Get().Difficulty, 0, 2)]);
 	switch (Screen)
 	{
-	case EScreen::Start: return { TEXT("Defend the crossing"), Hardness, TEXT("Practice lane"), TEXT("Controls and settings"), TEXT("Quit") };
+	case EScreen::Start: return { TEXT("Defend the crossing"), Hardness, URFEProfile::Get().bTrained ? TEXT("Training") : TEXT("Training   New here? About three minutes"), TEXT("Practice lane"), TEXT("Controls and settings"), TEXT("Quit") };
 	case EScreen::Pause: return { TEXT("Resume"), TEXT("Controls and settings"), TEXT("Start again"), TEXT("Start screen"), TEXT("Quit") };
 	case EScreen::End: return { TEXT("Defend it again"), Hardness, TEXT("Start screen"), TEXT("Quit") };
 	default: return {};
@@ -265,8 +283,9 @@ void ARFEPlayerController::Pick(int32 Direction)
 	if (Screen == EScreen::Start)
 	{
 		if (Item == 0) { Open(EScreen::None); Game->StartSiege(); }
-		else if (Item == 2) { Open(EScreen::None); Game->StartPractice(); }
-		else if (Item == 3) { Open(EScreen::Controls); }
+		else if (Item == 2) { Open(EScreen::None); Game->StartTraining(); }
+		else if (Item == 3) { Open(EScreen::None); Game->StartPractice(); }
+		else if (Item == 4) { Open(EScreen::Controls); }
 		else { Quit(); }
 	}
 	else if (Screen == EScreen::Pause)
@@ -425,6 +444,18 @@ bool ARFEPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		return bDown || Params.Event == IE_Repeat ? (Screen == EScreen::Controls ? MenuKey(Params.Key, !bDown) : ListKey(Params.Key, !bDown)) : true;
 	}
 	if (bDown && Params.Key == EKeys::Escape) { SetPaused(true); return true; }
+	const ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>();
+	if (bDown && Params.Key == EKeys::Enter && Game && Game->GetDrills()->IsOn())
+	{
+		if (Game->GetDrills()->IsDone()) { GetWorld()->GetAuthGameMode<ARFEGameMode>()->StartSiege(); }
+		else { Game->GetDrills()->Skip(); }
+		return true;
+	}
+	if (Game && Game->GetSiege() && Game->GetSiege()->IsRadioOn())
+	{
+		const bool bUp = Params.Key == EKeys::MouseScrollUp || Params.Key == EKeys::Up, bLower = Params.Key == EKeys::MouseScrollDown || Params.Key == EKeys::Down;
+		if (bUp || bLower) { if (bDown) { Game->GetSiege()->RadioStep(bUp ? -1 : 1); } return true; }
+	}
 	if (bDown && Params.Key == EKeys::F1) { bShowHelp = !bShowHelp; return true; }
 	return Super::InputKey(Params);
 }
@@ -617,7 +648,7 @@ void ARFEHUD::DrawHUD()
 
 	// Crossing clock, top centre.
 	const bool bSiege = Game->GetSiege() && Game->GetSiege()->IsOn();
-	if (bSiege) { DrawSites(*Soldier, *Game); DrawSiege(*Soldier, *Game); DrawWork(*Soldier, *Game); DrawOrders(*Soldier, *Game); DrawRadar(*Soldier, *Game); DrawHints(*Soldier, *Game); }
+	if (bSiege) { DrawSites(*Soldier, *Game); DrawSiege(*Soldier, *Game); DrawWork(*Soldier, *Game); DrawOrders(*Soldier, *Game); DrawRadar(*Soldier, *Game); DrawRadio(*Game); if (Game->GetDrills()->IsOn()) { DrawDrill(*Game); } else { DrawHints(*Soldier, *Game); } }
 	DrawCaptions(*Game);
 	if (Game->IsCrossing() && !bSiege) { Text(FString::Printf(TEXT("%.1f"), Game->GetCrossingTime()), W * 0.5f, 36.f * S, 30, Ink, 0.5f, true); }
 	FString Laps;
@@ -684,6 +715,7 @@ void ARFEHUD::DrawHelp()
 		{ K(ERFEAction::Interact), TEXT("Use, or hold at a rack to swap kit") },
 		{ K(ERFEAction::Order), TEXT("Pick the soldier you point at") },
 		{ FString::Printf(TEXT("%s %s %s %s"), *K(ERFEAction::OrderReed), *K(ERFEAction::OrderBell), *K(ERFEAction::OrderFollow), *K(ERFEAction::OrderHold)), TEXT("Send to Reed, to Bell, follow, hold here") },
+		{ K(ERFEAction::Radio), TEXT("Radio: pick anyone by name, or everyone at once") },
 		{ K(ERFEAction::OrderOutpost), TEXT("Send to the outpost, once you have built one") },
 		{ TEXT("Esc   F1"), TEXT("Pause and controls, hide this list") } };
 	const float BX = 40.f * S, BY = 40.f * S;
@@ -897,8 +929,8 @@ void ARFEHUD::DrawHarm(const ARFESoldier& Soldier)
 	if (Danger > 0.f)
 	{
 		const FLinearColor C = FMath::Lerp(RFEColor::Coral(), Ink, 0.5f + 0.5f * FMath::Sin(Now * 9.f));
-		Text(TEXT("LOW HEALTH"), W * 0.5f, H * 0.735f, 32, C, 0.5f, true);
-		Text(Soldier.IsSupplied() ? TEXT("Stay in cover. You are healing") : TEXT("Get inside a bunker to heal"), W * 0.5f, H * 0.735f + 40.f * S, 19, Ink, 0.5f);
+		Text(TEXT("LOW HEALTH"), W * 0.5f, H * 0.685f, 32, C, 0.5f, true);
+		Text(Soldier.IsSupplied() ? TEXT("Stay in cover. You are healing") : TEXT("Get inside a bunker to heal"), W * 0.5f, H * 0.685f + 40.f * S, 19, Ink, 0.5f);
 	}
 }
 
@@ -955,9 +987,10 @@ void ARFEHUD::DrawSiege(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 {
 	const float W = Canvas->ClipX, H = Canvas->ClipY;
 	const ARFESiege& Siege = *Game.GetSiege();
+	const bool bDrill = Game.GetDrills()->IsOn();
 	const int32 Left = FMath::Max(0, FMath::CeilToInt32(ARFESiege::Length - Siege.GetClock()));
-	Text(FString::Printf(TEXT("%d:%02d"), Left / 60, Left % 60), W * 0.5f, 22.f * S, 32, Ink, 0.5f, true);
-	Text(FString::Printf(TEXT("WAVE %d OF %d"), Siege.GetWave() + 1, ARFESiege::Waves), W * 0.5f, 60.f * S, 16, Ink, 0.5f);
+	Text(bDrill ? FString(TEXT("TRAINING")) : FString::Printf(TEXT("%d:%02d"), Left / 60, Left % 60), W * 0.5f, 22.f * S, bDrill ? 22 : 32, Ink, 0.5f, true);
+	if (!bDrill) Text(FString::Printf(TEXT("WAVE %d OF %d"), Siege.GetWave() + 1, ARFESiege::Waves), W * 0.5f, 60.f * S, 16, Ink, 0.5f);
 	float Y = 108.f * S;
 	if (const float Rest = Siege.GetBreak(); Rest > 0.f)
 	{
@@ -1161,6 +1194,59 @@ void ARFEHUD::DrawOrders(const ARFESoldier&, const ARFEGameMode& Game)
 			Text(FString::Printf(TEXT("%s   orders"), *P.KeyName(ERFEAction::Order)), At.X, At.Y - 2.f * S, 14, Faint, 0.5f);
 		}
 	}
+}
+
+/** Everyone alive by name. The world keeps moving behind it. */
+void ARFEHUD::DrawRadio(const ARFEGameMode& Game)
+{
+	const ARFESiege& Siege = *Game.GetSiege();
+	if (!Siege.IsRadioOn()) { return; }
+	const URFEProfile& P = URFEProfile::Get();
+	const TArray<ARFESiege::FRadioRow> Rows = Siege.RadioRows();
+	// A window of the list that follows the chosen row.
+	constexpr int32 Shown = 13;
+	const int32 First = FMath::Clamp(Siege.RadioRow - Shown / 2, 0, FMath::Max(0, Rows.Num() - Shown)), Count = FMath::Min(Shown, Rows.Num());
+	const float X = 56.f * S, Wide = 400.f * S, Line = 30.f * S, Tall = (Count + 6) * Line + 24.f * S, Y = Canvas->ClipY * 0.44f - Tall * 0.5f;
+	DrawRect(Shade.CopyWithNewOpacity(0.78f), X, Y, Wide, Tall);
+	DrawRect(RFEColor::Mint(), X, Y, 4.f * S, Tall);
+	Text(TEXT("RADIO"), X + 20.f * S, Y + 10.f * S, 20, RFEColor::Mint(), 0.f, true);
+	Text(TEXT("Wheel   choose"), X + Wide - 16.f * S, Y + 13.f * S, 15, Faint, 1.f);
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const ARFESiege::FRadioRow& R = Rows[First + i];
+		const float At = Y + 46.f * S + i * Line;
+		const bool bOn = First + i == Siege.RadioRow, bGroup = R.Men.Num() > 1, bWeak = !bGroup && R.Men[0]->GetHealth() < 45.f;
+		if (bOn) { DrawRect(FLinearColor(1.f, 0.7f, 0.2f, 0.2f), X + 8.f * S, At - 2.f * S, Wide - 16.f * S, Line - 2.f * S); }
+		Text(R.Name, X + 20.f * S, At, 18, bOn ? RFEColor::Saffron() : bGroup ? RFEColor::Mint() : Ink, 0.f, bOn || bGroup);
+		Text(R.Note, X + Wide - 20.f * S, At + 2.f * S, 15, bWeak ? RFEColor::Coral() : bOn ? Ink : Faint, 1.f);
+		if (bOn && !bGroup)
+		{
+			FVector2D Over;
+			if (Spot(R.Men[0]->GetActorLocation() + FVector(0, 0, 215), Over)) { Text(R.Name, Over.X, Over.Y - 12.f * S, 18, RFEColor::Saffron(), 0.5f, true); }
+		}
+	}
+	const TPair<ERFEAction, const TCHAR*> Orders[] = { { ERFEAction::OrderReed, TEXT("Go to Reed") }, { ERFEAction::OrderBell, TEXT("Go to Bell") }, { ERFEAction::OrderFollow, TEXT("Follow me") }, { ERFEAction::OrderHold, TEXT("Hold where I look") }, { ERFEAction::OrderOutpost, TEXT("Outpost") }, { ERFEAction::Radio, TEXT("Close") } };
+	const float Base = Y + 58.f * S + Count * Line;
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Orders); ++i)
+	{
+		const float CX = X + 20.f * S + (i % 2) * 190.f * S, CY = Base + (i / 2) * Line;
+		Text(P.KeyName(Orders[i].Key), CX, CY, 17, RFEColor::Saffron(), 0.f, true);
+		Text(Orders[i].Value, CX + 34.f * S, CY, 17, Orders[i].Key == ERFEAction::OrderOutpost && !Siege.GetOutpost() ? Faint : Ink);
+	}
+}
+
+void ARFEHUD::DrawDrill(const ARFEGameMode& Game)
+{
+	const ARFEDrills& D = *Game.GetDrills();
+	const float W = Canvas->ClipX, Y = 122.f * S;
+	const FString Words = D.Words();
+	const float Half = FMath::Max(300.f, Words.Len() * 5.2f + 30.f) * S;
+	DrawRect(Shade.CopyWithNewOpacity(0.72f), W * 0.5f - Half, Y, Half * 2.f, 104.f * S);
+	DrawRect(RFEColor::Saffron(), W * 0.5f - Half, Y, Half * 2.f, 3.f * S);
+	Text(D.Title(), W * 0.5f, Y + 12.f * S, 21, D.Praise() < 1.2f ? RFEColor::Mint() : RFEColor::Saffron(), 0.5f, true);
+	Text(Words, W * 0.5f, Y + 42.f * S, 20, Ink, 0.5f);
+	if (!D.IsDone()) { Text(TEXT("Enter   skip this one        Esc   menu"), W * 0.5f, Y + 74.f * S, 15, Faint, 0.5f); }
+	if (const float A = D.Alpha(); A >= 0.f && !D.IsDone()) { DrawRect(RFEColor::Mint(), W * 0.5f - Half, Y + 101.f * S, Half * 2.f * FMath::Clamp(A, 0.f, 1.f), 3.f * S); }
 }
 
 void ARFEHUD::DrawCaptions(const ARFEGameMode& Game)

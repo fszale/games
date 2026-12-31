@@ -18,7 +18,7 @@ UENUM()
 enum class ERFEAction : uint8
 {
 	Forward, Left, Back, Right, Sprint, Crouch, Jump, Vault, Peek, Fire, Alternate, Reload, Interact,
-	Order, OrderReed, OrderBell, OrderFollow, OrderHold, Grenade, OrderOutpost, Count UMETA(Hidden)
+	Order, OrderReed, OrderBell, OrderFollow, OrderHold, Grenade, OrderOutpost, Radio, Count UMETA(Hidden)
 };
 
 /** The first-person body: movement, eyes, hit volumes and health. The carried kit lives in URFEKit. */

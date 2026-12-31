@@ -6,8 +6,10 @@
 #include "RFESiege.h"
 #include "RFESite.h"
 #include "RFESoldier.h"
+#include "RFESwarm.h"
 #include "RFETrooper.h"
 #include "RFEVoices.h"
+#include "RFEDrills.h"
 #include "Engine/World.h"
 
 void ARFESelfTest::AddVoices()
@@ -76,4 +78,67 @@ void ARFESelfTest::AddVoices()
 		}
 		return EResult::Running;
 	}, 16.f);
+
+	Check(TEXT("The radio reaches one person by name and a whole group, without stopping the game"), [this](float T)
+	{
+		ARFESiege& G = *Game->GetSiege();
+		if (T == 0.f)
+		{
+			Waypoint = 0;
+			G.BeginEmpty();
+			Place(Map->Reed() + FVector(-60, 0, 0), 0);
+			for (int32 i = 0; i < 4; ++i) { G.Recruit(ERFEKit::Rattler)->Station(i < 2 ? -1 : 1); }
+		}
+		if (Phase == 0 && T > 0.3f) { Press(EKeys::Q); Release(EKeys::Q); Phase = 1; }
+		if (Phase == 1 && T > 0.5f)
+		{
+			// The list is Everyone, All at Reed, All at Bell, then names.
+			const TArray<ARFESiege::FRadioRow> Rows = G.RadioRows();
+			B = Rows.Num();
+			A = G.IsRadioOn() && !GetWorld()->IsPaused();
+			Press(EKeys::MouseScrollDown);
+			Mark.X = G.RadioRow;
+			Press(EKeys::Two);
+			Release(EKeys::Two);
+			Phase = 2;
+		}
+		if (Phase == 2 && T > 0.8f) { for (const ARFETrooper* M : G.GetSquad()) { C += M->IsAlive() && M->Belongs() == 1; } G.RadioRow = G.RadioRows().Num() - 1; Press(EKeys::One); Release(EKeys::One); Phase = 3; }
+		if (Phase == 3 && T > 1.1f)
+		{
+			int32 Home = 0;
+			for (const ARFETrooper* M : G.GetSquad()) { Home += M->IsAlive() && M->Belongs() == -1; }
+			if (Waypoint == 0) { Waypoint = 1; Press(EKeys::Q); Release(EKeys::Q); return EResult::Running; }
+			if (T < 1.4f) { return EResult::Running; }
+			return Expect(A == 1.f && B == 7.f && Mark.X == 1.f && C == 4.f && Home == 1 && !G.IsRadioOn(), FString::Printf(TEXT("%.0f rows, wheel moved to %.0f, both from Reed now belong to Bell (%.0f), then one called back (%d)"), B, Mark.X, C, Home));
+		}
+		return EResult::Running;
+	}, 4.f);
+
+	Check(TEXT("Training runs from first to last lesson when each thing is done"), [this](float T)
+	{
+		ARFEDrills& D = *Game->GetDrills();
+		ARFESiege& G = *Game->GetSiege();
+		const FVector R = Map->Reed();
+		if (T == 0.f) { Game->StartTraining(); A = -1.f; C = 0.f; Waypoint = 0; }
+		if (D.GetStep() != A) { A = D.GetStep(); C = T; ++Waypoint; Release(EKeys::V); Release(EKeys::LeftMouseButton); Phase = 0; }
+		const float In = T - C;
+		auto Tap = [this](const FKey& K) { Press(K); Release(K); };
+		auto Clear = [&]() { for (ARFEFoe* F : G.GetFoes()) { if (F->IsUp()) { F->SetDormant(true); } } };
+		switch (D.GetStep())
+		{
+		case ARFEDrills::Move: if (Phase == 0 && In > 0.6f) { Place(R + FVector(205, -90, 0), 0); Phase = 1; } break;
+		case ARFEDrills::Peek: if (Phase == 0 && In > 0.3f) { Press(EKeys::V); Phase = 1; } break;
+		case ARFEDrills::Shoot: if (In > 2.f) { Clear(); } break;
+		case ARFEDrills::Throw: if (Phase == 0) { Place(R + FVector(500, -900, 0), 0); Phase = 1; } if (Phase == 1 && In > 0.6f) { Tap(EKeys::G); Phase = 2; } if (In > 2.f) { Clear(); } break;
+		case ARFEDrills::Swap: if (In > 0.6f) { Me->Kit->Equip(ERFEKit::Patcher); } break;
+		case ARFEDrills::Weld: if (In > 0.6f) { Map->Site(-1)->Restore(); } break;
+		case ARFEDrills::Mend: if (In > 0.6f && Phase == 0) { Place(R + FVector(-470, 60, 0), 180); Phase = 1; } if (Phase == 1 && In > 0.9f) { Look(180, -8); Press(EKeys::LeftMouseButton); Phase = 2; } break;
+		case ARFEDrills::Burn: Me->Kit->Equip(ERFEKit::Scorcher); if (In > 1.5f) { Clear(); } break;
+		case ARFEDrills::Send: if (Phase == 0) { Place(R + FVector(-900, 60, 0), 0); Phase = 1; } if (Phase == 1 && In > 0.5f) { Look(0, -6); Phase = 2; } else if (Phase == 2) { Tap(EKeys::T); Phase = 3; } else if (Phase == 3) { Tap(EKeys::Two); Phase = 4; } break;
+		case ARFEDrills::Radio: if (Phase == 0 && In > 0.4f) { Tap(EKeys::Q); Phase = 1; } else if (Phase == 1) { G.RadioRow = G.RadioRows().Num() - 1; Tap(EKeys::One); Phase = 2; } break;
+		default: break;
+		}
+		if (D.IsDone()) { D.End(); return Expect(Waypoint == ARFEDrills::Count + 1, FString::Printf(TEXT("%d lessons in %.0f s"), Waypoint - 1, T)); }
+		return T > 50.f ? Expect(false, FString::Printf(TEXT("stuck in lesson %d"), D.GetStep() + 1)) : EResult::Running;
+	}, 52.f);
 }
