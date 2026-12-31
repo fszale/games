@@ -1209,7 +1209,13 @@ def finger(m, center, a, b, r0, a0, a1, along, thick, lift=0.0):
     m.tube(p, w, "M_Glove", 10)
 
 
+# What the player wears changes with the tool: plate colour, and how thick the sleeve is.
+WEARS = {"SM_TineArms": ("M_ArmorSlate", 1.10), "SM_KilnArms": ("M_ArmorRed", 1.26), "SM_SpindleArms": ("M_ArmorWhite", 1.06)}
+THICK = 1.0
+
+
 def sleeve(m, wrist, elbow, r0=3.4, r1=5.2):
+    r0, r1 = r0 * (1 + (THICK - 1) * 0.5), r1 * THICK
     wrist, elbow = np.asarray(wrist, float), np.asarray(elbow, float)
     d = elbow - wrist
     L = np.linalg.norm(d)
@@ -1340,10 +1346,13 @@ def build(names):
     OUT.mkdir(parents=True, exist_ok=True)
     total = 0
     for name in names:
-        global R
+        global R, THICK
+        plate, THICK = WEARS.get(name, ("M_Ceramic", 1.0))
         R = np.random.default_rng(abs(sum(map(ord, name))))
         m = Mesh()
         MESHES[name](m)
+        if name in WEARS:
+            m.slots = [plate if s == "M_Ceramic" else s for s in m.slots]
         if name in OUTDOORS:
             m.slots = [s + "Wall" if s in ("M_Petrol", "M_Steel", "M_Ceramic") else s for s in m.slots]
         count = m.save(OUT / (name + ".rfemesh"))

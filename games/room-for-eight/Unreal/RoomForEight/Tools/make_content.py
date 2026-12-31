@@ -249,7 +249,7 @@ def materials():
     for name, color, glow, body, rough in (
             ("M_Lamp", unreal.LinearColor(1, 0.56, 0.20, 1), 6, 0.5, 0.3), ("M_Coral", rgb("FF6A58"), 3.2, 0.6, 0.3), ("M_Hinge", rgb("F4E3CF"), 0.55, 0.9, 0.35),
             ("M_Heat", unreal.LinearColor(1, 0.22, 0.04, 1), 0.05, 0.10, 0.45), ("M_Weld", unreal.LinearColor(1, 0.30, 0.06, 1), 0.05, 0.10, 0.6),
-            ("M_Exhaust", unreal.LinearColor(0.55, 0.75, 1, 1), 1.6, 0.1, 0.5), ("M_NavLight", rgb("FFB564"), 7, 0.3, 0.4), ("M_Mint", rgb("A5F2DC"), 3, 0.4, 0.4)):
+            ("M_Exhaust", unreal.LinearColor(0.55, 0.75, 1, 1), 1.6, 0.1, 0.5), ("M_NavLight", rgb("FFB564"), 7, 0.3, 0.4), ("M_Mint", rgb("A5F2DC"), 3, 0.4, 0.4), ("M_VisorHeat", unreal.LinearColor(1, 0.34, 0.05, 1), 3.5, 0.3, 0.25)):
         instance(name, flat, dict(Glow=glow, Body=body, Roughness=rough), dict(Color=color))
 
     g = Graph("M_Surface", used_with_nanite=True)
@@ -289,6 +289,16 @@ def materials():
     instance("M_Gold", surface, dict(Metallic=1.0, Roughness=0.2, Wear=0.2, Dirt=0.1, RustAmount=0.0), dict(Color=unreal.LinearColor(0.90, 0.60, 0.18, 1)))
     instance("M_Ivory", surface, dict(Metallic=0.0, Roughness=0.32, Wear=0.3, Dirt=0.5, RustAmount=0.0, BareMetal=0.0, Bump=0.3), dict(Color=unreal.LinearColor(0.68, 0.60, 0.46, 1), Bare=unreal.LinearColor(0.35, 0.28, 0.20, 1), Stain=unreal.LinearColor(0.30, 0.22, 0.14, 1)))
     instance("M_Jade", surface, dict(Metallic=0.0, Roughness=0.26, Wear=0.0, Dirt=0.25, RustAmount=0.0, RoughVary=0.2, Bump=0.5, Tile=0.35, Seam=0.10), dict(Color=unreal.LinearColor(0.035, 0.26, 0.17, 1), Stain=unreal.LinearColor(0.02, 0.09, 0.08, 1), GlowColor=rgb("4FF0B0")), shell)
+    # The three soldiers. Painted plate that chips to primer, never to bright metal, so the colour reads far away.
+    plate = dict(Tile=1.1, Bump=0.55, Metallic=0.05, Roughness=0.56, Wear=0.72, BareMetal=0.35, BareRough=0.5, Dirt=1.35, RustAmount=0.3, Vary=0.14, RoughVary=0.5)
+    instance("M_ArmorRed", surface, plate, dict(Color=unreal.LinearColor(0.235, 0.014, 0.010, 1), Bare=unreal.LinearColor(0.16, 0.13, 0.11, 1), Stain=unreal.LinearColor(0.05, 0.018, 0.012, 1), Rust=unreal.LinearColor(0.10, 0.03, 0.02, 1)))
+    instance("M_ArmorSlate", surface, plate, dict(Color=unreal.LinearColor(0.070, 0.096, 0.122, 1), Bare=unreal.LinearColor(0.34, 0.35, 0.35, 1), Stain=unreal.LinearColor(0.045, 0.040, 0.036, 1), Rust=unreal.LinearColor(0.10, 0.065, 0.04, 1)))
+    instance("M_ArmorWhite", surface, plate, dict(Color=unreal.LinearColor(0.56, 0.57, 0.56, 1), Bare=unreal.LinearColor(0.22, 0.22, 0.21, 1), Stain=unreal.LinearColor(0.26, 0.22, 0.17, 1), Rust=unreal.LinearColor(0.30, 0.20, 0.12, 1)))
+    instance("M_HiVis", surface, dict(plate, Wear=0.4, Dirt=0.5, BareMetal=0.0), dict(Color=unreal.LinearColor(0.90, 0.23, 0.015, 1), Bare=unreal.LinearColor(0.35, 0.10, 0.03, 1)))
+    instance("M_Saddle", surface, dict(Tile=0.12, Metallic=0.0, Roughness=0.74, Wear=0.4, BareMetal=0.0, BareRough=0.6, Dirt=0.6, Bump=0.8), dict(Color=unreal.LinearColor(0.105, 0.058, 0.028, 1), Bare=unreal.LinearColor(0.20, 0.13, 0.07, 1)), weave)
+    glass = dict(Metallic=0.9, Roughness=0.08, Wear=0.0, Dirt=0.12, RustAmount=0.0, RoughVary=0.1, Bump=0.03)
+    instance("M_VisorGold", surface, glass, dict(Color=unreal.LinearColor(0.46, 0.27, 0.07, 1)))
+    instance("M_VisorSky", surface, dict(glass, Metallic=0.6), dict(Color=unreal.LinearColor(0.10, 0.20, 0.25, 1)))
     instance("M_Visor", surface, dict(Metallic=0.2, Roughness=0.10, Wear=0.0, Dirt=0.15, RustAmount=0.0, RoughVary=0.1, Bump=0.05), dict(Color=unreal.LinearColor(0.012, 0.014, 0.018, 1)))
     for name, color, glow, body in (("M_JadeGlow", rgb("4FF0B0"), 4.0, 0.4), ("M_Acid", rgb("C8F04A"), 2.6, 0.5)):
         instance(name, flat, dict(Glow=glow, Body=body, Roughness=0.3), dict(Color=color))

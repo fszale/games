@@ -34,11 +34,12 @@ void ARFETrooper::Setup(ARFESiege* InSiege, const FString& InName, ERFEKit InKit
 		};
 		Hips = Joint(RootComponent, FVector(0, 0, 90));
 		Upper = Joint(Hips, FVector::ZeroVector);
-		RFEParts::Asset(this, Upper, TEXT("SM_TrooperTorso"), FVector::ZeroVector);
-		Skull = RFEParts::Asset(this, Upper, TEXT("SM_TrooperHead"), FVector(0, 0, 60));
+		Suit.Add(RFEParts::Asset(this, Upper, TEXT("SM_MarineTorso"), FVector::ZeroVector));
+		Skull = RFEParts::Asset(this, Upper, TEXT("SM_MarineHead"), FVector(0, 0, 60));
+		Suit.Add(Skull);
 		// Shoulder height, a little to the right, where the tool's own origin sits.
 		Tool = Joint(Upper, FVector(33, 7, 46));
-		RFEParts::Asset(this, Tool, TEXT("SM_TrooperArms"), FVector::ZeroVector);
+		Suit.Add(RFEParts::Asset(this, Tool, TEXT("SM_MarineArms"), FVector::ZeroVector));
 		for (const TCHAR* Gear : { TEXT("SM_TineFar"), TEXT("SM_KilnFar"), TEXT("SM_SpindleFar") }) { Weapon.Add(RFEParts::Asset(this, Tool, Gear, FVector::ZeroVector)); }
 		for (const float Out : { -1.f, 1.f })
 		{
@@ -46,16 +47,25 @@ void ARFETrooper::Setup(ARFESiege* InSiege, const FString& InName, ERFEKit InKit
 			L.Hip = FVector(0, Out * 10, 0);
 			L.Rest = FVector(0, Out * 13, -90);
 			L.Phase = Out > 0.f ? 0.5f : 0.f;
-			L.Thigh = RFEParts::Asset(this, Hips, TEXT("SM_TrooperThigh"), FVector::ZeroVector);
-			L.Shin = RFEParts::Asset(this, Hips, TEXT("SM_TrooperShin"), FVector::ZeroVector);
+			L.Thigh = RFEParts::Asset(this, Hips, TEXT("SM_MarineThigh"), FVector::ZeroVector);
+			L.Shin = RFEParts::Asset(this, Hips, TEXT("SM_MarineShin"), FVector::ZeroVector);
+			Suit.Add(L.Thigh);
+			Suit.Add(L.Shin);
 			Limbs.Legs.Add(L);
 		}
 		Limbs.ThighLength = 44.f;
 		Limbs.ShinLength = 46.f;
 		Limbs.Lift = 0.45f;
 		Limbs.Pole = FVector(1.f, 0.f, 0.1f);
+		Limbs.Front = FVector::ForwardVector;
 	}
 	Kit = InKit;
+	// Each kit has its own suit: slate marine, heavy red with a tank, white engineer.
+	const TCHAR* Wears = Kit == ERFEKit::Scorcher ? TEXT("Burner") : Kit == ERFEKit::Patcher ? TEXT("Fixer") : TEXT("Marine");
+	static const TCHAR* Pieces[] = { TEXT("Torso"), TEXT("Head"), TEXT("Arms"), TEXT("Thigh"), TEXT("Shin"), TEXT("Thigh"), TEXT("Shin") };
+	for (int32 i = 0; i < Suit.Num(); ++i) { Suit[i]->SetStaticMesh(RFEParts::ArtMesh(*FString::Printf(TEXT("SM_%s%s"), Wears, Pieces[i]))); }
+	const float Stance = Kit == ERFEKit::Scorcher ? 14.f : 11.5f;
+	for (int32 i = 0; i < Limbs.Legs.Num(); ++i) { Limbs.Legs[i].Hip.Y = (i ? 1.f : -1.f) * Stance * 0.85f; Limbs.Legs[i].Rest.Y = (i ? 1.f : -1.f) * (Stance + 3.f); }
 	for (int32 i = 0; i < Weapon.Num(); ++i) { Weapon[i]->SetVisibility(i == static_cast<int32>(Kit)); }
 }
 

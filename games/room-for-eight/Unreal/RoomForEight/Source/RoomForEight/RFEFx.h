@@ -41,6 +41,7 @@ enum class ERFEShape : uint8 { Cube, Sphere, Cylinder, Cone };
 namespace RFEParts
 {
 	UStaticMesh* Mesh(ERFEShape Shape);
+	UStaticMesh* ArtMesh(const TCHAR* Name);
 	/** A mesh from Tools/make_art.py, with its own materials. Solid uses the mesh's triangles. */
 	UStaticMeshComponent* Asset(AActor* Owner, USceneComponent* Parent, const TCHAR* Name, const FVector& Location,
 		const FRotator& Rotation = FRotator::ZeroRotator, const FVector& Scale = FVector::OneVector, bool bSolid = false);

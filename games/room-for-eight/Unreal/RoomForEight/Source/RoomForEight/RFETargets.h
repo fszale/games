@@ -42,6 +42,8 @@ struct FRFELegs
 	float ThighLength = 74.f, ShinLength = 118.f, Lift = 0.75f;
 	/** Which way the knees point. Y is outward. */
 	FVector Pole = FVector(0.f, 0.35f, 1.f);
+	/** People: knees and toes face this way. Zero leaves them turned out like an insect's. */
+	FVector Front = FVector::ZeroVector;
 	/** Fold runs from standing to tucked tight. FigureZ is how far the body itself has moved. */
 	void Pose(float Stride, float Reach, float Fold, float FigureZ) const;
 };

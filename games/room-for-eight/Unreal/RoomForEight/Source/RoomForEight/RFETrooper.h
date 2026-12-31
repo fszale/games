@@ -83,6 +83,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<USceneComponent> Upper;
 	UPROPERTY(Transient) TObjectPtr<USceneComponent> Tool;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Skull;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Suit;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Weapon;
 	UPROPERTY(Transient) TObjectPtr<ARFETarget> Mark;
 	FRFELegs Limbs;

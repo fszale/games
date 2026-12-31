@@ -512,8 +512,8 @@ void FRFELegs::Pose(float Stride, float Reach, float Fold, float FigureZ) const
 		const float Side = FMath::Sqrt(FMath::Max(0.f, ThighLength * ThighLength - Along * Along));
 		const FVector Bend(Pole.X, FMath::Sign(L.Hip.Y) * Pole.Y, Pole.Z);
 		const FVector Knee = L.Hip + Dir * Along + (Bend - Dir * FVector::DotProduct(Bend, Dir)).GetSafeNormal() * Side;
-		L.Thigh->SetRelativeLocationAndRotation(L.Hip, FRotationMatrix::MakeFromXZ(Knee - L.Hip, FVector::UpVector).Rotator());
-		L.Shin->SetRelativeLocationAndRotation(Knee, FRotationMatrix::MakeFromXZ(L.Hip + Dir * D - Knee, FVector(L.Hip.X, L.Hip.Y, 0)).Rotator());
+		L.Thigh->SetRelativeLocationAndRotation(L.Hip, FRotationMatrix::MakeFromXZ(Knee - L.Hip, Front.IsZero() ? FVector::UpVector : Front).Rotator());
+		L.Shin->SetRelativeLocationAndRotation(Knee, FRotationMatrix::MakeFromXZ(L.Hip + Dir * D - Knee, Front.IsZero() ? FVector(L.Hip.X, L.Hip.Y, 0) : Front).Rotator());
 	}
 }
 

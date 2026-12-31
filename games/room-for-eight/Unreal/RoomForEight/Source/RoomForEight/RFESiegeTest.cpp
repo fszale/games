@@ -596,6 +596,7 @@ void ARFESelfTest::AddSiegeShots()
 		}
 		Observer(Map->Reed() + FVector(1210, 60, 150), Map->Reed() + FVector(820, 0, 108), 58);
 	}, 1.4f);
+	Shot(TEXT("s04b_soldier_backs"), [this, Observer]() { Observer(Map->Reed() + FVector(470, -60, 185), Map->Reed() + FVector(820, 0, 108), 62); }, 0.6f);
 	Shot(TEXT("s05_barracks"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); G.Reinforce(); G.Reinforce(); G.Reinforce(); Observer(FVector(-1250, 700, 300), FVector(-2700, 0, 170), 62); }, 1.6f);
 	Shot(TEXT("s06_view_slit"), [this, Own]()
 	{
@@ -625,7 +626,7 @@ void ARFESelfTest::AddSiegeShots()
 		for (const ARFETrooper* M : G.GetSquad()) { if (M->IsAlive()) { LookAt(M->Chest()); } }
 		Press(EKeys::T);
 	}, 0.7f);
-	Shot(TEXT("s09_spindle_marks"), [this, Own]()
+	Shot(TEXT("s09_patcher_marks"), [this, Own]()
 	{
 		Own();
 		ARFESiege& G = *Game->GetSiege();

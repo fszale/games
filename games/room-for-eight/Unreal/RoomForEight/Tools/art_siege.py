@@ -293,97 +293,241 @@ def register(model, A):
 
     # ---- Squad --------------------------------------------------------------------------------------------------
 
-    @model
-    def TrooperTorso(m):
-        """Hips to collar in a dark woven suit under overlapping white ribs. The origin is the hip joint, 92 cm up."""
-        a = np.linspace(0, 2 * np.pi, 32, endpoint=False)
-        z = np.linspace(-9, 60, 30)
-        w = np.interp(z, [-9, -2, 8, 18, 36, 48, 55, 60], [11, 16.5, 15.5, 14.5, 18.5, 20.5, 14, 7.5])
-        d = np.interp(z, [-9, -2, 8, 18, 36, 48, 55, 60], [9, 11, 10, 9.8, 12.5, 11.5, 8.5, 7])
+    # Three builds on one skeleton. Marine: slate pressure armour. Burner: heavy red, with the tank. Fixer: white, with tools.
+    LOOKS = dict(Marine=dict(plate="M_ArmorSlate", bulk=1.14, limb=1.16, trim="M_Saffron"),
+                 Burner=dict(plate="M_ArmorRed", bulk=1.34, limb=1.36, trim="M_Rubber"),
+                 Fixer=dict(plate="M_ArmorWhite", bulk=1.08, limb=1.08, trim="M_HiVis"))
+
+    def plate(m, slot, at, basis, L, w, h, wear=1.05):
+        """A thick curved plate along X with a lip at both ends."""
+        shell_loft(m, [(-L / 2, w * 0.80, h * 0.35, 0.6, wear), (-L / 2 + 1.6, w * 0.97, h * 0.86, 0.8, 1.2), (-L * 0.15, w, h, 0.8, 1), (L * 0.2, w * 0.96, h * 0.95, 0.8, 1), (L / 2 - 1.6, w * 0.84, h * 0.74, 0.8, 1.2), (L / 2, w * 0.66, h * 0.3, 0.6, wear)], 24, slot=slot, at=at, basis=basis)
+
+    def torso(m, look):
+        k = LOOKS[look]
+        P, B, trim = k["plate"], k["bulk"], k["trim"]
+        a = np.linspace(0, 2 * np.pi, 36, endpoint=False)
+        z = np.linspace(-11, 60, 32)
+        w = np.interp(z, [-11, -3, 8, 18, 36, 48, 55, 60], [12, 17.5, 15.5, 15, 19, 20.5, 14, 8]) * B
+        d = np.interp(z, [-11, -3, 8, 18, 36, 48, 55, 60], [10, 12, 10.5, 10.5, 13, 12, 9, 7.5]) * B
         c, s = np.cos(a), np.sin(a)
-        k = 1 / (np.abs(c) ** 2.6 + np.abs(s) ** 2.6) ** (1 / 2.6)
-        rings = [np.stack([c * k * dd * (1 + 0.018 * np.sin(zz * 1.4)), s * k * ww * (1 + 0.018 * np.sin(zz * 1.4)), np.full(32, zz)], -1) for zz, ww, dd in zip(z, w, d)]
-        m.loft(rings, "M_Weave", (0, 1, 0.5, 1))
-        # Rib plates lap down the back and round the sides, open at the breastbone.
-        for r in range(6):
-            zz = 50 - r * 7.6
-            ww, dd = np.interp(zz, z, w) + 1.6, np.interp(zz, z, d) + 1.8
+        q = 1 / (np.abs(c) ** 2.8 + np.abs(s) ** 2.8) ** (1 / 2.8)
+        m.loft([np.stack([c * q * dd * (1 + 0.02 * np.sin(zz * 1.4)), s * q * ww * (1 + 0.02 * np.sin(zz * 1.4)), np.full(36, zz)], -1) for zz, ww, dd in zip(z, w, d)], "M_Weave", (0, 1, 0.5, 1))
+        W, D = lambda h: np.interp(h, z, w), lambda h: np.interp(h, z, d)
+
+        def shield(z0, z1, a0, a1, out, slot, thick=2.0, tint=0.5):
+            """A slab of armour bent round the body between two heights and two angles. 0 is the front."""
+            v = np.linspace(0, 1, 9)
+            t = np.radians(np.linspace(a0, a1, 15))
+            g = []
+            for x, lift in [(0.0, -thick)] + [(x, out * np.interp(x, [0, 0.12, 0.88, 1], [0.35, 1, 1, 0.35])) for x in v] + [(1.0, -thick)]:
+                h = z0 + (z1 - z0) * x
+                e = np.interp(np.linspace(0, 1, 15), [0, 0.06, 0.94, 1], [0.1, 1, 1, 0.1])
+                r = 1 / (np.abs(np.cos(t)) ** 2.8 + np.abs(np.sin(t)) ** 2.8) ** (1 / 2.8)
+                g.append(np.stack([np.cos(t) * r * (D(h) + thick + lift * e), np.sin(t) * r * (W(h) + thick + lift * e), np.full(15, h)], -1))
+            g = np.array(g)
+            col = np.zeros(g.shape[:2] + (4,)) + [0, 1, tint, 1]
+            col[1:3, :, 0] = col[-3:-1, :, 0] = 0.75
+            col[:, :2, 0] = col[:, -2:, 0] = 0.75
+            mid = np.radians((a0 + a1) / 2)
+            m.sheet(g, slot, col, face=(np.cos(mid), np.sin(mid), 0))
+
+        # Breastplate in two halves, belly lames, back plate, and a skirt of tassets.
+        for side in (-1, 1):
+            shield(29, 53, side * 3, side * 74, 2.6 * B, P, 2.0, 0.45)
+            shield(-13, 1, side * 28, side * 88, 2.2 * B, P, 2.4, 0.6)
+            shield(28, 54, side * 100, side * 176, 2.0, P, 1.8, 0.35)
+        for i in range(3):
+            shield(5 + i * 7.6, 12 + i * 7.6, -58 + i * 4, 58 - i * 4, 1.7, P if look != "Fixer" else "M_Weave", 1.5, 0.3 + i * 0.15)
+        shield(-14, 0, -20, 20, 1.6, "M_Rubber", 2.2)
+        # Raised ribs, rivets and a worn edge band break up the big plates.
+        for side in (-1, 1):
+            shield(41, 43.4, side * 6, side * 66, 3.7 * B, P, 2.2, 0.2)
+            shield(31, 33, side * 6, side * 70, 3.5 * B, "M_Steel", 2.2, 0.2)
+            shield(33, 50, side * 78, side * 98, 1.4, "M_Rubber", 1.4)
+            for h in (36.5, 47.5):
+                for deg in (10, 34, 58):
+                    t = np.radians(side * deg)
+                    r = 1 / (abs(np.cos(t)) ** 2.8 + abs(np.sin(t)) ** 2.8) ** (1 / 2.8)
+                    n = unit(np.array([np.cos(t), np.sin(t), 0]))
+                    m.lathe([(-1, 0), (-1, 1.0), (0.5, 0.9), (0.8, 0.5), (0.8, 0)], "M_Steel", 8, frame(n), (np.cos(t) * r * (D(h) + 1.8 + 2.6 * B), np.sin(t) * r * (W(h) + 1.8 + 2.6 * B), h), wear=0.6)
+        # Belt.
+        for zz, r in ((1.6, 2.2), (4.2, 1.3)):
+            ring = np.stack([c * q * (D(zz) + 1.4), s * q * (W(zz) + 1.4), np.full(36, zz)], -1)
+            m.tube(ring[np.r_[0:36, 0]], r, "M_Rubber", 8, caps=False)
+        front = D(0) + 2.4
+        # Shoulders. The bigger the soldier, the more they cover.
+        for side in (-1, 1):
+            up = np.array([[1, 0, 0], [0, 0.80, side * -0.6], [0, side * 0.6, 0.80]])
+            y = side * W(48) * 1.04
+            plate(m, P, (0, y, 50), up, 24 * B, 10.5 * B, 8.5 * B)
+            plate(m, P, (0, y + side * 5.0 * B, 43), up, 20 * B, 9.0 * B, 6.0 * B)
+            m.lathe([(-1, 0), (-1, 3.2), (1.4, 2.8), (1.4, 0)], trim, 16, frame((0, side * 0.8, 0.6)), (0, y + side * 4.6 * B, 50 + 7.0 * B), wear=0.4)
+        m.lathe([(54, 10 * B), (60, 11.5 * B), (64, 11 * B), (64.6, 9.6 * B), (62, 7.5)], P if look != "Marine" else "M_Rubber", 28, frame((0, 0, 1)), wear=0.25)
+
+        back = -D(38) - 1.0
+        if look == "Marine":
+            # A life support pack with vents, two bottles and lamps, plus magazines on the belt and chest.
+            m.box((back - 15, -14, 14), (back, 14, 55), P, 2.4)
+            m.box((back - 17, -10, 20), (back - 14, 10, 40), "M_Steel", 0.8)
+            for h in range(5):
+                m.box((back - 18, -9, 22 + h * 3.6), (back - 15, 9, 24 + h * 3.6), "M_Rubber", 0.5)
             for side in (-1, 1):
-                t = np.linspace(0.10, 2.30 - 0.16 * r, 16)
-                ang = np.pi - side * t
-                out = np.stack([np.cos(ang) * dd, np.sin(ang) * ww], -1)
-                g = []
-                for v, lift in ((0, 0.0), (0.12, 1.2), (0.8, 1.7), (1, 0.4)):
-                    g.append(np.stack([out[:, 0] * (1 + lift * 0.055), out[:, 1] * (1 + lift * 0.045), zz + 4.4 - v * 9.4 - 1.6 * t], -1))
-                g = np.array(g)
-                col = np.zeros(g.shape[:2] + (4,)) + [0, 1, 0.3 + 0.08 * r, 1]
-                col[0, :, 0] = col[-1, :, 0] = 0.8
-                m.sheet(g, "M_Ceramic", col, face=None, normals=unit(np.stack([g[..., 0] / dd ** 2, g[..., 1] / ww ** 2, np.zeros(g.shape[:2]) + 0.01], -1)))
-        for zz, r in ((-1, 1.8), (2.4, 1.2)):
-            m.tube(np.stack([c * k * (np.interp(zz, z, d) + 0.8), s * k * (np.interp(zz, z, w) + 0.8), np.full(32, zz)], -1)[np.r_[0:32, 0]], r, "M_Rubber", 8, caps=False)
-        for y in (-12, -5, 4, 11):
-            m.box((9.5, y - 2.8, -5), (14, y + 2.8, 4), "M_Glove", 1.0)
-        # Pressure pack with one saffron stripe, and the hose to the collar.
-        m.box((-20, -10, 16), (-11, 10, 46), "M_Petrol", 1.6)
-        m.box((-20.6, -10.2, 34), (-13, 10.2, 38), "M_Saffron", 0.3)
-        for y in (-5, 5):
-            m.rod((-17, y, 13), (-17, y, 50), 3.4, "M_Steel", 14)
-        m.tube(curve([(-15, 7, 48), (-8, 13, 58), (3, 10, 61)], 14), 1.4, "M_Rubber", 10, ripple=0.14, ripple_len=1.6)
+                m.rod((back - 7, side * 17.5, 12), (back - 7, side * 17.5, 50), 4.4, "M_Steel", 16)
+                m.lathe([(0, 0), (0, 2.2), (4, 1.8), (4, 0)], "M_Brass", 12, frame((0, 0, 1)), (back - 7, side * 17.5, 50))
+                m.box((back - 16.2, side * 11 - 1.6, 47), (back - 14.8, side * 11 + 1.6, 51), "M_Mint", 0.4)
+                m.tube(curve([(back - 6, side * 12, 52), (back + 8, side * 13, 60), (6, side * 9, 61), (D(52) - 2, side * 7, 52)], 18), 1.7, "M_Rubber", 10, ripple=0.14, ripple_len=1.8)
+            for y in (-15, -8, 7, 14):
+                m.box((front - 3, y - 3.1, -7), (front + 3.4, y + 3.1, 4), "M_Glove", 1.2)
+            m.box((D(40) + 3, 5, 38), (D(40) + 6.6, 12, 47), "M_Steel", 0.8)
+            m.box((D(40) + 6.2, 6, 43), (D(40) + 7.2, 11, 45.6), "M_Mint", 0.3)
+            m.box((D(48) + 2.0, -13, 46.4), (D(48) + 5.2, -5, 48.8), "M_Saffron", 0.4)
+        elif look == "Burner":
+            # One fat fuel tank in a cage, with gauges, valves and the hose to the projector.
+            tank = [(-2, 0), (-2, 6), (1, 11), (5, 13.4), (40, 13.4), (44, 11), (47, 6), (47, 0)]
+            m.lathe(tank, P, 32, frame((0, 0, 1)), (back - 15, 0, 8), wear=0.35)
+            for h in (15, 31, 47):
+                m.lathe([(-1.6, 13.2), (-1.6, 14.8), (1.6, 14.8), (1.6, 13.2)], "M_Steel", 32, frame((0, 0, 1)), (back - 15, 0, h), wear=0.5)
+            m.lathe([(-2.4, 13.3), (-2.4, 14.0), (2.4, 14.0), (2.4, 13.3)], "M_Saffron", 32, frame((0, 0, 1)), (back - 15, 0, 39), wear=0.4)
+            for side in (-1, 1):
+                m.rod((back - 9, side * 18, 10), (back - 9, side * 18, 46), 5.0, "M_Copper", 18)
+                m.lathe([(0, 0), (0, 3), (3, 2.6), (3, 1.2), (6, 1.2), (6, 0)], "M_Brass", 14, frame((0, 0, 1)), (back - 9, side * 18, 46))
+                m.tube(curve([(back - 9, side * 18, 52), (back - 12, side * 12, 58), (back - 15, side * 4, 57)], 12), 1.5, "M_Brass", 10)
+                m.box((back - 6, side * 13 - 2, 14), (back + 2, side * 13 + 2, 50), "M_Steel", 1)
+            m.lathe([(0, 0), (0, 4), (4, 3.4), (5, 1.6), (9, 1.6), (9, 0)], "M_Brass", 18, frame((0, 0, 1)), (back - 15, 0, 55))
+            t = np.linspace(0, 2 * np.pi, 21)
+            m.tube(np.stack([back - 15 + np.cos(t) * 5, np.sin(t) * 5, np.full(21, 63.5)], -1), 0.9, "M_Coral", 8, caps=False)
+            m.tube(curve([(back - 15, 13, 14), (back + 4, W(10) + 9, 2), (8, W(10) + 10, 4), (26, 16, 24)], 26), 2.3, "M_Rubber", 12, ripple=0.13, ripple_len=2.2)
+            # A thick collar that comes up round the mask, and an apron against the heat.
+            t = np.linspace(np.radians(58), np.radians(302), 25)
+            g = np.array([np.stack([np.cos(t) * (r + 1) * 0.96, np.sin(t) * r, np.full(25, zz) + 3 * -np.cos(t)], -1) for zz, r in ((52, 17), (58, 19.5), (66, 18.4), (70, 17.0), (69, 15.2), (60, 15))])
+            col = np.zeros(g.shape[:2] + (4,)) + [0, 1, 0.4, 1]
+            col[2:5, :, 0] = 0.8
+            m.sheet(g, P, col, face=(-1, 0, 0.2))
+            m.box((D(40) + 2.6, -5, 34), (D(40) + 7, 5, 44), "M_Steel", 1.2)
+            m.lathe([(0, 0), (0, 3.6), (1.4, 3.4), (1.4, 0)], "M_Heat", 18, frame((1, 0, 0)), (D(40) + 6.6, 0, 39))
+            for y in (-16, 12):
+                m.rod((front + 2, y - 2, 0), (front + 2, y + 6, 0), 3.2, "M_Saffron", 12)
+        else:
+            # A tool chest on the back with a folded arm, a work lamp and an aerial. Reflective straps.
+            m.box((back - 17, -15, 12), (back, 15, 47), P, 2.0)
+            m.box((back - 18.4, -13, 15), (back - 16, 13, 28), "M_HiVis", 0.8)
+            m.box((back - 18.4, -13, 31), (back - 16, 13, 44), "M_Steel", 0.8)
+            for y in (-8, 0, 8):
+                m.rod((back - 19.4, y - 2.4, 37), (back - 19.4, y + 2.4, 37), 1.0, "M_Rubber", 8)
+            m.rod((back - 8, 12, 46), (back - 11, 13, 84), 0.7, "M_Steel", 8)
+            m.lathe([(0, 0), (0, 1.8), (3, 1.8), (3, 0)], "M_Coral", 10, frame((0, 0, 1)), (back - 11, 13, 83))
+            m.rod((back - 8, -14, 44), (back - 6, -19, 66), 2.2, "M_HiVis", 12)
+            m.rod((back - 6, -19, 66), (6, -20, 72), 1.8, "M_Steel", 12)
+            m.lathe([(0, 0), (0, 3.4), (7, 4.6), (7.4, 0)], "M_Steel", 18, frame((1, 0, -0.1)), (4, -20, 72), wear=0.4)
+            m.lathe([(0, 0), (0, 3.9), (0.5, 3.6), (0.5, 0)], "M_Lamp", 18, frame((1, 0, -0.1)), (11.2, -20, 71.3))
+            for side in (-1, 1):
+                strap = [(D(52) * 0.6, side * 9, 57), (D(46) + 3.4, side * 9.5, 46), (D(30) + 3.2, side * 9, 30), (D(12) + 2.6, side * 8, 10)]
+                m.tube(curve(strap, 20), 2.6, "M_HiVis", 8, squash=0.35)
+            shield(15, 19, -90, 90, 1.6, "M_HiVis", 1.8)
+            for y, tall in ((-17, 9), (-10, 13), (8, 8), (15, 12)):
+                m.box((front - 3, y - 3, 3 - tall), (front + 3.6, y + 3, 4), "M_Saddle", 1.2)
+            m.rod((front + 1, -10, 4), (front + 1, -10, 10), 1.2, "M_Steel", 8)
+            m.rod((front + 1, 15, 4), (front + 1, 15, 11), 1.0, "M_Copper", 8)
+
+    def head(m, look):
+        P, trim = LOOKS[look]["plate"], LOOKS[look]["trim"]
+        if look == "Marine":
+            # A wide pressure helmet. The gold tinted plate takes most of the front.
+            shell_loft(m, [(-16, 5, 6, 8, 1), (-12, 11.5, 12.5, 11.5, 1.1), (-3, 14.2, 15.4, 12, 1.1), (6, 13.4, 14.2, 12, 1.1), (12, 9.6, 9, 10.5, 1.1), (14.6, 4, 3, 5, 1)], 34, slot=P, at=(1, 0, 15))
+            t, u = np.linspace(-0.60, 0.62, 16), np.linspace(-1.28, 1.28, 32)
+            T, U = np.meshgrid(t, u, indexing="ij")
+            g = np.stack([2 + 15.4 * np.cos(U) * np.cos(T * 0.85), 14.2 * np.sin(U) * np.cos(T * 0.5), 14.5 + 15 * np.sin(T)], -1)
+            m.sheet(g, "M_VisorGold", (0, 1, 0.5, 1), face=None, normals=unit(g - [-1, 0, 14.5]))
+            rim = np.concatenate([g[0], g[1:, -1], g[-1, ::-1][1:], g[::-1, 0][1:]])
+            m.tube(rim * [1, 1.01, 1], 1.35, "M_Rubber", 8, caps=False)
+            for side in (-1, 1):
+                m.lathe([(-1, 0), (-1, 5.6), (2.4, 5.0), (3, 3), (3, 0)], "M_Steel", 18, frame((0, side, 0)), (-3, side * 13.2, 13), wear=0.4)
+                m.box((3, side * 14.2 - 1.8, 24), (11, side * 14.2 + 1.8, 28), "M_Steel", 0.8)
+                m.box((10.6, side * 14.2 - 1.3, 24.6), (11.8, side * 14.2 + 1.3, 27.4), "M_Lamp", 0.4)
+            plate(m, "M_Saffron", (-3, 0, 29.4), rot(-5, 0, 0), 20, 3.0, 2.0)
+        elif look == "Burner":
+            # A foundry mask: heavy brow, narrow lit slit, two filters.
+            shell_loft(m, [(-14, 6, 7, 8, 1), (-10, 12.4, 13, 12, 1.1), (-2, 14.6, 15, 13, 1.1), (7, 14, 14, 13, 1.1), (13, 11, 10, 12, 1.1), (15, 8, 6, 9, 1)], 34, slot=P, at=(1, 0, 14))
+            m.prism([(8, 21.5), (19, 19.5), (18.6, 24), (8, 29)], -14, 14, P, 1, 1.4, taper=0.94)
+            m.prism([(10, 2), (19.5, 5), (19.5, 15.4), (10, 16)], -12.4, 12.4, "M_Steel", 1, 1.2, taper=0.96)
+            m.box((14, -11.8, 15.6), (18.4, 11.8, 19.8), "M_VisorHeat", 0.6)
+            for side in (-1, 1):
+                f = frame(unit((1, side * 0.55, -0.35)))
+                m.lathe([(-6, 0), (-6, 4.6), (0, 4.8), (1, 5.4), (5, 5.4), (5.6, 4.4), (5.6, 0)], "M_Rubber", 18, f, (17, side * 7.5, 5.5), wear=0.3)
+                m.lathe([(5.5, 0), (5.5, 3.8), (6, 3.6), (6, 0)], "M_Brass", 18, f, (17, side * 7.5, 5.5))
+                m.lathe([(-1, 0), (-1, 5.4), (2.4, 5.0), (3, 3), (3, 0)], "M_Steel", 18, frame((0, side, 0)), (-2, side * 13.8, 13), wear=0.4)
+            for k in range(3):
+                m.box((-9 + k * 6, -2.4, 27.2), (-5 + k * 6, 2.4, 31.4), "M_Steel", 0.8)
+        else:
+            # A clear round engineer's bowl with a white crown and a lamp.
+            shell_loft(m, [(-15, 5, 7, 8, 1), (-11, 11.5, 13, 12, 1.1), (-3, 13.6, 15.6, 12, 1.1), (4, 12.6, 14.8, 11, 1.1), (8, 9, 11, 8, 1.1), (10, 4, 5, 4, 1)], 34, slot=P, at=(0, 0, 15))
+            t, u = np.linspace(-0.72, 0.60, 16), np.linspace(-1.45, 1.45, 34)
+            T, U = np.meshgrid(t, u, indexing="ij")
+            g = np.stack([1 + 15.2 * np.cos(U) * np.cos(T * 0.9), 14.4 * np.sin(U) * np.cos(T * 0.6), 13.4 + 15 * np.sin(T)], -1)
+            m.sheet(g, "M_VisorSky", (0, 1, 0.5, 1), face=None, normals=unit(g - [-1, 0, 13.4]))
+            rim = np.concatenate([g[0], g[1:, -1], g[-1, ::-1][1:], g[::-1, 0][1:]])
+            m.tube(rim * [1, 1.01, 1], 1.2, "M_HiVis", 8, caps=False)
+            m.lathe([(0, 0), (0, 3.6), (4, 4.2), (5, 3.6), (5, 0)], "M_Steel", 18, frame((1, 0, 0)), (7, 0, 30.6), wear=0.4)
+            m.lathe([(5, 0), (5, 3.1), (5.5, 2.8), (5.5, 0)], "M_Lamp", 18, frame((1, 0, 0)), (7, 0, 30.6))
+            for side in (-1, 1):
+                m.lathe([(-1, 0), (-1, 5.2), (2.8, 5.2), (3.4, 4), (3.4, 0)], "M_HiVis", 18, frame((0, side, 0)), (-3, side * 13, 13), wear=0.4)
+            plate(m, "M_HiVis", (-5, 0, 29.8), rot(-4, 0, 0), 14, 2.6, 1.6)
+        m.lathe([(-3, 9), (0, 9.6), (4, 9.2), (6, 7)], "M_Rubber", 22, frame((0, 0, 1)), wear=0.2)
+
+    def bone(m, L, r, slot, x0, x1, over=1.0):
+        t = np.linspace(0, 1, 34)
+        rr = np.interp(t, [0, 0.1, 0.35, 0.85, 1], [r * 0.95, r * 1.08, r * 1.05, r * 0.80, r * 0.82]) + 0.16 * np.sin(t * L * 1.3)
+        m.tube(np.stack([t * L, t * 0, t * 0], -1), rr, "M_Weave", 20)
+        n = (x1 - x0) * L
+        plate(m, slot, ((x0 + x1) / 2 * L, 0, r * 0.52), np.eye(3), n, r * 1.06 * over, r * 0.86 * over)
         for side in (-1, 1):
-            shell_loft(m, [(-10, 3, 3, 1, 1), (-5, 9, 7, 2, 1.1), (3, 9.5, 7.5, 2, 1.1), (10, 4, 3, 1, 1)], 18, slot="M_Ceramic", at=(0, side * 21, 49), basis=np.array([[1, 0, 0], [0, 0.86, side * -0.5], [0, side * 0.5, 0.86]]))
-        m.lathe([(56, 9), (60, 9.6), (63, 8.6), (63, 6)], "M_Rubber", 22, frame((0, 0, 1)), wear=0.2)
+            m.box((x0 * L + 5, side * r * 0.36 - 0.7, r * 1.05 * over), (x1 * L - 6, side * r * 0.36 + 0.7, r * 1.36 * over), slot, 0.5)
+        for h in (0.25, 0.8):
+            x = (x0 + (x1 - x0) * h) * L
+            a = np.linspace(0, 2 * np.pi, 25)
+            m.tube(np.stack([np.full(25, x), np.cos(a) * r * 1.07, np.sin(a) * r * 1.07], -1), 0.9, "M_Rubber", 6, caps=False, squash=0.6)
 
-    @model
-    def TrooperHead(m):
-        """A compact sealed helmet. One saffron band marks the brow. The origin is the neck joint."""
-        shell_loft(m, [(-13, 4, 5, 6, 1), (-9.5, 9, 10, 9, 1.1), (-2, 11.2, 12.6, 10, 1.1), (6, 10.4, 11.4, 10, 1.1), (11, 7.6, 7, 8.5, 1.1), (13.4, 3, 2.5, 4, 1)], 32, slot="M_Rubber", at=(1, 0, 14))
-        # A wide smoked plate wraps the face.
-        t, u = np.linspace(-0.62, 0.55, 14), np.linspace(-1.25, 1.25, 28)
-        T, U = np.meshgrid(t, u, indexing="ij")
-        g = np.stack([1.4 + 13.0 * np.cos(U) * np.cos(T * 0.9), 11.6 * np.sin(U) * np.cos(T * 0.55), 13 + 12.6 * np.sin(T)], -1)
-        m.sheet(g, "M_Visor", (0, 1, 0.5, 1), face=None, normals=unit(g - [-1, 0, 13]))
-        band = np.stack([1.2 + 13.3 * np.cos(u) * 0.92, 12.1 * np.sin(u) * 0.95, np.full(28, 20.8)], -1)
-        m.tube(band, 1.25, "M_Saffron", 8, squash=0.6)
-        for side in (-1, 1):
-            m.lathe([(-1, 0), (-1, 4.6), (1.4, 4.2), (2, 2.6), (2, 0)], "M_Ceramic", 18, frame((0, side, 0)), (-2, side * 11, 12), wear=0.4)
-        m.lathe([(-2, 0), (-2, 3.8), (2, 3.4), (3, 2), (3, 0)], "M_Steel", 16, frame((1, 0, -0.5)), (11.6, 0, 5.4), wear=0.4)
-        shell_loft(m, [(-12, 2, 1.5, 0.5, 1), (0, 4.4, 2.4, 0.5, 1), (11, 2, 1.4, 0.5, 1)], 14, slot="M_Ceramic", at=(-2.5, 0, 25.4), basis=rot(-6, 0, 0))
+    def thigh(m, look):
+        k = LOOKS[look]
+        bone(m, 44, 8.6 * k["limb"], k["plate"], 0.10, 0.82)
+        if look == "Fixer":
+            m.box((14, 7.5, -5), (28, 13, 6), "M_Saddle", 1.4)
+        if look == "Marine":
+            m.box((13, 8.6, -5), (27, 13, 5), "M_Glove", 1.2)
 
-    def bone(m, L, r, plate):
-        t = np.linspace(0, 1, 30)
-        rr = np.interp(t, [0, 0.1, 0.35, 0.85, 1], [r * 0.95, r * 1.08, r * 1.05, r * 0.78, r * 0.8]) + 0.10 * np.sin(t * L * 1.3)
-        m.tube(np.stack([t * L, t * 0, t * 0], -1), rr, "M_Weave", 18)
-        x0, x1 = plate
-        shell_loft(m, [(x0 * L, r * 0.5, 1.4, 0.4, 1), (x0 * L + 3, r * 0.98, r * 0.62, 0.5, 1.05), (x1 * L - 5, r * 0.82, r * 0.52, 0.5, 1.05), (x1 * L, r * 0.4, 1.2, 0.4, 1)], 18, slot="M_Ceramic", at=(0, 0, r * 0.62))
+    def shin(m, look):
+        k = LOOKS[look]
+        L, P = k["limb"], k["plate"]
+        bone(m, 46, 6.9 * L, P, 0.10, 0.80, 1.05)
+        # Knee cup, then a boot with a real sole and toe.
+        m.lathe([(-4, 0), (-4, 6.4 * L), (0, 7.8 * L), (4, 6.8 * L), (6, 3 * L), (6, 0)], P, 20, frame((0, 0, 1)), (0, 0, 3), wear=0.4)
+        m.lathe([(5.6, 0), (5.6, 2.6 * L), (7, 2.2 * L), (7, 0)], k["trim"], 14, frame((0, 0, 1)), (0, 0, 3), wear=0.4)
+        m.tube(np.stack([np.linspace(30, 45, 8), np.zeros(8), np.zeros(8)], -1), np.array([7.0, 7.4, 7.2, 7.0, 6.9, 7.0, 7.4, 7.2]) * L, "M_Rubber", 18)
+        shell_loft(m, [(-9, 4.6, 4, 1, 1), (-6, 6.6, 8, 1, 1.1), (4, 7.0, 8, 1, 1.1), (13, 6.6, 5, 1, 1.1), (18, 4.6, 2.6, 1, 1)], 24, slot=P if look == "Burner" else "M_Rubber", at=(49.4, 0, 1), basis=np.array([[0, 0, 1.0], [0, 1.0, 0], [-1.0, 0, 0]]) * L)
+        m.box((48.6, -6.8 * L, -9 * L), (51.6, 6.8 * L, 19 * L), "M_Rubber", 0.8)
 
-    @model
-    def TrooperThigh(m):
-        """44 cm along +X. +Z is the front of the leg."""
-        bone(m, 44, 8.2, (0.16, 0.80))
-
-    @model
-    def TrooperShin(m):
-        """46 cm along +X to the ankle, with the boot. +Z is the front."""
-        bone(m, 46, 6.4, (0.06, 0.78))
-        m.lathe([(-3, 0), (-3, 6.4), (0, 7.2), (4, 6.2), (5, 0)], "M_Ceramic", 16, frame((0, 0, 1)), (0, 0, 2.5), wear=0.4)
-        m.tube(np.stack([np.linspace(33, 47, 8), np.zeros(8), np.zeros(8)], -1), [6.4, 6.8, 6.6, 6.4, 6.3, 6.4, 6.8, 6.6], "M_Rubber", 16)
-        m.box((43, -5.2, -8), (50, 5.2, 17), "M_Rubber", 1.8)
-        m.box((49.4, -5.6, -8.6), (51.4, 5.6, 17.8), "M_Steel", 0.4)
-
-    @model
-    def TrooperArms(m):
+    def arms(m, look):
         """Both arms on a long tool. The origin is the tool's own, so any kit fits the hands. Shoulders sit behind and below."""
-        for side, shoulder, elbow, hand in ((1, (-34, 13, -3), (-20, 22, -24), (-5, 2, -7)), (-1, (-34, -27, -3), (-8, -24, -22), (21, -1.5, -4))):
-            p = curve([shoulder, np.add(shoulder, elbow) / 2 + [0, side * 2, -1], elbow, np.add(elbow, hand) / 2, hand], 34)
-            t = np.linspace(0, 1, 34)
-            m.tube(p, np.interp(t, [0, 0.3, 0.5, 0.7, 1], [6.4, 5.8, 5.2, 4.9, 3.6]) + 0.12 * np.sin(t * 60), "M_Weave", 16)
-            for a, b, r in ((0.10, 0.40, 6.2), (0.58, 0.90, 5.0)):
-                i, j = int(a * 33), int(b * 33)
+        k = LOOKS[look]
+        L, P, wide = k["limb"], k["plate"], (k["bulk"] - 1) * 14
+        for side, shoulder, elbow, hand in ((1, (-34, 14 + wide, -4), (-20, 25 + wide, -25), (-5, 2, -7)), (-1, (-34, -28 - wide, -4), (-8, -27 - wide * 0.6, -24), (21, -1.5, -4))):
+            p = curve([shoulder, np.add(shoulder, elbow) / 2 + [0, side * 2, -1], elbow, np.add(elbow, hand) / 2, hand], 38)
+            t = np.linspace(0, 1, 38)
+            m.tube(p, (np.interp(t, [0, 0.3, 0.5, 0.7, 1], [6.8, 6.4, 5.8, 5.4, 3.9]) + 0.14 * np.sin(t * 60)) * L, "M_Weave", 18)
+            for a, b, r in ((0.04, 0.42, 7.2 * L), (0.56, 0.90, 5.9 * L)):
+                i, j = int(a * 37), int(b * 37)
                 f = frame(p[j] - p[i], (0, side * 0.8, 0.6))
-                L = np.linalg.norm(p[j] - p[i])
-                shell_loft(m, [(0, r * 0.5, 1, 0.4, 1), (2.5, r * 0.95, r * 0.55, 0.4, 1), (L - 3, r * 0.8, r * 0.48, 0.4, 1), (L, r * 0.4, 1, 0.4, 1)], 16, slot="M_Ceramic", at=p[i] + f[2] * r * 0.62, basis=f)
+                plate(m, P, (p[i] + p[j]) / 2 + f[2] * r * 0.42, f, np.linalg.norm(p[j] - p[i]), r, r * 0.85)
+            m.lathe([(-3, 0), (-3, 4.2 * L), (0, 4.8 * L), (3, 3.6 * L), (3, 0)], P, 16, frame((0, side, -0.4)), elbow, wear=0.4)
             f = frame(unit(np.subtract(hand, elbow)), (0, 0, 1))
-            shell_loft(m, [(-4, 3, 2.6, 2.6, 1), (1, 4.6, 3.4, 3.4, 1.2), (6, 4.2, 3.0, 3.0, 1.2), (9, 2, 1.6, 1.6, 1)], 16, slot="M_Glove", at=hand, basis=f)
+            m.lathe([(-9, 4.4 * L), (-8, 5.8 * L), (-4, 5.6 * L), (-3, 4.2 * L)], k["trim"], 18, f, hand, wear=0.3)
+            shell_loft(m, [(-4, 3.4, 3, 3, 1), (1, 5.2, 4, 4, 1.2), (6, 4.8, 3.6, 3.6, 1.2), (9.5, 2.4, 2, 2, 1)], 18, slot="M_Glove", at=hand, basis=f)
+
+    for look in LOOKS:
+        for part, make in (("Torso", torso), ("Head", head), ("Arms", arms), ("Thigh", thigh), ("Shin", shin)):
+            def build(m, make=make, look=look):
+                make(m, look)
+            MESHES["SM_%s%s" % (look, part)] = build
 
     for far in ("Tine", "Kiln", "Spindle"):
         # The same tools, instanced in other hands. The held copies draw in first-person space, so these are separate assets.
