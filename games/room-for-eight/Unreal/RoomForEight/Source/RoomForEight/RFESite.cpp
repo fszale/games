@@ -30,8 +30,8 @@ void ARFEPatch::Setup(ARFESite* InSite, float HalfDepth, bool bSkirt)
 	Site = InSite;
 	Depth = HalfDepth;
 	bSloped = bSkirt;
-	HalfSize = bSkirt ? FVector(42, 50, 50) : FVector(24, 50, 50);
-	Looks.Add(RFEParts::Asset(this, RootComponent, TEXT("SM_Crack"), FVector(bSkirt ? 28.f : HalfDepth, 0, 0), FRotator(bSkirt ? 20.f : 0.f, 0, 0)));
+	HalfSize = bSkirt ? FVector(44, 50, 50) : FVector(34, 50, 50);
+	Looks.Add(RFEParts::Asset(this, RootComponent, TEXT("SM_Crack"), FVector(HalfDepth + (bSkirt ? 18.f : 15.f), 0, 0), FRotator(bSkirt ? 20.f : 0.f, 0, 0)));
 	Looks.Add(RFEParts::Asset(this, RootComponent, TEXT("SM_Crack"), FVector(-HalfDepth - (bSkirt ? 17.f : 0.f), 0, 0), FRotator(0, 180, 0)));
 	for (UStaticMeshComponent* Part : Looks)
 	{
@@ -71,7 +71,7 @@ FVector ARFEPatch::SparkPoint() const
 	const APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0);
 	const bool bOut = Pawn && GetActorTransform().InverseTransformPosition(Pawn->GetActorLocation()).X > 0.f;
 	const float T = GetWorld()->GetTimeSeconds();
-	return GetActorTransform().TransformPosition(FVector(bOut ? (bSloped ? 34.f : Depth + 4.f) : -Depth - (bSloped ? 21.f : 4.f), FMath::Sin(T * 2.3f) * 24.f, FMath::Cos(T * 1.7f) * 20.f));
+	return GetActorTransform().TransformPosition(FVector(bOut ? (bSloped ? 42.f : Depth + 19.f) : -Depth - (bSloped ? 21.f : 4.f), FMath::Sin(T * 2.3f) * 24.f, FMath::Cos(T * 1.7f) * 20.f));
 }
 
 float ARFEPatch::WeldAlpha() const { return Site->IsStanding() ? Site->GetStructure() / 100.f : Site->BuildAlpha(); }

@@ -12,7 +12,7 @@ Give each soldier a voice the player can recognize through a closed door. The id
 | --- | --- | --- |
 | Kite | A careful rig operator who remembers every debt | “Fen, you got me through that door. I fixed the bit you hit your head on.” |
 | Fen | A clipped rifle veteran who translates fear into procedure | “Kite, next time we carry you in feet first. Regulations have evolved.” |
-| Wick | A Kiln specialist who misses the coast | “You hauled me out of the wash. Closest I've come to a swim all year.” |
+| Wick | A Scorcher specialist who misses the coast | “You hauled me out of the wash. Closest I've come to a swim all year.” |
 
 Store the rescuer, patient, location and outcome against soldier identities for this mission. Trigger a short exchange only when both speakers are alive, in contact and out of immediate danger. Carry memories across kit changes and player handoffs. A fresh recruit gets a fresh history. Clear it on retry. Play a specific callback once and let an unanswered favor stay unanswered.
 

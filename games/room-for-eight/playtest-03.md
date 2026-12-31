@@ -1,8 +1,10 @@
 [Design index](README.md) / [The numbers today](balance.md) / [Controls](controls.md)
 
-# After the first siege · What the fourth iteration changes
+# After the first siege · What the fourth iteration changed
 
 The first full siege has been played. This page holds the decisions that came out of it and **overrides older pages where they differ**. Values marked *trial* are starting points to tune.
+
+**All of it is in the current build, except recorded voices.** The radio lines are written and appear as captions. [The numbers today](balance.md) lists every value.
 
 ## 1 · Names
 
@@ -41,9 +43,9 @@ All three get heavier armor than today. The role must be readable at 40 m from c
 This replaces service marks and towing in the [older artillery plan](artillery.md).
 
 1. Useful work with the Patcher fills a small **progress bar**: repairing a bunker, restoring a shield, raising a wreck, or healing a soldier. Work that restores nothing earns nothing. Only the player's own work counts.
-2. It takes a few minutes of dedicated play. *Trial:* about 90 seconds of useful work, and never before wave three.
+2. It takes a few minutes of dedicated play. *Trial:* 45 seconds of useful work, which takes a few minutes because there has to be something to fix, and never before wave three.
 3. An **airship** arrives with a loud cue and drops the cannon near a bunker, close enough to run to and back.
-4. It unfolds, plants itself and fires on its own. Each shot is huge to hear and see and tears a hole in a pack. *Trial:* one shot every 12 seconds, at most five enemies a shot. It must never clear a wave alone.
+4. It unfolds, plants itself and fires on its own. Each shot is huge to hear and see and tears a hole in a pack. *Trial:* one shot every 12 seconds, at most 45% of the enemies on the field and never more than eight a shot. It must never clear a wave alone.
 5. Enemies attack it. It needs the Patcher like a bunker does, and stops firing when it breaks. *Trial:* one cannon a siege.
 
 ## 6 · Voices, radio and training
@@ -56,11 +58,11 @@ This replaces service marks and towing in the [older artillery plan](artillery.m
 
 The [six concept pictures](field-guide.md) are the target. Soldiers, enemies and bunkers need the biggest step. Compare before and after from the same camera, and hold 60 frames a second at 1080p.
 
-## 8 · An extra bunker · proposed, not yet approved
+## 8 · An extra bunker · built as proposed, to be judged in play
 
 The player expected to build one, and no rule existed. Proposed:
 
-- **One field bunker a siege**, on one of three marked spots: in front of Reed, in front of Bell, or by the high road.
+- **One field bunker at a time**, on one of three marked spots: in front of Reed, in front of Bell, or by the high road.
 - **Available from the first break**, after wave one.
 - **Built with the Patcher** in 15 seconds of work on clear ground. No resources to collect.
 - **Smaller than the others:** 60 structure, room for four, no shield. It heals and supplies ammunition like the others.

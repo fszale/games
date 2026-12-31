@@ -41,12 +41,12 @@ Every wave must travel from a [physical origin](playtest-02.md) into the fight. 
 | --- | --- | --- |
 | 00:00–01:15 | **The Chorus feels out both sites.** Ten Skirls at Reed, eleven at Bell, six more at Reed, with four Weepers spitting acid behind them. | Peek from Reed or meet them outside. At 01:15 surviving the wave earns **one shield level**. |
 | 01:15–02:40 | **The Lethari alone.** Three Striders toward each bunker, a Skiff at each and an Anchor shelling Reed from far out. | Shoot when the plates open. Hold the high road for the [second award](campaign.md), paid at 02:40. |
-| 02:40–04:15 | **The full swarm.** 32 Skirls in three packs, three Borers, four Spitters, three Weepers and a Husher over each site. | Kill the Borers first, or keep a Spindle on the wall they chose. |
+| 02:40–04:15 | **The full swarm.** 32 Skirls in three packs, three Borers, four Spitters, three Weepers and a Husher over each site. | Kill the Borers first, or keep a Patcher on the wall they chose. |
 | 04:15–06:00 | **Both at once.** 54 Skirls in four packs, five Striders, two Borers, an Anchor, two Skiffs, three Weepers and a Husher. | Choose a fallback site or hold both for crossfire. |
 
 Counts are for Medium, tuned in simulation. Unattended, every siege is lost. A scripted player firing steadily from Reed's slit held Easy in 11 of 11 runs, Medium in 10 of 11 and Hard in 5 of 11. [See the full results](balance.md#how-it-was-tested). The two civilizations never fight each other. No playtest has checked the difficulty with a person yet.
 
-Scheduled attackers carry over. A Borer pulse hits the bunker shield first. The first pulse to damage structure also jams the door open. A Kiln sweep can clear the threshold while an operator resets the door. Killing every attacker is optional.
+Scheduled attackers carry over. A Borer pulse hits the bunker shield first. The first pulse to damage structure also jams the door open. A Scorcher sweep can clear the threshold while an operator resets the door. Killing every attacker is optional.
 
 ## Ejection and recovery
 

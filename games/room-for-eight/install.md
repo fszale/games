@@ -57,9 +57,9 @@ Look for `Result: Succeeded`. A clean copy from GitHub took about a minute and a
 & "$ue\Binaries\Win64\UnrealEditor.exe" $project -game -windowed -ResX=1920 -ResY=1080
 ```
 
-The first launch is slow because Unreal prepares the shaders. Later launches reuse them. Choose **Defend the crossing**, or try **Practice lane** first to learn the rifle without pressure.
+The first launch is slow because Unreal prepares the shaders. Later launches reuse them. Choose **Training** for ten short lessons, or go straight to **Defend the crossing**. The **Practice lane** lets you shoot without pressure.
 
-![The start screen with Defend the crossing, difficulty, practice lane and settings](screenshots/start-screen.jpg)
+![The start screen with Defend the crossing, difficulty, training, practice lane and settings](screenshots/start-screen.jpg)
 
 For full screen, replace `-windowed` with `-fullscreen` and set your own resolution. To open the project in the editor instead, run `& "$ue\Binaries\Win64\UnrealEditor.exe" $project`.
 

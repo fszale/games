@@ -683,6 +683,22 @@ def import_music():
     unreal.log("RFE_CONTENT music %d" % len(names))
 
 
+def import_voices():
+    """What Tools/make_voices.py recorded. The game finds each one by its name and shows only the caption for any that is missing."""
+    folder = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "GeneratedVoice")
+    names = sorted(f[:-4] for f in os.listdir(folder) if f.startswith("V_") and f.endswith(".wav")) if os.path.isdir(folder) else []
+    tasks = []
+    for name in names:
+        if ONLY and name not in ONLY:
+            continue
+        task = unreal.AssetImportTask()
+        task.filename, task.destination_path, task.destination_name = os.path.join(folder, name + ".wav"), "/Game/Audio/Voice", name
+        task.automated = task.replace_existing = task.save = True
+        tasks.append(task)
+    assets.import_asset_tasks(tasks)
+    unreal.log("RFE_CONTENT voices %d" % len(tasks))
+
+
 def make_map():
     path = "/Game/Maps/SingingCut"
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -700,7 +716,7 @@ def make_map():
 
 
 # RFE_PARTS=materials,meshes redoes only those. Meshes look up their materials, so do both after a material change.
-steps = dict(textures=import_textures, materials=materials, meshes=meshes, sounds=import_sounds, music=import_music, map=make_map)
+steps = dict(textures=import_textures, materials=materials, meshes=meshes, sounds=import_sounds, music=import_music, voices=import_voices, map=make_map)
 for step in os.environ.get("RFE_PARTS", ",".join(steps)).split(","):
     steps[step]()
 unreal.log("RFE_CONTENT done")

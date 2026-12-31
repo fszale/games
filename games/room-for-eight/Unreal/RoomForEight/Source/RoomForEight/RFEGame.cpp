@@ -976,7 +976,7 @@ void ARFEHUD::DrawHints(const ARFESoldier& Soldier, const ARFEGameMode& Game)
 	}
 	if (!Pick || Soldier.GetFocus()) { return; }
 	HintAge += Dt;
-	const float A = FMath::Clamp(HintAge * 3.f, 0.f, 1.f), W = Canvas->ClipX, Y = Canvas->ClipY * 0.80f;
+	const float A = FMath::Clamp(HintAge * 3.f, 0.f, 1.f), W = Canvas->ClipX, Y = Canvas->ClipY * 0.855f;
 	const float Half = (Pick->Say.Len() * 5.1f + 26.f) * S;
 	DrawRect(Shade.CopyWithNewOpacity(Shade.A * A), W * 0.5f - Half, Y - 9.f * S, Half * 2.f, 42.f * S);
 	DrawRect(RFEColor::Saffron().CopyWithNewOpacity(A), W * 0.5f - Half, Y - 9.f * S, 4.f * S, 42.f * S);

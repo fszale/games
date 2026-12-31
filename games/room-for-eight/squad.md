@@ -6,9 +6,9 @@
 
 ## Teach the job by doing it
 
-1. **Rifle lane.** Sprint between two mock ports. Use the **Tine** rifle to break a moving shell's exposed hinge, then cover a partner crossing the lane. Pass when the partner reaches the second port alive.
-2. **Heat lane.** Take the **Kiln** projector. Sweep a short fan of flame across a rush, then release the trigger and vent before the next pack. Pass by keeping both packs outside the chalk line. A training shutter catches mistakes and allows an instant retry.
-3. **Works lane.** Strap into the **Spindle** rig. Mark a foundation, watch a partner haul ribs into place and weld the last seam yourself. A simulated strike jams the door. Call for cover and get it moving again.
+1. **Rifle lane.** Sprint between two mock ports. Use the **Rattler** rifle to break a moving shell's exposed hinge, then cover a partner crossing the lane. Pass when the partner reaches the second port alive.
+2. **Heat lane.** Take the **Scorcher** projector. Sweep a short fan of flame across a rush, then release the trigger and vent before the next pack. Pass by keeping both packs outside the chalk line. A training shutter catches mistakes and allows an instant retry.
+3. **Works lane.** Strap into the **Patcher** rig. Mark a foundation, watch a partner haul ribs into place and weld the last seam yourself. A simulated strike jams the door. Call for cover and get it moving again.
 4. **Live drill.** Assign a rifle to the high port, swap into the nearby operator and bring a casualty through the door. The medic takes over. The drill ends when the squad can hold without another order.
 
 Completed lanes unlock their kits for the first deployment. Repeat any lane from the barracks. Returning players can skip completed drills.
@@ -17,17 +17,17 @@ Completed lanes unlock their kits for the first deployment. Repeat any lane from
 
 | Kit | Primary job | Alternate action | Cost of committing |
 | --- | --- | --- | --- |
-| Tine rifle | Accurate bursts at distant hinges and exposed bellies | Aim through a narrow aperture sight | A reload leaves a close pack room to climb |
-| Kiln flame specialist | Sweep a doorway or peel climbers off a wall | Vent heat early behind cover | Short reach and a visible heat plume give away the port |
-| Spindle construction rig | Hold a beam on a marked seam to build or repair | Brace a temporary plate across a crack | No weapon while working, slow strafe and a bright arc that attracts hunters |
+| Rattler rifle | Accurate bursts at distant hinges and exposed bellies | Aim through a narrow aperture sight | A reload leaves a close pack room to climb |
+| Scorcher flame specialist | Sweep a doorway or peel climbers off a wall | Vent heat early behind cover | Short reach and a visible heat plume give away the port |
+| Patcher construction rig | Hold a beam on a marked seam to build or repair | Brace a temporary plate across a crack | No weapon while working, slow strafe and a bright arc that attracts hunters |
 
 Carry one kit. Each site stocks spare kits of all three types. Hold Interact at the indoor wall rack for three seconds. During a valid exchange the soldier takes no damage and cannot fight. Return the old kit only on completion. Outside a working shelter, ammunition is finite. See [sortie and rack rules](playtest-02.md).
 
-At any wreck, an indestructible external tool locker lets any soldier switch to a Spindle in the same time, even if both bunkers and every operator are gone. This exposed locker grants no protection or ammunition. Each volunteer can take a rig. Progress on a job survives an interrupted swap. A teammate takeover instead changes whose eyes you look through, with that soldier's existing health, gear and position.
+At any wreck, an indestructible external tool locker lets any soldier switch to a Patcher in the same time, even if both bunkers and every operator are gone. This exposed locker grants no protection or ammunition. Each volunteer can take a rig. Progress on a job survives an interrupted swap. A teammate takeover instead changes whose eyes you look through, with that soldier's existing health, gear and position.
 
 ## Eight inside, the rest on the perimeter
 
-Start with four soldiers at each site, including the player at Reed, so there is room for reinforcements to matter. Mostly rifles, with a few Kilns and rigs. The clinic medic joins a later build. The medic counts toward eight and normally stays at the cot. If a medic takes a rig in an emergency, the clinic pauses casualty stabilization until a replacement takes over. Automatic healing for standing occupants continues while the bunker works. **Side walls.** When something claws at a wall that no slit covers, two soldiers step out by the hatch, clear it and come back in.
+Start with four soldiers at each site, including the player at Reed, so there is room for reinforcements to matter. Mostly rifles, with a few Scorchers and rigs. The clinic medic joins a later build. The medic counts toward eight and normally stays at the cot. If a medic takes a rig in an emergency, the clinic pauses casualty stabilization until a replacement takes over. Automatic healing for standing occupants continues while the bunker works. **Side walls.** When something claws at a wall that no slit covers, two soldiers step out by the hatch, clear it and come back in.
 
 Eight is the hard interior limit, including anyone downed inside. A soldier dragging a casualty can pass them through the hatch from outside. If full, one fit AI defender steps out first. Reserve the vacancy for the casualty and keep the next arrival outside. Never put a ninth soldier in the room.
 
@@ -39,7 +39,7 @@ Recruits walk from the rear barracks through the lift gate to the nearest bunker
 
 On a [recovery call](controls.md#call-for-help), reserve a vacancy or pair the arrival with one healthy outgoing soldier. A full bunker stays defended until the arrival reaches its entrance. The outgoing soldier steps across the threshold first, the patient enters and the outgoing soldier joins the player. A carrier can pass the patient through without occupying a place. Keep other arrivals out of the reserved slot.
 
-Choose among defenders the site can spare. Exclude the player, sole active medic, critical rescuer and last necessary covering shooter. Weigh enemy resistance and engagement range, terrain, gaps in the player's squad and the bunker’s remaining mix. For example, favor a rifle across the open fan or a Kiln at a tight bend against a heat-vulnerable rush. Prefer the incoming soldier's role only to break an otherwise equal choice. A named radio override takes priority among eligible defenders. Explain any refusal.
+Choose among defenders the site can spare. Exclude the player, sole active medic, critical rescuer and last necessary covering shooter. Weigh enemy resistance and engagement range, terrain, gaps in the player's squad and the bunker’s remaining mix. For example, favor a rifle across the open fan or a Scorcher at a tight bend against a heat-vulnerable rush. Prefer the incoming soldier's role only to break an otherwise equal choice. A named radio override takes priority among eligible defenders. Explain any refusal.
 
 Reserve each outgoing soldier once. If they fall, reassess before admitting the arrival. Release reservations on cancellation, collapse or rerouting. If the clinic fails or nobody can safely leave, try the next working shelter and announce the change. If none can accept, call for cover, wait in shelter outside the firing lane and retry when conditions change.
 

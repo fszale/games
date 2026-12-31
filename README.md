@@ -8,7 +8,7 @@ A collection of games that anyone will be able to play for free. Each game gets 
 
 **[Room for Eight](games/room-for-eight/README.md)** · First-person bunker defense · Playable from source on Windows
 
-The quartermaster swears the bunker sleeps eight. Nobody asked about elbows. Hold two bunkers for six minutes against two enemy civilizations, with a squad that arrives on foot and takes orders when you point at them.
+The quartermaster swears the bunker sleeps eight. Nobody asked about elbows. Hold two bunkers for six minutes against two enemy civilizations, with a squad that arrives on foot, takes orders by radio and never stops talking.
 
 | | |
 | --- | --- |

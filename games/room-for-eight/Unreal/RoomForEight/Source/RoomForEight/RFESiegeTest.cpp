@@ -544,7 +544,7 @@ void ARFESelfTest::AddSiegeShots()
 		PC()->SetViewTarget(Cam);
 		PC()->MyHUD->bShowHUD = false;
 	};
-	auto Own = [this, PC]() { ReleaseAll(); PC()->SetViewTarget(Me); PC()->MyHUD->bShowHUD = true; PC()->bShowHelp = false; };
+	auto Own = [this, PC]() { ReleaseAll(); Game->GetDrills()->End(); PC()->SetViewTarget(Me); PC()->MyHUD->bShowHUD = true; PC()->bShowHelp = false; };
 	// A line-up on open salt, one of each.
 	const FVector Row(2600, 0, 0);
 	Shot(TEXT("s01_chorus"), [this, Observer, Row]()
@@ -691,6 +691,7 @@ void ARFESelfTest::AddSiegeShots()
 	Shot(TEXT("d04_countdown"), [this, Own]() { Own(); Me->Kit->Equip(ERFEKit::Rattler); ARFESiege& G = *Game->GetSiege(); G.Begin(ERFEDifficulty::Medium); G.SetClock(66.f); Place(Map->Reed() + FVector(205, -90, 0), 0); Press(EKeys::V); }, 3.f);
 	// The same cameras before and after every change to the look.
 	Shot(TEXT("g01_bunker"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); for (int32 i = 0; i < 4; ++i) { G.Recruit(i == 3 ? ERFEKit::Scorcher : ERFEKit::Rattler)->Station(-1); } Observer(Map->Reed() + FVector(980, 760, 190), Map->Reed() + FVector(120, 20, 170), 62); }, 1.5f);
+	Shot(TEXT("g05_flank_crack"), [this, Own]() { Own(); ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); Me->Kit->Equip(ERFEKit::Patcher); Map->Site(-1)->Hit(30.f, Map->Reed() + FVector(110, -380, 105)); Place(Map->Reed() + FVector(110, -610, 0), 90); Look(90, -8); }, 1.f);
 	Shot(TEXT("g02_bunker_back"), [this, Observer]() { Observer(Map->Reed() + FVector(-1050, -620, 230), Map->Reed() + FVector(-100, 0, 170), 62); }, 0.6f);
 	Shot(TEXT("g03_pack"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); for (int32 i = 0; i < 16; ++i) { G.SpawnAt(i % 7 == 6 ? ERFEFoe::Weeper : ERFEFoe::Skirl, -1, Map->Reed() + FVector(1500 + (i % 4) * 330, -1750 + (i / 4) * 330 + (i % 3) * 70, 0)); } Observer(Map->Reed() + FVector(760, -1150, 140), Map->Reed() + FVector(2000, -1250, 100), 64); }, 1.4f);
 	Shot(TEXT("g04_lethari"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); const ERFEFoe Kinds[] = { ERFEFoe::Strider, ERFEFoe::Anchor, ERFEFoe::Strider }; for (int32 i = 0; i < 3; ++i) { G.SpawnAt(Kinds[i], -1, Map->Reed() + FVector(2100, -420 + i * 420, 0)); } Observer(Map->Reed() + FVector(1300, 60, 150), Map->Reed() + FVector(2100, 0, 170), 60); }, 1.0f);

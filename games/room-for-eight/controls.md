@@ -25,8 +25,8 @@ Every gameplay action gets its own editable row, including each movement directi
 | W, A, S, D | Forward, left, back, right |
 | Shift, Ctrl, Space, C, V | Sprint, crouch or slide while sprinting, jump, vault, peek |
 | Left button | Fire rifle, project flame or work with rig at the reticle |
-| Right button | Aim rifle, vent Kiln or brace a plate |
-| R | Reload a partial rifle magazine or cool the Kiln. An empty rifle reloads automatically when supplied. |
+| Right button | Aim rifle, vent Scorcher or brace a plate |
+| R | Reload a partial rifle magazine or cool the Scorcher. An empty rifle reloads automatically when supplied. |
 | E tap / hold | Interact or signal lift / drag casualty, staff a vacant clinic or exchange kit at a rack |
 | F hold | Take over a nearby teammate under the reticle |
 | Q | Ping a lane, foundation, cover point or spotted artillery target |
@@ -40,7 +40,9 @@ Radio navigation consumes its inputs while open. Confirming an order cannot fire
 
 ## In the current build
 
-Point at a soldier and press T. Their name appears with 1 Go to Reed, 2 Go to Bell, 3 Follow me and 4 Hold this spot. These five are rows on the Controls page like every other action. The taps, holds and rosters below come with the full radio.
+Point at a soldier and press T. Their name appears with 1 Go to Reed, 2 Go to Bell, 3 Follow me, 4 Hold this spot and, once one is built, 5 Outpost.
+
+Press Q for the radio. It lists groups first (everyone, all at Reed, all at Bell, all Patchers), then every soldier with kit, place and health. The mouse wheel moves through the list and the same five numbers give the order. The game keeps running, firing still works, and the list closes with Q or after nine quiet seconds. All of these are rows on the Controls page like every other action. The taps, holds and commands below are the older plan.
 
 A round radar in the top right covers 40 m and turns with the player. Red dots walk, red triangles fly, blue squares are teammates and white outlines are bunkers, which flash when attacked. A bunker out of range gets an arrow and a name on the rim.
 
@@ -61,7 +63,7 @@ A round radar in the top right covers 40 m and turns with the player. Red dots w
 
 ## Work at the wall
 
-Point a Spindle at a cracked seam to repair structure, at a wreck to [rebuild once clear](mission.md#ejection-and-recovery) or at the outside junction to restore shield charge. At the junction, use Interact to select **Repair shield** or **Install next level** and hold the rig's work action within reach. Show the site, cost and level before installing. A player or AI specialist must physically complete the [installation](campaign.md). Radio can bring a worker to the site. It cannot repair, install or spend an award remotely.
+Point a Patcher at a cracked seam to repair structure, at a wreck to [rebuild once clear](mission.md#ejection-and-recovery) or at the outside junction to restore shield charge. At the junction, use Interact to select **Repair shield** or **Install next level** and hold the rig's work action within reach. Show the site, cost and level before installing. A player or AI specialist must physically complete the [installation](campaign.md). Radio can bring a worker to the site. It cannot repair, install or spend an award remotely.
 
 ## On foot
 

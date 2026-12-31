@@ -4,7 +4,7 @@
 
 This page describes the current build. Every value comes from the game's code, most of it from [`RFETuning.h`](Unreal/RoomForEight/Source/RoomForEight/RFETuning.h). Wave contents and attack timings are in the siege and enemy code.
 
-**No person has playtested the difficulty yet.** It was tuned with the game's automated checks and with whole sieges played by a script. Expect these values to move once people play.
+**One person has played the first siege build. Nobody has played this one yet.** It was tuned with the game's automated checks and with whole sieges played by a script. Expect these values to move.
 
 - [What the numbers aim for](#what-the-numbers-aim-for)
 - [Difficulty](#difficulty)
@@ -12,6 +12,8 @@ This page describes the current build. Every value comes from the game's code, m
 - [Enemies](#enemies)
 - [Weapons](#weapons)
 - [Moving around](#moving-around)
+- [The siege cannon](#the-siege-cannon)
+- [The outpost](#the-outpost)
 - [Bunkers, shields and repair](#bunkers-shields-and-repair)
 - [Healing](#healing)
 - [The squad](#the-squad)
@@ -19,7 +21,7 @@ This page describes the current build. Every value comes from the game's code, m
 
 ## What the numbers aim for
 
-1. **You decide the siege.** The squad buys time and you win it. With nobody at the controls, all nine simulated sieges were lost.
+1. **You decide the siege.** The squad buys time and you win it. With nobody at the controls, all ten simulated sieges were lost, five of them with a cannon.
 2. **Leaving the bunker is a real choice.** Inside there is healing and endless ammunition. Outside there are better shots, faster repairs, both shields, and a pack that chases you.
 3. **Every hit can be seen coming.** Each attack has a warning before it. Each enemy has a weak point that rewards aim over volume.
 4. **Losing a bunker is a setback, not the end.** Everyone gets out alive, and the wreck can be raised again.
@@ -42,12 +44,14 @@ A script played whole six-minute sieges. It stands at Reed's slit, peeks, and fi
 
 | Simulated sieges | Easy | Medium | Hard |
 | --- | --- | --- | --- |
-| Scripted player at Reed: held | **11 of 11** | **10 of 11** | **5 of 11** |
-| Enemies broken by that player | 50 to 61 | 57 to 69 | 62 to 85 |
-| Nobody at the controls: held | 0 of 3 | 0 of 3 | 0 of 3 |
-| Nobody at the controls: time until lost | 2:32 to 3:52 | 2:02 to 5:05 | 1:44 to 3:43 |
+| Scripted player at Reed: held | **4 of 4** | **6 of 6** | **4 of 7** |
+| The same with a cannon from 2:42, never repaired | **3 of 3** | **6 of 6** | **5 of 5** |
+| Enemies broken by that player, no cannon | 51 to 60 | 59 to 67 | 63 to 74 |
+| Nobody at the controls: held | 0 of 2 | 0 of 7 | 0 of 1 |
 
-Easy forgives a player who only shoots. Medium usually does. Hard is close to a coin toss without repairs, shields or orders, and those are the tools meant to tip it. Every loss with the scripted player came at 6:00 with both bunkers down.
+Easy and Medium forgive a player who only shoots. Hard is close to a coin toss without repairs, shields or orders, and those are the tools meant to tip it. Every loss with the scripted player came at 6:00 with both bunkers down. With nobody at the controls, sieges ended between 2:07 and 5:28.
+
+The squad now throws grenades and Medium got a little easier for it. If it feels too easy in play, soldier grenades are the first thing to turn down.
 
 Two things to watch in playtests. Unattended sieges vary a lot and do not follow the difficulty setting closely, because losing early depends on which wall the first pack picks. And soldiers rarely die inside a bunker, so losses mostly come from structure rather than casualties.
 
@@ -77,7 +81,7 @@ Time from the last arrival of one wave to the first of the next. Enemies already
 | After wave three | 35 s | 35 s | 35 s |
 | Last arrival to 6:00 | 19 s | 21 s | 23 s |
 
-The first pause is long enough to swap to a Spindle, reach the yellow box and install the first shield: three seconds at the rack, four at the box, and the walk. After wave three there is time to raise a wreck, which takes 15 seconds alone.
+The first pause is long enough to swap to a Patcher, reach the yellow box and install the first shield: three seconds at the rack, four at the box, and the walk. After wave three there is time to raise a wreck, which takes 15 seconds alone.
 
 ## Enemies
 
@@ -85,7 +89,7 @@ The first pause is long enough to swap to a Spindle, reach the yellow box and in
 
 ### How tough they are
 
-Shots are Tine rounds, body against weak point.
+Shots are Rattler rounds, body against weak point.
 
 | Enemy | Health | Plates | Speed | Shots, body | Shots, weak point | Weak point |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -147,7 +151,7 @@ You have 100 health.
 
 ## Weapons
 
-| Tine rifle | |
+| Rattler rifle | |
 | --- | --- |
 | Damage | 24, or 72 on a Chorus weak point |
 | Rate of fire | About 10.5 rounds a second |
@@ -157,25 +161,68 @@ You have 100 health.
 
 A full load is 180 rounds, meant for **about a minute of careful fighting outside**. Holding the trigger empties it in 23 seconds. Short bursts at weak points stretch it, since a Skirl needs only two hits.
 
-| Kiln flamethrower | |
+| Scorcher flamethrower | |
 | --- | --- |
 | Damage | 130 a second, then 14 a second for 3 s after |
 | Reach | 7.5 m, in a cone 26° wide |
-| Overheats | After 4.5 s. Venting clears it in about 1.2 s if you do it early |
+| Overheats | After 4.5 s of steady fire |
+| Cools by itself | From 0.25 s after you let go. A one-second burst is clear in under a second |
+| Locked after an overheat | About 2 s, or 1 s with venting |
 | Fuel outside | 24 s |
 | Against Hushers | 170% |
 | Against Lethari | 60% |
 
 It breaks a Skirl in 0.7 seconds and hits everything in the cone. Short reach and heat are the price.
 
-| Spindle rig | |
+| Patcher rig | |
 | --- | --- |
 | Repair | 5 a second from inside, 10 from outside |
 | Seal a split corner | 10% a second |
 | Brace | 0.8 s to place, holds for 10 s |
+| Patch a soldier | 40 health a second, within 2.6 m |
+| Mend the cannon, the outpost | 12 and 8 a second |
 | While welding | Slowed to 1.3 m/s and unarmed |
 
+| Grenades | |
+| --- | --- |
+| Carried | 2 with the Rattler, 6 with the Scorcher |
+| Damage | 150 at the center, within 4.3 m |
+| Fuse | 1.7 s |
+| Refill in a working bunker | One every 12 s |
+| Thrown by a soldier | Half the damage, at most one every 14 s each |
+
 Swapping kits takes three seconds and hits do no harm during it, so changing roles in a crisis is safe. You still lose three seconds.
+
+## The siege cannon
+
+![The siege cannon beside Reed](screenshots/cannon.jpg)
+
+| | Value |
+| --- | --- |
+| Work needed | 45 s of useful Patcher work by you |
+| Earliest arrival | 2:40, the start of wave three |
+| Fires | Every 12 s at the thickest crowd on the ground |
+| Damage | 420, within 6.2 m |
+| Most enemies in one shell | 45% of those on the field, at least 3 and never more than 8 |
+| Wear | 5 of its 100 health each shot |
+
+It should make a dent and never clear a wave alone. In simulated sieges where nobody repaired it, it hit 12 to 23 enemies before it went silent. That is about one enemy in nine. Counting only useful seconds means the bar takes a few minutes of real play to fill, because there has to be damage to fix.
+
+## The outpost
+
+![Soldiers in the outpost](screenshots/outpost.jpg)
+
+These rules are a first proposal, made to be judged in play.
+
+| | Value |
+| --- | --- |
+| Build | 15 s with a Patcher, from the end of wave one |
+| Structure | 60, no shield |
+| Room | 4 |
+| Limit | One at a time, on one of three spots |
+| Build again after it falls | 60 s |
+
+At most four enemies go for the cannon or the outpost at once, and each does double its usual damage there. They are bait as well as help: every enemy at the outpost is one less at a bunker.
 
 ## Moving around
 
@@ -207,7 +254,7 @@ The slits work the same way. The sill hides you completely until you peek, and t
 | You lose when both are down for | 30 s in a row, or at 6:00 |
 
 - **Two awards for two bunkers** means a real choice: one strong bunker or two decent ones.
-- **Thirty seconds** is twice what one Spindle needs to raise a wreck, which leaves time to clear the ground first.
+- **Thirty seconds** is twice what one Patcher needs to raise a wreck, which leaves time to clear the ground first.
 - **Forty structure** makes a rebuilt bunker useful and fragile. It is in trouble again right away if nobody stays.
 - **Extra welders help less each time**, so three soldiers on one wall is rarely the best use of three soldiers.
 
@@ -237,6 +284,7 @@ From 25 health to full takes 14.9 seconds in all. A scratch costs almost nothing
 | Chance to hit | 62% within 6 m, falling to 20% at 60 m |
 | Firing | Bursts of 4 with a pause of 0.9 to 1.8 s |
 | Repair | 35% of your speed |
+| Warnings, answers and jokes | 158 lines. Nobody repeats one within two minutes |
 
 Up close a rifle soldier does roughly 14 damage a second. Your own rifle does about 165 with reloads, before counting weak points. Seven soldiers hold a wall for a while. You break the attack.
 
@@ -264,4 +312,4 @@ To see what a change does, play a whole siege by script. From `Unreal/RoomForEig
 Select-String -Path Saved\Logs\Siege.log -Pattern "RFETEST"
 ```
 
-`-RFEHard` takes 0 for Easy, 1 for Medium and 2 for Hard. Leave out `-RFEHelp` to see how the squad does alone. Results vary, so run it several times before trusting a change.
+`-RFEHard` takes 0 for Easy, 1 for Medium and 2 for Hard. Leave out `-RFEHelp` to see how the squad does alone. Add `-RFEGun` for a cannon at the start of wave three, or `-RFEPost` for an outpost after wave one. Results vary, so run it several times before trusting a change.

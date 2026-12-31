@@ -6,17 +6,17 @@ The target is **60 frames a second at 1080p in the worst moment of the siege**: 
 
 ## Measured frame times
 
-Core i9-13900HX, 32 GB of memory, GeForce RTX 4060 Laptop, development build. Each view ran for 45 seconds with up to 22 enemies and 22 people alive.
+Core i9-13900HX, 32 GB of memory, GeForce RTX 4060 Laptop, development build. Each view ran for 45 seconds with up to 22 enemies and 22 people alive. A working cannon, an outpost and grenades are part of the scene.
 
 | Last wave, seen from | 1080p average | 1080p 99th percentile | 1080p worst | 1440p average | 1440p 99th percentile | 1440p worst |
 | --- | --- | --- | --- | --- | --- | --- |
-| Reed's slit | 11.5 ms (87 fps) | 13.5 ms | 28.1 ms | 13.2 ms (76 fps) | 15.4 ms | 23.9 ms |
-| The high road | 8.8 ms (114 fps) | 10.5 ms | 27.8 ms | 9.9 ms (101 fps) | 11.6 ms | 30.1 ms |
-| Open ground by Bell | 9.6 ms (104 fps) | 11.5 ms | 29.9 ms | 10.9 ms (92 fps) | 12.8 ms | 43.6 ms |
+| Reed's slit | 9.1 ms (110 fps) | 14.4 ms | 34.8 ms | 10.4 ms (97 fps) | 15.9 ms | 77.2 ms |
+| The high road | 9.0 ms (111 fps) | 15.2 ms | 38.0 ms | 8.8 ms (114 fps) | 13.6 ms | 34.3 ms |
+| Open ground by Bell | 8.9 ms (113 fps) | 14.4 ms | 84.8 ms | 9.5 ms (105 fps) | 15.1 ms | 73.0 ms |
 
-Averages and 99th percentiles meet the target at both sizes. Single hitches of 24 to 44 milliseconds still happen and are next on the list. 1440p costs only a little more because Unreal draws fewer pixels than the window holds and rebuilds the rest.
+Averages and 99th percentiles meet the target at both sizes. Single hitches of 34 to 85 milliseconds still happen and are next on the list. 1440p costs only a little more because Unreal draws fewer pixels than the window holds and rebuilds the rest.
 
-The 99th percentile is the time that 99 of every 100 frames beat. The worst frame is the longest single hitch in 45 seconds. Results vary by a few percent between runs, and by more if other programs are busy. No other graphics card has been tested.
+The 99th percentile is the time that 99 of every 100 frames beat. The worst frame is the longest single hitch in 45 seconds. Results vary between runs, by about a tenth in our own repeats, and by more if other programs are busy. No other graphics card has been tested.
 
 ## Why it feels responsive
 
@@ -62,7 +62,7 @@ They are in [`Config/DefaultEngine.ini`](Unreal/RoomForEight/Config/DefaultEngin
 -ExecCmds="Scalability 1"
 ```
 
-On the test machine this took the heaviest view from 11.5 to 7.2 milliseconds a frame at 1080p. Shadows, reflections and distant detail get simpler.
+On the previous build this took the heaviest view from 11.5 to 7.2 milliseconds a frame at 1080p. Shadows, reflections and distant detail get simpler.
 
 ## Measure your own machine
 

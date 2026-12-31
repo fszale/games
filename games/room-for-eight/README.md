@@ -2,11 +2,11 @@
 
 # Room for Eight
 
-*Working title · First full siege, playable from source on Windows*
+*Working title · Full siege with a squad, playable from source on Windows*
 
 ![View from the high road, rifle firing at a pack of Skirls crossing the salt toward Reed bunker](screenshots/high-road.jpg)
 
-Hold two bunkers for six minutes. Eight kinds of enemy hunt you, and a squad runs in from the barracks and goes where you point.
+Hold two bunkers for six minutes. Eight kinds of enemy hunt you, a squad runs in from the barracks and goes where you send it, and if you keep repairing, an airship brings you a very big gun.
 
 **[Install it](install.md)** · **[Learn to play](how-to-play.md)** · **[See the numbers](balance.md)** · **[See how it stays smooth](performance.md)** · **[Work on the code](Unreal/RoomForEight/README.md)**
 
@@ -19,11 +19,15 @@ Hold two bunkers for six minutes. Eight kinds of enemy hunt you, and a squad run
 | ![Two armored Striders walking in](screenshots/lethari-attack.jpg) | ![Welding a cracked plate](screenshots/repair.jpg) |
 | Lethari armor opens just before it fires. | Repairs go twice as fast from the dangerous side. |
 | ![Three soldiers with rifle, flamethrower and welding rig](screenshots/squad.jpg) | ![Giving an order to a soldier](screenshots/orders.jpg) |
-| Rifle, flamethrower or welding rig. Swap at any rack. | Point at a soldier, then send them where you need them. |
+| Repair tool in white, rifle in slate, flamethrower in red. Swap at any rack. | Point at a soldier, then send them where you need them. |
+| ![A siege cannon on four legs beside Reed](screenshots/cannon.jpg) | ![Four soldiers holding a small outpost](screenshots/outpost.jpg) |
+| Repair and patch to earn a siege cannon. Then keep it alive. | Build one outpost on open ground. It heals and supplies four. |
+| ![The radio list with every soldier by name](screenshots/radio.jpg) | ![A training lesson on patching a hurt soldier](screenshots/training.jpg) |
+| Call anyone by name on the radio, or everyone at once. | Ten short lessons for new players. Skip any of them. |
 
-All of these are taken in the running game. The score changes with the fight: seven loops play in step and join or leave as enemies arrive.
+All of these are taken in the running game. The squad warns, jokes and complains over the radio, in captions for now. The score changes with the fight: seven loops play in step and join or leave as enemies arrive.
 
-**Coming next:** grenades, a siege cannon dropped by airship, spoken voices, training drills and a big step in graphics. [See the full list](playtest-03.md).
+**Coming next:** recorded voices for the 158 radio lines, and whatever the next playtest turns up. The two other planets come after that. [What changed in this build](playtest-03.md).
 
 ## The world
 
@@ -41,7 +45,7 @@ The design takes the broad tactical pleasures of garrisoning, crossfire and emer
 
 ## Read the plan
 
-**[What the next build changes](playtest-03.md)** comes first. It holds the decisions from playing the first siege. The other pages describe the whole intended game. Where they differ from the build, the [play guide](how-to-play.md) and [the numbers](balance.md) describe what is there today.
+**[What the current build changed](playtest-03.md)** comes first. It holds the decisions from playing the first siege. The other pages describe the whole intended game. Where they differ from the build, the [play guide](how-to-play.md) and [the numbers](balance.md) describe what is there today.
 
 | Topic | Question |
 | --- | --- |

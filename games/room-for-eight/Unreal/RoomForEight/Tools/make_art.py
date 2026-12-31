@@ -235,9 +235,12 @@ def Bunker(m):
             m.box((x - 3, s * 341, 222), (x + 3, s * 352, 236), S, 0.6)
         # Outside: ribbed armour and a painted warning.
         for x in (-280, -140, 0, 140, 280):
-            m.prism([(s * 380, -6), (s * 412, -6), (s * 410, 24), (s * 398, 206), (s * 380, 252)], x - 13, x + 13, P, 0, 2.5)
-            m.prism([(s * 408, 20), (s * 413, 20), (s * 401, 196), (s * 396, 196)], x - 7, x + 7, S, 0, 1)
-            for z in (12, 60, 120, 180):
+            # The two under the side slit stop at its sill, so nothing stands in the line of fire.
+            low = x in (0, 140)
+            top = [(s * 401, 160), (s * 380, 174)] if low else [(s * 398, 206), (s * 380, 252)]
+            m.prism([(s * 380, -6), (s * 412, -6), (s * 410, 24)] + top, x - 13, x + 13, P, 0, 2.5)
+            m.prism([(s * 408, 20), (s * 413, 20), (s * (404 if low else 401), 150 if low else 196), (s * (399 if low else 396), 150 if low else 196)], x - 7, x + 7, S, 0, 1)
+            for z in (12, 60, 120) if low else (12, 60, 120, 180):
                 bolt(m, (x - 10, s * (412 - z * 0.066), z), (0, s, 0.07), 1.7)
                 bolt(m, (x + 10, s * (412 - z * 0.066), z), (0, s, 0.07), 1.7)
         # Between the ribs hang ceramic plates, with a painted band above them.
