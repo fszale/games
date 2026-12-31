@@ -19,7 +19,9 @@ Completed lanes unlock their kits for the first deployment. Repeat any lane from
 | Kiln flame specialist | Sweep a doorway or peel climbers off a wall | Vent heat early behind cover | Short reach and a visible heat plume give away the port |
 | Spindle construction rig | Hold a beam on a marked seam to build or repair | Brace a temporary plate across a crack | No weapon while working, slow strafe and a bright arc that attracts hunters |
 
-Carry one kit. Each site stocks spare kits of all three types. At a powered rack inside either shelter, hold interact for three seconds to trade for a stocked kit. Taking damage interrupts the exchange and keeps the old kit. The old kit goes back on the rack when the swap completes. At any wreck, an indestructible external tool locker lets any soldier switch to a Spindle in the same time, even if both bunkers and every operator are gone. Each volunteer can take a rig. Progress on a job survives an interrupted swap. A teammate takeover instead changes whose eyes you look through, with that soldier's existing health, gear and position.
+Carry one kit. Each site stocks spare kits of all three types. Hold Interact at the indoor wall rack for three seconds. During a valid exchange the soldier takes no damage and cannot fight. Return the old kit only on completion. Outside a working shelter, ammunition is finite. See [sortie and rack rules](playtest-02.md).
+
+At any wreck, an indestructible external tool locker lets any soldier switch to a Spindle in the same time, even if both bunkers and every operator are gone. This exposed locker grants no protection or ammunition. Each volunteer can take a rig. Progress on a job survives an interrupted swap. A teammate takeover instead changes whose eyes you look through, with that soldier's existing health, gear and position.
 
 ## Eight inside, the rest on the perimeter
 

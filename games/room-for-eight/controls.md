@@ -21,10 +21,10 @@ Every gameplay action gets its own editable row, including each movement directi
 | --- | --- |
 | Mouse X and Y | Look horizontally and vertically |
 | W, A, S, D | Forward, left, back, right |
-| Shift, Ctrl, Space, V | Sprint, crouch or slide while sprinting, vault, peek |
+| Shift, Ctrl, Space, C, V | Sprint, crouch or slide while sprinting, jump, vault, peek |
 | Left button | Fire rifle, project flame or work with rig at the reticle |
 | Right button | Aim rifle, vent Kiln or brace a plate |
-| R | Reload or cool the equipped weapon |
+| R | Reload a partial rifle magazine or cool the Kiln. An empty rifle reloads automatically when supplied. |
 | E tap / hold | Interact or signal lift / drag casualty, staff a vacant clinic or exchange kit at a rack |
 | F hold | Take over a nearby teammate under the reticle |
 | Q | Ping a lane, foundation, cover point or spotted artillery target |
@@ -56,6 +56,8 @@ Radio navigation consumes its inputs while open. Confirming an order cannot fire
 Point a Spindle at a cracked seam to repair structure, at a wreck to [rebuild once clear](mission.md#ejection-and-recovery) or at the outside junction to restore shield charge. At the junction, use Interact to select **Repair shield** or **Install next level** and hold the rig's work action within reach. Show the site, cost and level before installing. A player or AI specialist must physically complete the [installation](campaign.md). Radio can bring a worker to the site. It cannot repair, install or spend an award remotely.
 
 ## On foot
+
+Jump from the ground even without an obstacle. Jump and Vault have separate remappable actions. See the [firing lane follow-up](playtest-02.md) for clearance, reload and protection rules.
 
 Accelerate quickly, keep the reticle steady while strafing and let a sprint flow into a low slide behind a sill. A short vault clears broken ribs. Aiming cancels sprint immediately. Narrow horizontal firing slits cut off the sky and the foot of the wall. Hold Peek (default V) to peek, raising your eyes and muzzle into the gap. Incoming shots can hit you directly, even behind a charged bunker shield. Duck back to reload. Outside, a low trench gives cover on the long route and a raised causeway offers a faster, exposed crossing.
 

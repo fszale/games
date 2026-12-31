@@ -31,6 +31,8 @@ Keep the specialist enemies in all three versions. Schedule arrivals within the 
 
 ## Escalation
 
+Every wave must travel from a [physical origin](playtest-02.md) into the fight. Time arrivals at the lane with travel included. Keep passing traffic in the sky distinguishable from airborne threats.
+
 | Mission clock | Attack | Squad choice |
 | --- | --- | --- |
 | 00:00–01:15 | Two groups of eight **Skirls** race up the fan on folding legs. A raised tail warns of a leap. | Peek from Reed or meet them outside. At 01:15 surviving the wave earns **one shield level**. Choose a site and send a rig. |

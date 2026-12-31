@@ -4,6 +4,8 @@
 
 *Working title · Design plan, with a first [firing lane graybox](Unreal/RoomForEight/README.md)*
 
+**[Next firing lane pass](playtest-02.md)** · Ammunition, jump, protected kit exchanges, enemy arrivals and the sky over Ossa Vale.
+
 [![Concept view through Reed's narrow firing slit toward a wave of coral sails](concepts/reed-slit.png)](visuals.md)
 
 **[Explore six gameplay concepts across three planets](field-guide.md)** · AI-generated visual targets and Unreal Engine 5 recreation notes.

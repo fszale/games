@@ -6,6 +6,8 @@ Room for Eight will use **Unreal Engine 5**. Use a stable release for the first 
 
 ## Build in phases
 
+Before adding squad systems, run the [second firing lane playtest](playtest-02.md) against the existing graybox. The tests there cover the new behavior. The full solo playable below remains the larger milestone.
+
 1. **First solo playable.** Build only the Singing Cut, with Reed and Bell, the Tine, Kiln and Spindle roles, and autonomous squadmates. Clinic duty is an assignment. Use simple geometry and placeholder cues. Include barracks travel, combat through slits and outside, bunker healing, radio exchanges, remapping, takeover, contested rebuilding, both shield choices and earned Longbell fire.
 2. **Prove the loop before expanding.** On that one map, demonstrate a firefight, a full-bunker radio swap, a rescue, an interrupted repair or rebuild, physical shield placement and a support-earned shot that credits the player after handoff. Repeat with AI acting independently. Resolve failures before adding maps, roles or expensive art. Then finish the barracks drill, debrief, representative art and original audio pass. Benchmark the heaviest rush and use the cost to decide scope.
 3. **Campaign trials.** Introduce one new planet at a time. Test AI pathfinding through floods, vertical sight lines, fallback routes and site upgrades. Compare one and two guns.
