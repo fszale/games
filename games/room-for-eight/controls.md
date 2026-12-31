@@ -2,6 +2,8 @@
 
 # Controls and squad radio
 
+> **Changed after the first siege.** Taking over a teammate, the clinic and the Longbell request are out. Grenades, a manual reload setting and hints are in. See [what changed](playtest-03.md).
+
 Play solo in first person. The [squad](squad.md) covers lanes, volunteers for repairs and evacuates casualties autonomously. Use the radio to change priorities while looking through your soldier's eyes. The [aerial illustration](field-guide.md#03-crossing) is an observer reference only. There is no overhead command camera.
 
 ## Customize controls

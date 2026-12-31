@@ -23,7 +23,7 @@ Hold two bunkers for six minutes. Eight kinds of enemy hunt you, and a squad run
 
 All of these are taken in the running game. The score changes with the fight: seven loops play in step and join or leave as enemies arrive.
 
-**Not in this build yet:** spoken voices, rescues and medics, taking over a teammate, artillery, and the other planets. The [design plan](#read-the-plan) describes where those are heading.
+**Coming next:** grenades, a siege cannon dropped by airship, spoken voices, training drills and a big step in graphics. [See the full list](playtest-03.md).
 
 ## The world
 
@@ -41,7 +41,7 @@ The design takes the broad tactical pleasures of garrisoning, crossfire and emer
 
 ## Read the plan
 
-These pages describe the whole intended game. Where they differ from the build, the [play guide](how-to-play.md) and [the numbers](balance.md) describe what is there today.
+**[What the next build changes](playtest-03.md)** comes first. It holds the decisions from playing the first siege. The other pages describe the whole intended game. Where they differ from the build, the [play guide](how-to-play.md) and [the numbers](balance.md) describe what is there today.
 
 | Topic | Question |
 | --- | --- |

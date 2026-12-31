@@ -2,6 +2,8 @@
 
 # From the barracks to the breach
 
+> **Changed after the first siege.** The kits are now the Rattler, Scorcher and Patcher, each with its own suit. The medic, the clinic, dragging casualties and switching bodies are out. The Patcher heals soldiers on the spot. See [what changed](playtest-03.md).
+
 ## Teach the job by doing it
 
 1. **Rifle lane.** Sprint between two mock ports. Use the **Tine** rifle to break a moving shell's exposed hinge, then cover a partner crossing the lane. Pass when the partner reaches the second port alive.

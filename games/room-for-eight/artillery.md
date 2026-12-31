@@ -2,6 +2,8 @@
 
 # “Your request for more elbow room has been approved.”
 
+> **Changed after the first siege.** The gun is now earned with useful Patcher work and dropped by an airship. It fires on its own and has to be defended and repaired. See [the siege cannon](playtest-03.md#5--the-siege-cannon). The service marks, towing and request key below no longer apply.
+
 The **[Longbell](field-guide.md#04-longbell)** is a stationary heavy gun with a split ceramic jacket around a single bore. A hauler parks it behind a bunker. Four folding outriggers plant broad spades and lift the transport wheels off the ground. Its first shot sends a ring of dust across the salt. The crew who put down their rifles to save the line should feel the difference.
 
 ## Earn it under fire

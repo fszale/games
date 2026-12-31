@@ -2,6 +2,8 @@
 
 # Voices on the line
 
+> **Changed after the first siege.** Generated voices come first, with recorded actors later. Rescue memories become thanks for being patched up. See [voices, radio and training](playtest-03.md#6--voices-radio-and-training).
+
 Give each soldier a voice the player can recognize through a closed door. The ideas below describe future writing, original music and sound design. The first playable can test timing with temporary cues.
 
 ## Who remembers the rescue
