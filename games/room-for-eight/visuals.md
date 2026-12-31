@@ -6,7 +6,7 @@
 
 When the last warm light in the distance goes out, you should know which bunker needs you.
 
-These three AI-generated gameplay mockups explore the first mission before a playable build exists. The camera angles, enemy density and HUD are visual proposals. The [mission plan](mission.md) defines the two playable sites and wave sizes. All images were generated from original text prompts with the built-in image generator. No third-party assets are included.
+These three AI-generated mockups are visual targets for the first mission, made before the playable build. [Pictures from the running game](README.md#in-the-game-now) show where it stands. The camera angles, enemy density and HUD are visual proposals. The [mission plan](mission.md) defines the two playable sites and wave sizes. All images were generated from original text prompts with the built-in image generator. No third-party assets are included.
 
 ## 01 · Room for one more
 

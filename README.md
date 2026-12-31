@@ -1,15 +1,22 @@
 # Games
 
-Welcome! This is the beginning of a collection of games that anyone will be able to play for free. Each game gets its own folder, starting with a plan you can read while the game takes shape.
+A collection of games that anyone will be able to play for free. Each game gets its own folder with the source, the design and everything you need to run it.
 
 ## First on the line
 
-**[Room for Eight](games/room-for-eight/README.md)** · First-person bunker defense · Design stage
+[![First-person view from the high road, rifle firing at a pack of coral-sailed creatures crossing the salt](games/room-for-eight/screenshots/high-road.jpg)](games/room-for-eight/README.md)
 
-The quartermaster swears the bunker sleeps eight. Nobody asked about elbows. You have a clean shot down the salt flats. Behind you, the door to the second bunker has stopped closing. Do you keep firing, run for a repair rig, or trust the squad to hold while you bring someone home?
+**[Room for Eight](games/room-for-eight/README.md)** · First-person bunker defense · Playable from source on Windows
 
-[Walk through the first mission](games/room-for-eight/mission.md) or [explore the full design](games/room-for-eight/README.md).
+The quartermaster swears the bunker sleeps eight. Nobody asked about elbows. Hold two bunkers for six minutes against two enemy civilizations, with a squad that arrives on foot and takes orders when you point at them.
+
+| | |
+| --- | --- |
+| **[Install it](games/room-for-eight/install.md)** | What you need, the commands to paste, and fixes for common problems |
+| **[Learn to play](games/room-for-eight/how-to-play.md)** | Controls, objectives, kits, and how to beat each enemy |
+| **[See the numbers](games/room-for-eight/balance.md)** | Every wave, weapon and enemy, and why each value is what it is |
+| **[See how it stays smooth](games/room-for-eight/performance.md)** | Frame times, graphics settings and how they are measured |
 
 ## Playing the games
 
-There are no playable builds yet. The goal for each release is a clear download link, supported systems, short installation instructions and a way to play locally. A shared web hub could eventually bring the collection together. Hosting and licensing are still open decisions.
+Room for Eight runs from source and needs Unreal Engine 5.9. There is no ready-made download yet. The goal for each release is a clear download link, supported systems, short installation instructions and a way to play locally. Hosting and licensing are still open decisions.

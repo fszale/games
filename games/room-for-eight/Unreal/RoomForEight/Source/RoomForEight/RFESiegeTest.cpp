@@ -552,7 +552,7 @@ void ARFESelfTest::AddSiegeShots()
 			G.BeginEmpty();
 			Place(Map->Bell() + FVector(-150, 0, 0), 180);
 			const bool bAir = Kind == ERFEFoe::Husher || Kind == ERFEFoe::Skiff;
-			const FVector At = bAir ? Map->Reed() + FVector(1500, 0, 850) : Kind == ERFEFoe::Skirl || Kind == ERFEFoe::Borer ? Map->Reed() + FVector(500, 60, 0) : Map->Reed() + FVector(Kind == ERFEFoe::Anchor ? 4300 : 1500, 60, 0);
+			const FVector At = bAir ? Map->Reed() + FVector(1500, 0, 850) : Kind == ERFEFoe::Skirl || Kind == ERFEFoe::Borer ? Map->Reed() + FVector(3200, 60, 0) : Map->Reed() + FVector(Kind == ERFEFoe::Anchor ? 4300 : 1500, 60, 0);
 			const ARFEFoe* F = G.SpawnAt(Kind, -1, At);
 			// Follows the enemy around by looking where it will roughly be.
 			Follow0 = F;
@@ -560,7 +560,7 @@ void ARFESelfTest::AddSiegeShots()
 			Observer(At + Boom, At + FVector(0, 0, High * 0.6f), 55);
 		}, Settle);
 	};
-	Close(ERFEFoe::Skirl, 3.4f, 330.f, 150.f);
+	Close(ERFEFoe::Skirl, 3.f, 330.f, 150.f);
 	Close(ERFEFoe::Weeper, 4.6f, 400.f, 160.f);
 	Close(ERFEFoe::Borer, 5.f, 440.f, 230.f);
 	Close(ERFEFoe::Husher, 5.f, 520.f, -60.f);
@@ -581,13 +581,21 @@ void ARFESelfTest::AddSiegeShots()
 	}, 11.f);
 	Shot(TEXT("s04_soldier"), [this, Observer]()
 	{
+		// One of each kit, out on the salt in front of Reed.
 		ARFESiege& G = *Game->GetSiege();
 		G.BeginEmpty();
-		ARFETrooper* M = G.Reinforce();
-		G.Reinforce();
-		(void)M;
-		Observer(FVector(-2050, 350, 170), FVector(-2300, 0, 120), 60);
-	}, 0.9f);
+		const ERFEKit Kits[] = { ERFEKit::Kiln, ERFEKit::Tine, ERFEKit::Spindle };
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const FVector At = Map->Reed() + FVector(800.f + 60.f * (i == 1), -130.f + 130.f * i, 0);
+			ARFETrooper* M = G.Recruit(Kits[i]);
+			M->Station(-1);
+			M->Eject(At);
+			M->SetActorRotation(FRotator(0, 14.f - 14.f * i, 0));
+			M->Give(ERFEOrder::Hold, At);
+		}
+		Observer(Map->Reed() + FVector(1210, 60, 150), Map->Reed() + FVector(820, 0, 108), 58);
+	}, 1.4f);
 	Shot(TEXT("s05_barracks"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); G.Reinforce(); G.Reinforce(); G.Reinforce(); Observer(FVector(-1250, 700, 300), FVector(-2700, 0, 170), 62); }, 1.6f);
 	Shot(TEXT("s06_view_slit"), [this, Own]()
 	{
@@ -645,6 +653,25 @@ void ARFESelfTest::AddSiegeShots()
 		Game->GetSiege()->SetClock(255.f);
 		Observer(Map->Reed() + FVector(1500, -1500, 520), Map->Reed() + FVector(200, 200, 100), 65);
 	}, 27.f);
+	// The last wave through the player's own eyes.
+	auto Fray = [this, Own](const TCHAR* Name, const FVector& At, float Yaw, float Pitch, float Clock, float Settle, bool bPeek)
+	{
+		Shot(Name, [this, Own, At, Yaw, Pitch, Clock, bPeek]()
+		{
+			Own();
+			ARFESiege& G = *Game->GetSiege();
+			G.Begin(ERFEDifficulty::Medium);
+			while (G.Alive() < 15 && G.Reinforce()) {}
+			G.SetClock(Clock);
+			Place(At, Yaw);
+			Look(Yaw, Pitch);
+			if (bPeek) { Press(EKeys::V); }
+			Press(EKeys::LeftMouseButton);
+		}, Settle);
+	};
+	Fray(TEXT("s15_slit_fight"), FVector(205, -2340, 0), -4, -4, 255.f, 15.f, true);
+	Fray(TEXT("s16_road_fight"), FVector(-180, -900, 240), -52, -12, 255.f, 18.f, false);
+	Fray(TEXT("s17_lethari_fight"), FVector(205, -2340, 0), 0, -1, 77.f, 14.f, true);
 	Shot(TEXT("s12_start"), [this, Own, PC]() { Own(); Game->StartPractice(); PC()->Open(ARFEPlayerController::EScreen::Start); }, 0.6f);
 	Shot(TEXT("s13_controls"), [PC]() { PC()->Open(ARFEPlayerController::EScreen::Pause); PC()->Open(ARFEPlayerController::EScreen::Controls); }, 0.6f);
 	Shot(TEXT("s14_end"), [this, PC]() { PC()->Open(ARFEPlayerController::EScreen::None); Game->StartSiege(); Game->GetSiege()->SetClock(359.7f); }, 1.2f);

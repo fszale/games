@@ -19,9 +19,9 @@ The current build starts with both bunkers already standing. Later, start with a
 
 ## Difficulty
 
-Choose before deployment. All quantities and timings are provisional. The six-minute lift, shield objectives, healing, reinforcement checks, footprint clearance and emergency clock stay the same across difficulties.
+Choose before deployment. All quantities and timings are provisional. The six-minute lift, shield objectives, healing, reinforcement checks, footprint clearance and emergency clock stay the same across difficulties. The pauses below are design targets. [The numbers](balance.md#room-to-breathe) list the pauses in the current build.
 
-| Setting | Skirls per scheduled pack | No new spawns at the end of each wave |
+| Setting | Skirls per scheduled pack | Target pause with no new spawns |
 | --- | --- | --- |
 | Easy | 75% of the listed count, rounded up | 20 seconds |
 | Medium | Listed count | 12 seconds |
@@ -44,7 +44,7 @@ Every wave must travel from a [physical origin](playtest-02.md) into the fight. 
 | 02:40–04:15 | **The full swarm.** 32 Skirls in three packs, three Borers, four Spitters, three Weepers and a Husher over each site. | Kill the Borers first, or keep a Spindle on the wall they chose. |
 | 04:15–06:00 | **Both at once.** 54 Skirls in four packs, five Striders, two Borers, an Anchor, two Skiffs, three Weepers and a Husher. | Choose a fallback site or hold both for crossfire. |
 
-Counts are for Medium, tuned in simulation. Unattended, Medium is lost after two to four minutes. A scripted player firing steadily from Reed's slit holds Easy, only just holds Medium and loses Hard at the last moment. The two civilizations never fight each other. No playtest has checked the difficulty with a person yet.
+Counts are for Medium, tuned in simulation. Unattended, every siege is lost. A scripted player firing steadily from Reed's slit held Easy in 11 of 11 runs, Medium in 10 of 11 and Hard in 5 of 11. [See the full results](balance.md#how-it-was-tested). The two civilizations never fight each other. No playtest has checked the difficulty with a person yet.
 
 Scheduled attackers carry over. A Borer pulse hits the bunker shield first. The first pulse to damage structure also jams the door open. A Kiln sweep can clear the threshold while an operator resets the door. Killing every attacker is optional.
 

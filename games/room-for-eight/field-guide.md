@@ -10,7 +10,7 @@ An elbow at the firing slit, a hand against a broken plate, a whole squad reduce
 | Veilwater · Hanging Ford | [05 Lethari](#05-lethari) |
 | Orra Coil · The Bent Ladder | [06 Husher](#06-husher) |
 
-All six PNGs are original AI-generated concept stills created with the built-in image generator. No third-party assets are included. **In frame** describes visible evidence. **UE5 trial** proposes scale, camera, motion, audio and test criteria for a future build. No clip, engine capture or performance measurement exists yet. The linked originals travel with this file. Use the Git commit permalink to freeze the entire set for a review.
+All six PNGs are original AI-generated concept stills created with the built-in image generator. No third-party assets are included. **In frame** describes visible evidence. **UE5 trial** proposes scale, camera, motion, audio and test criteria for a future build. These images are targets. The current build has its own [captures](README.md#in-the-game-now) and [frame rates](performance.md). The linked originals travel with this file. Use the Git commit permalink to freeze the entire set for a review.
 
 ## Common setup
 

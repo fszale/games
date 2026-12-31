@@ -2,7 +2,7 @@
 
 # What to prove before production
 
-Room for Eight will use **Unreal Engine 5**. Use a stable release for the first prototype. The [visual brief](visuals.md) sets the art direction. A [firing lane graybox](Unreal/RoomForEight/README.md) covers the first step. No production assets or release date exist yet.
+Room for Eight will use **Unreal Engine 5**. Use a stable release for the first prototype. The [visual brief](visuals.md) sets the art direction. The [current build](README.md#in-the-game-now) covers the firing lane and the first full siege. No production assets or release date exist yet.
 
 ## Build in phases
 

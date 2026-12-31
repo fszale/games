@@ -2,15 +2,30 @@
 
 # Room for Eight
 
-*Working title · Design plan, with a [playable six-minute siege](Unreal/RoomForEight/README.md)*
+*Working title · First full siege, playable from source on Windows*
 
-**[Play the first siege](Unreal/RoomForEight/README.md)** · Two bunkers to keep standing, eight kinds of enemy that hunt you, and a squad you can point at and send.
+![View from the high road, rifle firing at a pack of Skirls crossing the salt toward Reed bunker](screenshots/high-road.jpg)
 
-[![Concept view through Reed's narrow firing slit toward a wave of coral sails](concepts/reed-slit.png)](visuals.md)
+Hold two bunkers for six minutes. Eight kinds of enemy hunt you, and a squad runs in from the barracks and goes where you point.
 
-**[Explore six gameplay concepts across three planets](field-guide.md)** · AI-generated visual targets and Unreal Engine 5 recreation notes.
+**[Install it](install.md)** · **[Learn to play](how-to-play.md)** · **[See the numbers](balance.md)** · **[See how it stays smooth](performance.md)** · **[Work on the code](Unreal/RoomForEight/README.md)**
 
-[Longbell siege gun](field-guide.md#04-longbell) · [Lethari pilot](field-guide.md#05-lethari) · [Husher attack](field-guide.md#06-husher) · [Ossa Vale palette](visuals.md)
+## In the game now
+
+| | |
+| --- | --- |
+| ![Rifle resting on the sill as Skirls cross the salt](screenshots/slit.jpg) | ![Skirls clawing at the front of Reed](screenshots/bunker-under-attack.jpg) |
+| Peek over the sill to shoot. Whatever you can see can hit you. | Enemies pick a wall and start taking it apart. |
+| ![Two armored Striders walking in](screenshots/lethari-attack.jpg) | ![Welding a cracked plate](screenshots/repair.jpg) |
+| Lethari armor opens just before it fires. | Repairs go twice as fast from the dangerous side. |
+| ![Three soldiers with rifle, flamethrower and welding rig](screenshots/squad.jpg) | ![Giving an order to a soldier](screenshots/orders.jpg) |
+| Rifle, flamethrower or welding rig. Swap at any rack. | Point at a soldier, then send them where you need them. |
+
+All of these are taken in the running game. The score changes with the fight: seven loops play in step and join or leave as enemies arrive.
+
+**Not in this build yet:** spoken voices, rescues and medics, taking over a teammate, artillery, and the other planets. The [design plan](#read-the-plan) describes where those are heading.
+
+## The world
 
 The ground on Ossa Vale rings like a glass struck with a spoon. When the pitch rises, the colony bolts its shelters shut. You're one of the people left outside.
 
@@ -26,6 +41,8 @@ The design takes the broad tactical pleasures of garrisoning, crossfire and emer
 
 ## Read the plan
 
+These pages describe the whole intended game. Where they differ from the build, the [play guide](how-to-play.md) and [the numbers](balance.md) describe what is there today.
+
 | Topic | Question |
 | --- | --- |
 | [Barracks, roles and squad](squad.md) | Who takes your place when you pick up the rig? |
@@ -35,6 +52,7 @@ The design takes the broad tactical pleasures of garrisoning, crossfire and emer
 | [Planets and squad upgrades](campaign.md) | Which bunker gets the first shield? |
 | [Squad voices and adaptive sound](sound.md) | How does a teammate remember a rescue in the middle of a siege? |
 | [Production and playtests](production.md) | What has to feel good before the world gets expensive to build? |
+| [Six concept images](field-guide.md) and [palette](visuals.md) | What should each planet look like? These are AI-generated visual targets, not game captures |
 
 ## What is settled
 
