@@ -395,6 +395,10 @@ void ARFESelfTest::AddNight()
 			for (const ARFEFoe* F : G.GetFoes()) { By[static_cast<int32>(F->GetKind())] += F->IsActive(); }
 			UE_LOG(LogRFE, Display, TEXT("RFETEST NIGHT | %3.0f s, Reed %.0f, Bell %.0f, squad %d, lost %d, broken %d (%d mine), me %.0f, up: S%d W%d L%d B%d H%d | St%d A%d Sk%d"), G.GetClock(), Map->Site(-1)->GetStructure(), Map->Site(1)->GetStructure(), G.Alive(), G.Lost, G.Kills, G.MyKills, Me->GetHealth(), By[0], By[1], By[2], By[3], By[4], By[5], By[6], By[7]);
 		}
+		// As if somebody had earned them: the cannon at the start of wave three, the outpost after the first wave.
+		if (FParse::Param(FCommandLine::Get(), TEXT("RFEGun")) && G.GetClock() > 162.f && Mark.X == 0.f) { Mark.X = 1.f; G.CallCannon(); }
+		if (FParse::Param(FCommandLine::Get(), TEXT("RFEPost")) && G.GetClock() > 72.f && !G.GetOutpost() && Mark.Y == 0.f) { Mark.Y = 1.f; G.GetPlots()[0]->Raise(); }
+		if (G.GetCannon()) { C = G.GetCannon()->Reached; }
 		// Enemies that walk but get nowhere for 12 seconds, away from any wall.
 		LastAt.SetNum(G.GetFoes().Num());
 		Times.SetNumZeroed(G.GetFoes().Num());
@@ -402,7 +406,7 @@ void ARFESelfTest::AddNight()
 		{
 			const ARFEFoe* F = G.GetFoes()[i];
 			const FVector At = F->GetActorLocation();
-			const bool bBusy = !F->IsActive() || F->Flies() || F->GetKind() == ERFEFoe::Spitter || F->GetKind() == ERFEFoe::Anchor || F->GetPrey() || Map->WallAt(At, 900.f) != 0;
+			const bool bBusy = !F->IsActive() || F->Flies() || F->GetKind() == ERFEFoe::Spitter || F->GetKind() == ERFEFoe::Anchor || F->GetPrey() || F->GetRaid() || Map->WallAt(At, 900.f) != 0;
 			if (bBusy || FVector::Dist2D(At, LastAt[i]) > 160.f) { LastAt[i] = At; Times[i] = T; }
 			else if (T - Times[i] > 12.f) { ++Waypoint; Times[i] = T; UE_LOG(LogRFE, Display, TEXT("RFETEST STUCK | %s at %s"), ARFEFoe::Name(F->GetKind()), *At.ToCompactString()); }
 			if (F->IsActive() && !F->Flies() && Map->WallAt(At, -15.f) != 0 && Map->IsWorking(Map->WallAt(At, -15.f))) { Mark.Z += 1.f; }
@@ -421,8 +425,8 @@ void ARFESelfTest::AddNight()
 		}
 		if (G.IsOn()) { return EResult::Running; }
 		Cast<ARFEPlayerController>(GetWorld()->GetFirstPlayerController())->Open(ARFEPlayerController::EScreen::None);
-		return Expect(Waypoint == 0 && Mark.Z == 0.f, FString::Printf(TEXT("%s at %.0f s. Reed %.0f, Bell %.0f, %d broken (%d by the player), %d soldiers lost. %d stuck, %.0f frames of anyone inside a wall"),
-			G.GetState() == ARFESiege::EState::Won ? TEXT("held") : TEXT("lost"), G.GetClock(), Map->Site(-1)->GetStructure(), Map->Site(1)->GetStructure(), G.Kills, G.MyKills, G.Lost, Waypoint, Mark.Z));
+		return Expect(Waypoint == 0 && Mark.Z == 0.f, FString::Printf(TEXT("%s at %.0f s. Reed %.0f, Bell %.0f, %d broken (%d by the player), %d soldiers lost. %d stuck, %.0f frames of anyone inside a wall, %.0f broken or hurt by the cannon"),
+			G.GetState() == ARFESiege::EState::Won ? TEXT("held") : TEXT("lost"), G.GetClock(), Map->Site(-1)->GetStructure(), Map->Site(1)->GetStructure(), G.Kills, G.MyKills, G.Lost, Waypoint, Mark.Z, C));
 	}, 420.f);
 
 	Check(TEXT("Awards: one for the first wave, one for the high road"), [this](float T)
@@ -457,7 +461,7 @@ void ARFESelfTest::AddNight()
 		if (T < 0.3f) { return EResult::Running; }
 		const TArray<FString> Kept0 = P.Bindings;
 		PC->Open(EScreen::Start);
-		for (int32 i = 0; i < 3; ++i) { Tap(EKeys::Down); }
+		for (int32 i = 0; i < 4; ++i) { Tap(EKeys::Down); }
 		Tap(EKeys::Enter);
 		const bool bPage = PC->GetScreen() == EScreen::Controls;
 		PC->Row = ARFEPlayerController::FirstBinding + static_cast<int32>(ERFEAction::Order);
@@ -500,6 +504,10 @@ void ARFESelfTest::AddSiegeFrames()
 				G.Begin(ERFEDifficulty::Hard);
 				while (G.Alive() < 21 && G.Reinforce()) {}
 				G.SetClock(255.f);
+				// Everything the player can earn is up and working.
+				G.AllowOutpost();
+				G.GetPlots()[1]->Raise();
+				G.CallCannon();
 				Place(V.At, V.Yaw);
 				if (V.bPeek) { Press(EKeys::V); }
 				Times.Reset();
@@ -508,6 +516,8 @@ void ARFESelfTest::AddSiegeFrames()
 			// The view matters here, not who wins.
 			for (ARFESite* S : Map->Sites) { S->Recharge(100.f); for (ARFEPatch* P : S->GetPatches()) { S->WorkOn(*P, 100.f); } }
 			if (Me->GetHealth() < 60.f) { Place(V.At, V.Yaw); }
+			if (G.GetCannon()->IsTarget()) { G.GetCannon()->WeldFor(0.05f, true, 1.f); }
+			if (FMath::Fmod(T, 9.f) > 8.9f && Me->Kit->GetGrenades() > 0) { Press(EKeys::G); } else { Release(EKeys::G); }
 			Look(V.Yaw, V.Pitch);
 			if (FMath::Fmod(T, 2.f) < 1.f) { Press(EKeys::LeftMouseButton); } else { Release(EKeys::LeftMouseButton); }
 			const double Now = FPlatformTime::Seconds();

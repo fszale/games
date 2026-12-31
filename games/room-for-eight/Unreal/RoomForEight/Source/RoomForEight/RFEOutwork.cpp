@@ -266,7 +266,7 @@ void ARFECannon::Land()
 	int32 Up = 0;
 	for (const ARFEFoe* F : Siege->GetFoes()) { Up += F->IsActive(); }
 	// A big hole in the wave, never the whole wave.
-	const int32 Most = FMath::Max(3, FMath::CeilToInt32(Up * T.CannonShare));
+	const int32 Most = FMath::Clamp(FMath::CeilToInt32(Up * T.CannonShare), 3, T.CannonMost);
 	LastReached = ARFEGrenade::Burst(this, ShellAt + FVector(0, 0, 60), T.CannonRadius, T.CannonDamage, false, Most);
 	Reached += LastReached;
 	if (LastReached >= 4) { ARFEVoices::Cue(this, TEXT("CannonHit")); }

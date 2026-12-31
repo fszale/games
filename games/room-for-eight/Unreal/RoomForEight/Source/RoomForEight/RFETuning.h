@@ -102,6 +102,8 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Siege cannon") float CannonDamage = 420.f;
 	/** The most of a wave one shell may reach, whatever stands in its radius. Three at least. */
 	UPROPERTY(Config, EditAnywhere, Category = "Siege cannon") float CannonShare = 0.45f;
+	/** And never more than this many with one shell. */
+	UPROPERTY(Config, EditAnywhere, Category = "Siege cannon") int32 CannonMost = 8;
 	/** Health lost to each shot of its own, out of 100, and mended per second. */
 	UPROPERTY(Config, EditAnywhere, Category = "Siege cannon") float CannonWear = 5.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Siege cannon") float CannonRepair = 12.f;
