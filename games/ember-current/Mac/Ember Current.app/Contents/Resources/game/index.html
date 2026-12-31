@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Current</title><link rel="stylesheet" href="style.css"></head>
+<body><main class="cabinet">
+  <header class="mast"><div class="brand"><i class="emblem"></i>EMBER CURRENT</div>
+    <div id="modes" role="group" aria-label="Difficulty">
+      <button id="arcade" aria-pressed="true" title="Standard flight • 1">Arcade</button>
+      <button id="ace" aria-pressed="false" title="Faster enemy fire, tougher boss • 2">Ace</button>
+    </div>
+    <button id="sound" class="quiet" type="button" aria-pressed="false"><span class="audio-dot"></span><span id="sound-label">SOUND ON</span><kbd>M</kbd></button></header>
+  <div class="console">
+    <aside class="left">
+      <div class="telemetry">
+        <div class="readout"><span class="label">Score</span><strong id="score">000000</strong></div>
+        <div class="readout"><span class="label">Best</span><strong id="best">000000</strong></div>
+        <div class="readout"><span class="label">Chain</span><strong id="chain">0 ×1</strong><div class="track"><i id="combo"></i></div></div>
+      </div>
+      <div class="systems">
+        <div><span class="label">Hull</span><div id="hull" class="pips"><i></i><i></i><i></i></div></div>
+        <div><span class="label">Cannon</span><strong id="weapon">Single</strong></div>
+        <div><span class="label">Pulse bomb</span><strong id="pulse">× 2</strong></div>
+        <div><span class="label">Dash</span><strong id="charge">Ready</strong><div class="track"><i id="dash"></i></div></div>
+      </div>
+    </aside>
+    <section class="viewport" aria-label="Playfield">
+      <canvas id="field" width="360" height="448" role="img" aria-label="Scrolling canyon and arcade spacecraft"></canvas>
+      <div class="scan" aria-hidden="true"></div>
+      <div id="boss-meter" class="boss-meter" hidden><div>THE LOCKKEEPER</div><progress id="boss-health" max="1" value="1"></progress></div>
+      <div class="overlay launch" id="overlay">
+        <canvas width="360" height="448" id="vista" aria-hidden="true"></canvas>
+        <div class="title-card">
+          <div class="eyebrow" id="eyebrow">THE CINDER RUN</div>
+          <h1 id="headline"><span>EMBER</span><span>CURRENT</span></h1>
+          <p id="briefing">Follow the bluewater trench.<br>Break the siege at the floodgate.</p>
+          <button class="primary" id="action" type="button">LAUNCH SORTIE <span>↵</span></button>
+        </div>
+      </div>
+      <div id="notice" class="notice" aria-live="polite"></div>
+    </section>
+    <aside class="right">
+      <div class="mission"><span class="label">FLIGHT PATH</span><canvas width="140" height="66" id="terrain" aria-hidden="true"></canvas><strong id="sector">Bluewater<br>Trench</strong><div class="route"><span id="route-fill"></span></div><span id="distance">0% CLEARED</span></div>
+      <div class="controls">
+        <span class="label">CONTROLS</span>
+        <div><span>Steer</span><kbd>WASD</kbd><kbd>↑↓←→</kbd></div>
+        <div><span>Fire</span><kbd>SPACE</kbd><kbd>Z</kbd></div>
+        <div><span>Dash</span><kbd>SHIFT</kbd></div>
+        <div><span>Bomb</span><kbd>X</kbd></div>
+        <div><span>Pause</span><kbd>ESC</kbd><kbd>P</kbd></div>
+        <p>Move to steer<br>Hold click to fire<br>Right-click to dash</p>
+      </div>
+    </aside>
+  </div>
+  <p class="compact-controls">WASD / arrows · Space / Z fire · Shift dash · X bomb · P pause<br>Mouse or trackpad · hold click to fire</p>
+  <footer class="footer"><span><i></i><span id="status">AWAITING LAUNCH</span></span><span>THE CINDER RUN</span></footer>
+</main><script src="art.js"></script><script src="sound.js"></script><script src="game.js"></script><script src="instruments.js"></script></body></html>
