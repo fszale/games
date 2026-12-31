@@ -1,6 +1,7 @@
 #include "RFEFx.h"
 #include "RoomForEight.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/DecalComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -62,6 +63,8 @@ namespace RFEParts
 		Part->SetStaticMesh(ArtMesh(Name));
 		Part->SetupAttachment(Parent);
 		Part->SetRelativeTransform(FTransform(Rotation, Location, Scale));
+		// A mark on the ground must not slide over whoever walks through it.
+		Part->SetReceivesDecals(false);
 		Finish(Owner, Part, bSolid);
 		return Part;
 	}
@@ -101,6 +104,7 @@ namespace
 	constexpr int32 SpriteCount = 360;
 	constexpr int32 SolidCount = 150;
 	constexpr int32 LightCount = 6;
+	constexpr int32 MarkCount = 72;
 }
 
 ARFEFx::ARFEFx()
@@ -148,6 +152,19 @@ void ARFEFx::BeginPlay()
 		Light->SetVisibility(false);
 		Light->RegisterComponent();
 		Lights.Add(Light);
+	}
+	for (int32 i = 0; i < MarkCount; ++i)
+	{
+		UDecalComponent* Decal = NewObject<UDecalComponent>(this);
+		Decal->SetupAttachment(RootComponent);
+		Decal->SetMobility(EComponentMobility::Movable);
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(RFEParts::Skin(TEXT("M_Mark")), this);
+		Decal->SetDecalMaterial(Mid);
+		Decal->SetFadeScreenSize(0.004f);
+		Decal->SetVisibility(false);
+		Decal->RegisterComponent();
+		Marks.Add(Decal);
+		MarkMids.Add(Mid);
 	}
 	LightAge.Init(0.f, LightCount);
 	LightLife.Init(0.f, LightCount);
@@ -264,6 +281,29 @@ void ARFEFx::DrawCloud(FCloud& Cloud, UInstancedStaticMeshComponent* Out, const 
 	Cloud.Shown = Cloud.Live.Num();
 }
 
+void ARFEFx::Mark(const FVector& Location, const FVector& Normal, float Size, ERFEMark Kind, float Depth)
+{
+	if (Marks.IsEmpty()) { return; }
+	const int32 i = NextMark;
+	NextMark = (NextMark + 1) % MarkCount;
+	const FRotator Face = (-Normal).Rotation();
+	Marks[i]->DecalSize = FVector(Depth, Size, Size);
+	Marks[i]->SetWorldLocationAndRotation(Location, (Face.Quaternion() * FQuat(FVector::ForwardVector, FMath::FRand() * 2.f * PI)));
+	Marks[i]->SetSortOrder(NextMark);
+	Marks[i]->SetVisibility(true);
+	Marks[i]->MarkRenderStateDirty();
+	MarkMids[i]->SetScalarParameterValue(TEXT("Kind"), static_cast<float>(Kind));
+	MarkMids[i]->SetScalarParameterValue(TEXT("Born"), GetWorld()->GetTimeSeconds());
+	MarkMids[i]->SetScalarParameterValue(TEXT("Seed"), FMath::FRand());
+}
+
+void ARFEFx::Dust(const FVector& Location, const FVector& Velocity, float Size)
+{
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (!Camera || FVector::DistSquared(Camera->GetCameraLocation(), Location) > FMath::Square(4500.f)) { return; }
+	Smoke(Location, Velocity, Size * 0.3f, Size, FMath::FRandRange(0.7f, 1.3f), RFEColor::Salt() * 0.9f, 0.30f);
+}
+
 // Solid bits
 
 int32 ARFEFx::TakeSolid(UStaticMesh* Mesh, const FLinearColor& Color, float Glow)
@@ -326,7 +366,7 @@ void ARFEFx::Impact(const FVector& Location, const FVector& Normal, const FLinea
 		Chip(Location + Normal * 2.f, Dir * FMath::FRandRange(120.f, 400.f), FMath::FRandRange(1.5f, 5.f), FMath::FRandRange(0.4f, 0.9f), Color);
 	}
 	Smoke(Location + Normal * 6.f, Normal * 130.f, 12.f, 75.f, 0.7f, FMath::Lerp(Color, RFEColor::Salt(), 0.5f), 0.55f);
-	Spark(Location + Normal * 2.f, Normal * 200.f + FMath::VRand() * 200.f, 2.f, 0.16f, RFEColor::Amber(), 5.f);
+	for (int32 i = 0; i < 4; ++i) { Spark(Location + Normal * 2.f, (Normal + FMath::VRand() * 0.9f) * FMath::FRandRange(180.f, 520.f), FMath::FRandRange(0.7f, 1.6f), FMath::FRandRange(0.12f, 0.34f), RFEColor::Amber(), 7.f, 900.f); }
 }
 
 void ARFEFx::Flash(const FVector& Location, const FLinearColor& Color, float Intensity, float Life)

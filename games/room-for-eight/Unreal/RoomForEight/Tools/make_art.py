@@ -230,9 +230,20 @@ def Bunker(m):
         # Outside: ribbed armour and a painted warning.
         for x in np.arange(-280, 281, 70):
             m.prism([(s * 380, -6), (s * 396, -6), (s * 390, 200), (s * 380, 246)], x - 6, x + 6, S, 0, 1.5)
+        # Between the ribs hang ceramic plates, with a painted band above them.
         for x in np.arange(-280, 280, 70):
-            for z0, z1 in ((4, 84), (88, 170)):
-                panel(m, (x + 7, s * 380, z0), (x + 63, s * 380, z1), 1, s, thick=3)
+            shingles(m, (x + 35, s * 382, 2), (1, 0, 0), (0, -s * 0.045, 1), 56, 56, 166, 4, 29, lift=2.4, thick=2.6)
+        for k, x in enumerate((-262, -192, -122)):
+            for j in range(3):
+                m.prism([(x + 2 + j * 15, 186), (x + 10 + j * 15, 186), (x + 22 + j * 15, 240), (x + 14 + j * 15, 240)], *sorted((s * 380, s * 380.5)), "M_Saffron", 1, 0.05)
+
+    # Painted bars and pipework on the back wall.
+    for s in (-1, 1):
+        stripe(m, *((s * 300, s * 220) if s < 0 else (220, 300)), 130, 236, -303, -1, 24)
+        m.tube(np.array([[-311, s * 336, 0], [-311, s * 336, 120], [-311, s * 330, 200], [-318, s * 330, 262]]), 4.2, "M_Steel", 10)
+        m.tube(np.array([[-309, s * 322, 0], [-309, s * 322, 150], [-312, s * 318, 262]]), 2.2, "M_Copper", 8)
+        for z in (30, 105, 180):
+            m.box((-316, min(s * 316, s * 344), z), (-300, max(s * 316, s * 344), z + 5), S, 0.6)
 
     # South wall and hatch.
     for s in (-1, 1):
@@ -690,6 +701,16 @@ def Rubble(m):
         if abs(y - REED[1]) < 700 and x < 1500:
             continue
         drop(x, y, 4 + 13 * q.random() ** 3, "M_Rock" if q.random() < 0.45 else "M_SaltChunk")
+    # Dark basalt breaks through the crust in low shoals, thick in the middle and gone at the edge.
+    for _ in range(46):
+        cx, cy = q.uniform(500, 9000), q.uniform(-6800, 3000)
+        if np.hypot(cx - 200, abs(cy) - 2250) < 1100:
+            continue
+        turn, long = q.uniform(0, np.pi), q.uniform(150, 420)
+        for _ in range(int(long / 5)):
+            a, e = q.normal(0, 0.42), q.normal(0, 0.16)
+            x, y = cx + long * (a * np.cos(turn) - e * np.sin(turn)), cy + long * (a * np.sin(turn) + e * np.cos(turn))
+            drop(x, y, max(3.0, q.uniform(7, 23) * np.exp(-(a * a * 2.4 + e * e * 12))), "M_Rock")
     for _ in range(130):
         # Pressure plates of salt, heaved up at an angle.
         x, y = q.uniform(700, 9000), q.uniform(-6500, -3000) if q.random() < 0.6 else q.uniform(-1200, 200)
@@ -698,28 +719,73 @@ def Rubble(m):
         m.prism([(-w, -s * 0.5), (w * 0.7, -s * 0.6), (w, s * 0.2), (w * 0.1, s * 0.7), (-w * 0.9, s * 0.3)], -4, 4, "M_SaltChunk", 2, 1.4, m=rot(q.uniform(8, 26), q.uniform(0, 360), q.uniform(-10, 10)), at=np.array([x, y, 2.0]))
 
 
+def erode(Z, cell, drops=9000, rounds=26, steps=60, seed=1):
+    """Rain. Drops run downhill, cut where they are fast and settle where they slow, which leaves branching ridges."""
+    q = np.random.default_rng(seed)
+    z = (Z / cell).ravel().copy()
+    n0, n1 = Z.shape
+    for _ in range(rounds):
+        x, y = q.uniform(1, n0 - 3, drops), q.uniform(1, n1 - 3, drops)
+        vx, vy, speed, water, load = np.zeros(drops), np.zeros(drops), np.ones(drops), np.ones(drops), np.zeros(drops)
+        for _ in range(steps):
+            i, j = x.astype(int), y.astype(int)
+            u, v, k = x - i, y - j, i * n1 + j
+            a, b, c, d = z[k], z[k + 1], z[k + n1], z[k + n1 + 1]
+            gx, gy = (c - a) * (1 - v) + (d - b) * v, (b - a) * (1 - u) + (d - c) * u
+            old = (a * (1 - v) + b * v) * (1 - u) + (c * (1 - v) + d * v) * u
+            vx, vy = vx * 0.12 - gx * 0.88, vy * 0.12 - gy * 0.88
+            size = np.maximum(np.hypot(vx, vy), 1e-6)
+            vx, vy = vx / size, vy / size
+            x, y = np.clip(x + vx, 1, n0 - 3), np.clip(y + vy, 1, n1 - 3)
+            i2, j2 = x.astype(int), y.astype(int)
+            u2, v2, k2 = x - i2, y - j2, i2 * n1 + j2
+            new = (z[k2] * (1 - v2) + z[k2 + 1] * v2) * (1 - u2) + (z[k2 + n1] * (1 - v2) + z[k2 + n1 + 1] * v2) * u2
+            fall = new - old
+            room = np.maximum(-fall, 0.01) * speed * water * 5
+            settle = np.where(fall > 0, np.minimum(fall, load), np.where(load > room, (load - room) * 0.25, -np.minimum((room - load) * 0.22, np.maximum(-fall, 0))))
+            load = load - settle
+            change = np.zeros(z.size)
+            for kk, w in ((k, (1 - u) * (1 - v)), (k + 1, (1 - u) * v), (k + n1, u * (1 - v)), (k + n1 + 1, u * v)):
+                change += np.bincount(kk, settle * w * 0.5, z.size)
+            # Many drops meet in a gully. Together they may move no more than a sliver at a time.
+            z += np.clip(change, -0.035, 0.035)
+            speed = np.sqrt(np.clip(speed ** 2 - fall * 3, 0.01, 9))
+            water *= 0.975
+    return z.reshape(Z.shape) * cell
+
+
 @model
 def Peaks(m):
-    x, y = np.arange(26000, 76001, 240.0), np.arange(-52000, 52001, 240.0)
+    step = 190.0
+    x, y = np.arange(26000, 72001, step), np.arange(-52000, 52001, step)
     X, Y = np.meshgrid(x, y, indexing="ij")
     p = np.stack([X, Y, np.zeros_like(X)], -1)
-    edge = smooth(X, 27000, 36000) * (1 - smooth(X, 62000, 75000)) * (1 - smooth(np.abs(Y), 38000, 51000))
-    crag, big = fbm(p / 3800, 6, 60, ridged=True), fbm(p / 13000, 4, 61)
-    Z = edge * (big ** 2 * 6500 + crag ** 2 * 3600 * big) - 260
-    # The split needle. Two horns lean apart over one straight cut.
-    c = np.array([40000, 1500])
-    skew = (crag - 0.5) * 900
-    d = np.hypot((X - c[0]) * 0.9, (Y - c[1]) * 0.62) + skew
-    Z += 3600 * np.exp(-np.maximum(d, 0) / 5200) * (0.62 + 0.62 * crag)
-    for cy, h, w in ((c[1] - 1250, 6600, 1500), (c[1] + 1150, 5700, 1350)):
-        r = np.hypot((X - c[0]) * 0.55, Y - cy) + skew * 0.35
-        a = np.arctan2((X - c[0]) * 0.55, Y - cy)
-        gully = fbm(np.stack([np.cos(a) * 3.2, np.sin(a) * 3.2, r / 1500 + cy], -1), 4, 66, ridged=True)
-        r = r * (0.60 + 0.42 * crag + 0.55 * gully) + 260 * (fbm(p / 900, 4, 62 + int(cy) % 5, ridged=True) - 0.5)
-        Z += h * np.clip(1 - np.maximum(r, 0) / w, 0, 1) ** 1.05
-    cut = np.exp(-(((Y - c[1] - (X - c[0]) * 0.04) / 330) ** 4)) * (np.abs(X - c[0]) < 4500)
-    Z -= cut * np.maximum(0, Z - 4300) * 0.93
-    m.sheet(np.stack([X, Y, Z], -1), "M_Peaks", np.stack([np.zeros_like(Z), np.clip(0.4 + crag, 0, 1), big, np.ones_like(Z)], -1), face=(0, 0, 1))
+    edge = smooth(X, 26500, 38000) * (1 - smooth(X, 60000, 71500)) * (1 - smooth(np.abs(Y), 38000, 51000))
+    bend = np.stack([fbm(p / 9000 + 3, 3, 63), fbm(p / 9000 + 9, 3, 64), np.zeros_like(X)], -1) - 0.5
+    crag, big = fbm(p / 5200 + bend * 1.3, 6, 60, ridged=True), fbm(p / 14000 + bend * 0.6, 4, 61)
+    Z = edge * (400 + big ** 1.6 * 4200 * (0.30 + 1.15 * crag ** 1.5))
+    # One mountain on a wide foot, split from the summit down by a single straight cut.
+    c = np.array([41500, 1500])
+    # Ribs run out from the summit and fork on the way down.
+    turn = np.arctan2(Y - c[1], (X - c[0]) * 0.92)
+    d0 = np.hypot((X - c[0]) * 0.92, Y - c[1])
+    rib = fbm(np.stack([np.cos(turn) * 2.6 + bend[..., 0], np.sin(turn) * 2.6 + bend[..., 1], d0 / 16000], -1), 5, 68, ridged=True)
+    skew = (crag - 0.45) * 3800 + bend[..., 0] * 4500 - (rib - 0.5) * 7000
+    d = np.hypot((X - c[0]) * 0.92, Y - c[1])
+    foot = np.clip(1 - np.maximum(d + skew * np.clip(d / 5000, 0, 1), 0) / 15000, 0, 1)
+    Z += edge * (4200 * foot ** 1.6 + 7200 * foot ** 4.2) * (0.86 + 0.28 * rib)
+    Z = erode(Z, step)
+    line = Y - c[1] - (X - c[0]) * 0.05 + (fbm(p / 1500, 3, 67) - 0.5) * 260
+    wide = 130 + 0.085 * np.maximum(0, Z - 3600)
+    cut = np.exp(-(np.abs(line) / wide) ** 2.4) * (np.abs(X - c[0]) < 5200)
+    # Each half ends in a blade that leans away from the cut.
+    blade = np.exp(-np.abs(np.abs(line) - 620) / 420) * np.exp(-((X - c[0]) / 1300) ** 2)
+    Z += blade * np.where(line < 0, 1700, 900) * (0.55 + 0.6 * crag)
+    Z -= cut * np.maximum(0, Z - 3900) * 0.94
+    Z -= 260
+    dx, dy = np.gradient(Z, step)
+    hollow = np.clip(0.62 - (np.gradient(dx, axis=0) + np.gradient(dy, axis=1)) * 1.3, 0.25, 1)
+    m.sheet(np.stack([X, Y, Z], -1), "M_Peaks", np.stack([np.zeros_like(Z), hollow, big, np.ones_like(Z)], -1), face=(0, 0, 1))
 
 
 @model
@@ -1266,6 +1332,10 @@ def SpindleArms(m):
 art_siege.register(model, globals())
 
 
+OUTDOORS = {"Bunker", "Causeway", "Trench", "Cover", "Barracks", "Wreck", "Locker", "Sandbags"}
+OUTDOORS |= {"SM_" + n for n in OUTDOORS}
+
+
 def build(names):
     OUT.mkdir(parents=True, exist_ok=True)
     total = 0
@@ -1274,6 +1344,8 @@ def build(names):
         R = np.random.default_rng(abs(sum(map(ord, name))))
         m = Mesh()
         MESHES[name](m)
+        if name in OUTDOORS:
+            m.slots = [s + "Wall" if s in ("M_Petrol", "M_Steel", "M_Ceramic") else s for s in m.slots]
         count = m.save(OUT / (name + ".rfemesh"))
         total += count
         print(f"{name:16} {count:8} triangles  {', '.join(m.slots)}", flush=True)

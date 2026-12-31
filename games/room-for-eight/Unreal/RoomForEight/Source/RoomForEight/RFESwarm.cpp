@@ -78,6 +78,7 @@ void ARFEShot::Land(const FHitResult& Hit, AActor* Person)
 		if (Fx)
 		{
 			Fx->Flash(At + FVector(0, 0, 60), RFEColor::Jade(), 90000.f, 0.35f);
+			Fx->Mark(At, Hit.ImpactNormal, 230.f, ERFEMark::Blast, 90.f);
 			for (int32 i = 0; i < 14; ++i)
 			{
 				const FVector D = (Hit.ImpactNormal + FMath::VRand()).GetSafeNormal();
@@ -94,6 +95,7 @@ void ARFEShot::Land(const FHitResult& Hit, AActor* Person)
 		{
 			for (int32 i = 0; i < 12; ++i) { Fx->Spark(At, (Hit.ImpactNormal + FMath::VRand()).GetSafeNormal() * FMath::FRandRange(120.f, 420.f), 2.2f, FMath::FRandRange(0.3f, 0.7f), RFEColor::Acid(), 3.f, 900.f); }
 			Fx->Smoke(At, FVector(0, 0, 90), 40.f, 170.f, 1.1f, FLinearColor(0.45f, 0.5f, 0.25f), 0.35f);
+			if (!Person) { Fx->Mark(At, Hit.ImpactNormal, Kind == ERFEShot::Lob ? 120.f : 62.f, ERFEMark::Acid, 30.f); }
 		}
 		// Only level ground outside the bunkers holds a pool.
 		if (Side == 0) { Siege->Pool(Person ? Person->GetActorLocation() - FVector(0, 0, 60) : At); }
@@ -105,6 +107,7 @@ void ARFEShot::Land(const FHitResult& Hit, AActor* Person)
 		if (Fx)
 		{
 			Fx->Impact(At, Hit.ImpactNormal, C, 4);
+			if (!Person) { Fx->Mark(At, Hit.ImpactNormal, 16.f, ERFEMark::Shot); }
 			if (Kind == ERFEShot::Bolt) { Fx->Flash(At + Hit.ImpactNormal * 20.f, C, 6000.f, 0.12f); }
 		}
 	}

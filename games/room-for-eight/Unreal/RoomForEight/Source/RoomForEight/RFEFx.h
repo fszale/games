@@ -11,6 +11,7 @@ class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class USoundBase;
 class UPointLightComponent;
+class UDecalComponent;
 
 /** Ossa Vale palette from visuals.md, converted from sRGB. */
 namespace RFEColor
@@ -30,6 +31,9 @@ namespace RFEColor
 	inline FLinearColor Violet() { return Hex(TEXT("8A6CF0")); }
 	inline FLinearColor Suit() { return Hex(TEXT("2A2628")); }
 }
+
+/** Marks that stay on walls and ground. */
+enum class ERFEMark : uint8 { Shot, Blast, Acid, Ichor };
 
 enum class ERFEShape : uint8 { Cube, Sphere, Cylinder, Cone };
 
@@ -75,6 +79,11 @@ public:
 	void Impact(const FVector& Location, const FVector& Normal, const FLinearColor& Color, int32 Count = 5);
 	void Flash(const FVector& Location, const FLinearColor& Color, float Intensity, float Life);
 
+	/** Leaves a mark on whatever stands still within Depth of here. The oldest one makes room. */
+	void Mark(const FVector& Location, const FVector& Normal, float Size, ERFEMark Kind, float Depth = 12.f);
+	/** Salt kicked up by feet. Skipped far from the eye. */
+	void Dust(const FVector& Location, const FVector& Velocity, float Size);
+
 	static USoundBase* Sound(const TCHAR* Name);
 	static void Play(const UObject* Context, const TCHAR* Name, const FVector& Location, float Volume = 1.f, float Pitch = 1.f);
 	static void Play2D(const UObject* Context, const TCHAR* Name, float Volume = 1.f, float Pitch = 1.f);
@@ -109,6 +118,9 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UPointLightComponent>> Lights;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> ChipMesh;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> CaseMesh;
+	UPROPERTY(Transient) TArray<TObjectPtr<UDecalComponent>> Marks;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> MarkMids;
+	int32 NextMark = 0;
 	TArray<FSolid> Solids;
 	TArray<float> LightAge, LightLife, LightPeak;
 	int32 Next = 0, NextLight = 0;

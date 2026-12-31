@@ -57,6 +57,8 @@ public:
 	/** Drawing back for an attack anyone can see coming. */
 	virtual bool IsWinding() const { return false; }
 	float Radius = 62.f;
+	/** Ground speed over the last frame. */
+	float GetPace() const { return Moved; }
 	/** Attacks landed, for the checks. */
 	int32 Strikes = 0;
 	int32 Slot = INDEX_NONE;

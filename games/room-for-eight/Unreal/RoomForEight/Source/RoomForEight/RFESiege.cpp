@@ -284,6 +284,20 @@ void ARFESiege::Tick(float DeltaSeconds)
 		const int32 Node = Ways.NodeAt(Me->Feet());
 		if (FieldAge > 0.34f && Node != FieldNode && Node != INDEX_NONE && !Me->IsAirborne()) { FieldAge = 0.f; FieldNode = Node; Ways.Solve({ Node }, PlayerField, 85.f); }
 	}
+	// Running feet throw up salt, theirs and ours.
+	if (ARFEFx* Fx = ARFEFx::Get(this))
+	{
+		for (const ARFEFoe* F : Foes)
+		{
+			if (!F->IsActive() || F->Flies() || F->GetPace() < 150.f || FMath::FRand() > DeltaSeconds * 7.f) { continue; }
+			Fx->Dust(F->GetActorLocation() + FMath::VRand() * FVector(70, 70, 0), F->GetActorForwardVector() * F->GetPace() * 0.25f + FVector(0, 0, 45), 130.f);
+		}
+		for (const ARFETrooper* Man : Squad)
+		{
+			if (!Man->IsAlive() || Man->GetVelocity().SizeSquared2D() < FMath::Square(250.f) || Man->Feet().Z > 40.f || FMath::FRand() > DeltaSeconds * 5.f) { continue; }
+			Fx->Dust(Man->Feet(), Man->GetVelocity() * 0.2f + FVector(0, 0, 30), 70.f);
+		}
+	}
 	SelectedFor = FMath::Max(0.f, SelectedFor - DeltaSeconds);
 	if (SelectedFor <= 0.f || (Selected && !Selected->IsAlive())) { Selected = nullptr; }
 	MarkerFor = FMath::Max(0.f, MarkerFor - DeltaSeconds);

@@ -142,6 +142,9 @@ float ARFETarget::ApplyHit(float Damage, bool bHinge)
 		if (ARFEFx* Fx = ARFEFx::Get(this))
 		{
 			Fx->Impact(Center(), FVector::UpVector, RFEColor::Coral(), 9);
+			for (int32 i = 0; i < 16; ++i) { Fx->Spark(Center() + FMath::VRand() * 25.f, FMath::VRand() * FMath::FRandRange(120.f, 420.f) + FVector(0, 0, 220), FMath::FRandRange(1.6f, 3.6f), FMath::FRandRange(0.5f, 0.9f), FLinearColor(0.75f, 0.07f, 0.06f), 1.3f, 900.f); }
+			for (int32 i = 0; i < 4; ++i) { Fx->Dust(FVector(Center().X, Center().Y, GetActorLocation().Z), FMath::VRand() * FVector(260, 260, 40), 200.f); }
+			Fx->Mark(Center(), FVector::UpVector, FMath::FRandRange(80.f, 125.f), ERFEMark::Ichor, 170.f);
 			for (int32 i = 0; i < 8; ++i) { Fx->Chip(Center(), FMath::VRand() * 260.f + FVector(0, 0, 260), FMath::FRandRange(4.f, 11.f), 1.2f, RFEColor::Basalt()); }
 		}
 		OnBroken();

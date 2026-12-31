@@ -260,26 +260,33 @@ ARFESingingCut::ARFESingingCut()
 	Sun->SetMobility(EComponentMobility::Movable);
 	// Low behind the split peak and to its right, so sails and salt are lit from behind and shadows reach for the bunkers.
 	Sun->SetRelativeRotation(FRotator(-17.f, 212.f, 0.f));
-	Sun->SetIntensity(6.5f);
-	Sun->SetLightColor(FLinearColor(1.f, 0.90f, 0.78f));
+	Sun->SetIntensity(7.5f);
+	Sun->SetLightColor(FLinearColor(1.f, 0.84f, 0.66f));
 	Sun->SetLightSourceAngle(1.6f);
 	Sun->SetVolumetricScatteringIntensity(1.6f);
 	Sun->SetDynamicShadowDistanceMovableLight(16000.f);
+	Sun->bEnableLightShaftBloom = true;
+	Sun->BloomScale = 0.10f;
+	Sun->BloomThreshold = 0.6f;
+	Sun->BloomTint = FColor(255, 214, 168);
+	Sun->ContactShadowLength = 0.03f;
 
 	SkyFill = CreateDefaultSubobject<USkyLightComponent>(TEXT("SkyFill"));
 	SkyFill->SetupAttachment(RootComponent);
 	SkyFill->SetMobility(EComponentMobility::Movable);
 	SkyFill->bRealTimeCapture = true;
-	SkyFill->SetIntensity(2.2f);
+	SkyFill->SetIntensity(2.1f);
 	SkyFill->SetLowerHemisphereColor(FLinearColor(0.16f, 0.19f, 0.24f));
 
 	Haze = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Haze"));
 	Haze->SetupAttachment(RootComponent);
 	Haze->SetFogDensity(0.010f);
+	// The dome carries its own haze. Fog on top of it would wash the painted clouds out.
+	Haze->SetFogCutoffDistance(150000.f);
 	Haze->SetFogHeightFalloff(0.10f);
-	Haze->SetFogInscatteringColor(FLinearColor(0.20f, 0.26f, 0.35f));
-	Haze->SetDirectionalInscatteringColor(FLinearColor(0.34f, 0.26f, 0.18f));
-	Haze->SetDirectionalInscatteringExponent(7.f);
+	Haze->SetFogInscatteringColor(FLinearColor(0.165f, 0.235f, 0.345f));
+	Haze->SetDirectionalInscatteringColor(FLinearColor(0.20f, 0.145f, 0.09f));
+	Haze->SetDirectionalInscatteringExponent(12.f);
 	Haze->SetDirectionalInscatteringStartDistance(2500.f);
 	Haze->SetVolumetricFog(true);
 	Haze->SetVolumetricFogDistance(5000.f);
@@ -293,19 +300,23 @@ ARFESingingCut::ARFESingingCut()
 	P.bOverride_MotionBlurAmount = true;
 	P.MotionBlurAmount = 0.f;
 	P.bOverride_BloomIntensity = true;
-	P.BloomIntensity = 0.6f;
+	P.BloomIntensity = 0.85f;
 	P.bOverride_VignetteIntensity = true;
 	P.VignetteIntensity = 0.42f;
 	// Cool shadows against warm lamps, a little more contrast, no letterbox tricks.
 	P.bOverride_ColorContrast = true;
-	P.ColorContrast = FVector4(1.f, 1.f, 1.f, 1.08f);
+	P.ColorContrast = FVector4(1.f, 1.f, 1.f, 1.12f);
+	P.bOverride_ColorSaturation = true;
+	P.ColorSaturation = FVector4(1.f, 1.f, 1.f, 0.98f);
+	P.bOverride_ColorGainHighlights = true;
+	P.ColorGainHighlights = FVector4(1.05f, 1.f, 0.93f, 1.f);
 	P.bOverride_ColorGainShadows = true;
-	P.ColorGainShadows = FVector4(0.93f, 0.99f, 1.1f, 1.f);
+	P.ColorGainShadows = FVector4(0.88f, 0.98f, 1.16f, 1.f);
 	// A narrow exposure range keeps the salt readable from inside a dark bunker.
 	P.bOverride_AutoExposureMinBrightness = true;
 	P.bOverride_AutoExposureMaxBrightness = true;
 	P.bOverride_AutoExposureBias = true;
-	P.AutoExposureBias = 0.35f;
+	P.AutoExposureBias = 0.2f;
 	P.AutoExposureMinBrightness = 0.35f;
 	P.AutoExposureMaxBrightness = 1.6f;
 	P.bOverride_AutoExposureSpeedUp = true;
@@ -323,6 +334,7 @@ void ARFESingingCut::OnConstruction(const FTransform& Transform)
 UStaticMeshComponent* ARFESingingCut::Look(const TCHAR* Name, const FVector& At, const FRotator& Turn, bool bSolid)
 {
 	UStaticMeshComponent* Part = RFEParts::Asset(this, RootComponent, Name, At, Turn, FVector::OneVector, bSolid);
+	Part->SetReceivesDecals(true);
 	Built.Add(Part);
 	return Part;
 }
@@ -353,7 +365,7 @@ void ARFESingingCut::Lamp(const FVector& At, float Intensity, float Radius, bool
 	Light->SetMobility(EComponentMobility::Movable);
 	Light->SetIntensity(Intensity);
 	// Tungsten, a little paler than the painted amber so steel and shell keep their own colours.
-	Light->SetLightColor(Tint == RFEColor::Amber() ? FLinearColor(1.f, 0.62f, 0.32f) : Tint);
+	Light->SetLightColor(Tint == RFEColor::Amber() ? FLinearColor(1.f, 0.60f, 0.33f) : Tint);
 	Light->SetSourceRadius(7.f);
 	Light->SetSoftSourceRadius(20.f);
 	// The other bunker and the far end of the trench are never lit for nobody.
@@ -528,6 +540,12 @@ void ARFESingingCut::BuildBunker(const FVector& C, const TCHAR* Label)
 	Lamp(C + FVector(170, 110, 222), 4200, 800, true);
 	Lamp(C + FVector(-120, 0, 222), 6500, 900);
 	Lamp(C + FVector(-335, 0, 238), 5200, 900, true);
+	// Outside, one lamp under each eave, so the shelter is a warm place in a cold field.
+	for (const float Side : { -1.f, 1.f })
+	{
+		Lamp(C + FVector(352, Side * 385, 236), 9000, 820);
+		Lamp(C + FVector(-150, Side * 418, 236), 7000, 700);
+	}
 	// Soft fill with no fitting, standing in for light bounced off the pale sill and floor.
 	const FLinearColor Fill(0.86f, 0.70f, 0.55f);
 	Lamp(C + FVector(60, 0, 120), 5200, 800, false, Fill);

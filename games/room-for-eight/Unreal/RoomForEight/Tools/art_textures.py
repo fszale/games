@@ -72,16 +72,22 @@ def scratches(n, count, length, seed, tilt=0.35):
 
 def surfaces(out):
     n = 2048
-    # Salt pan: raised polygon seams, a smaller broken net inside, blown grain.
-    e1, v1 = cells(n, 25, 0.055, 1)
-    e2, v2 = cells(n, 400, 0.03, 2)
-    grain, broad = tile_noise(n, 60, 700, 0.7, seed=3), tile_noise(n, 1, 14, 1.6, seed=4)
-    seam = np.exp(-(e1 / 0.0055) ** 1.3) * (0.45 + 0.8 * tile_noise(n, 6, 60, 1.0, seed=5))
-    net = np.exp(-(e2 / 0.0022) ** 1.2) * step(tile_noise(n, 2, 12, 1.2, seed=6), 0.45, 0.62)
-    lip = np.exp(-(e1 / 0.03) ** 2) * 0.22
-    h = 0.24 + 0.55 * seam + lip + 0.16 * net + 0.2 * (grain - 0.5) + 0.2 * (broad - 0.5) + 0.05 * v1
+    # Salt pan: heaved plates with a crumbled lip, a broken net inside them, wind ripples lying in the low places.
+    e1, v1 = cells(n, 25, 0.06, 1)
+    e2, v2 = cells(n, 324, 0.035, 2)
+    e3, _ = cells(n, 2500, 0.02, 7)
+    broad, mid = tile_noise(n, 1, 14, 1.6, seed=4), tile_noise(n, 6, 60, 1.2, seed=5)
+    grain = tile_noise(n, 200, 900, 0.3, seed=3)
+    crumb = np.exp(-(e3 / 0.0022) ** 1.4) * step(mid, 0.50, 0.66)
+    seam = np.exp(-(e1 / 0.0036) ** 1.5) * (0.35 + 0.9 * mid)
+    lip = np.exp(-(e1 / 0.020) ** 1.6) * (0.5 + 0.9 * v1)
+    net = np.exp(-(e2 / 0.0018) ** 1.3) * step(tile_noise(n, 2, 12, 1.2, seed=6), 0.47, 0.60)
+    y, x = np.mgrid[0:n, 0:n] / n
+    ripple = 0.5 + 0.5 * np.sin(2 * np.pi * (38 * y + 6 * x + 5.5 * (tile_noise(n, 1, 8, 1.5, seed=8) - 0.5)))
+    blown = step(broad, 0.52, 0.66) * (1 - np.clip(lip * 1.6, 0, 1))
+    h = 0.30 + 0.34 * lip + 0.20 * seam - 0.22 * net - 0.10 * crumb + 0.26 * (broad - 0.5) + 0.05 * v1 + 0.035 * ripple * blown + 0.030 * (grain - 0.5)
     damp = step(broad, 0.56, 0.72) * (1 - np.clip(seam * 2, 0, 1))
-    save_surface(out, "Salt", h, 0.86 - 0.5 * damp + 0.12 * (grain - 0.5), np.clip(0.5 + 0.9 * (broad - 0.5) + 0.25 * (v1 - 0.5) - 0.5 * seam - 0.2 * net, 0, 1), 0.016)
+    save_surface(out, "Salt", h, 0.86 - 0.5 * damp + 0.12 * (grain - 0.5), np.clip(0.5 + 0.9 * (broad - 0.5) + 0.35 * (v1 - 0.5) - 0.35 * lip + 0.45 * net + 0.2 * crumb, 0, 1), 0.016)
 
     # Basalt: long vertical flutes, conchoidal chips and hairline cracks.
     flute = tile_noise(n, 3, 200, 1.1, (1, 6), 11)
@@ -186,25 +192,40 @@ def sky(out, w=8192, h=2048):
     sun = np.array([np.cos(se) * np.cos(sa), np.cos(se) * np.sin(sa), np.sin(se)])
     near = np.clip(d @ sun, -1, 1)
     up = np.clip(d[..., 2], 0, 1)
-    top, mid, low = np.array([0.022, 0.040, 0.082]), np.array([0.075, 0.120, 0.200]), np.array([0.25, 0.30, 0.37])
+    top, mid, low = np.array([0.016, 0.036, 0.085]), np.array([0.060, 0.125, 0.235]), np.array([0.30, 0.38, 0.47])
     t = up[..., None] ** 0.55
     base = np.where(t < 0.45, low + (mid - low) * (t / 0.45), mid + (top - mid) * ((t - 0.45) / 0.55))
-    warm = np.array([1.0, 0.72, 0.46])
-    glow = np.exp((near - 1) * 9)[..., None] * 0.42 + np.exp((near - 1) * 90)[..., None] * 0.9
+    warm = np.array([1.0, 0.74, 0.46])
+    glow = np.exp((near - 1) * 14)[..., None] * 0.50 + np.exp((near - 1) * 160)[..., None] * 1.6
     base = base + warm * glow * (0.35 + 0.65 * np.exp(-up * 3))[..., None]
 
-    # Clouds sit on a flat layer, so they stretch into bars near the horizon.
+    # A broken deck on a flat layer, painted once from above, then lit by walking through it toward the sun.
+    m, half = 5632, 6.4
+    ax = np.linspace(-half, half, m, dtype=np.float32)
+    gx, gy = np.meshgrid(ax, ax, indexing="ij")
+    q = np.stack([gx * 1.05, gy * 0.72, np.zeros_like(gx)], -1)
+    w1, w2 = fbm(q * 0.8 + 5, 3, 91), fbm(q * 0.8 + 25, 3, 92)
+    q = q + np.stack([w1 - 0.5, w2 - 0.5, np.zeros_like(w1)], -1) * 0.9
+    deck = 0.58 * fbm(q * 0.75, 7, 93) + 0.27 * fbm(q * 2.6, 6, 96) + 0.15 * (1 - fbm(q * 5.2, 4, 98, ridged=True))
+    under = sun[:2] / (sun[2] + 0.16)
+    deck -= 0.20 * np.exp(-(((gx - under[0]) / 0.75) ** 2 + ((gy - under[1]) / 0.55) ** 2))
+    thickness = step(deck, 0.44, 0.63)
+    del q, w1, w2
+    walk = np.zeros_like(thickness)
+    toward = unit(sun[:2]) * m / (2 * half)
+    for k in range(1, 7):
+        reach = 0.028 * k ** 1.35
+        walk += np.roll(thickness, (-int(toward[0] * reach), -int(toward[1] * reach)), (0, 1)) * 0.9 ** k
     flat = d[..., :2] / (d[..., 2:] + 0.16)
-    q = np.concatenate([flat * [2.3, 1.25], np.zeros_like(flat[..., :1])], -1)
-    warpq = np.stack([fbm(q * 0.9 + 5, 3, 91), fbm(q * 0.9 + 25, 3, 92), np.zeros(q.shape[:2])], -1)
-    c = 0.62 * fbm(q * 0.5 + warpq * 0.35, 7, 93) + 0.38 * fbm(q * 1.7 + warpq * 0.5, 6, 96)
-    q2 = q + np.append(sun[:2] * 0.16, 0)
-    lit = 0.62 * fbm(q2 * 0.5 + warpq * 0.35, 7, 93) + 0.38 * fbm(q2 * 1.7 + warpq * 0.5, 6, 96)
-    cover = step(c + 0.07 * np.exp(-up * 6), 0.42, 0.56)
+    at = [np.clip((flat[..., k] + half) / (2 * half) * (m - 1), 0, m - 1) for k in (0, 1)]
+    thick = map_coordinates(thickness, at, order=1)
+    shadow = map_coordinates(walk, at, order=1)
+    del thickness, walk, deck, gx, gy
+    cover = step(thick, 0.02, 0.42)
     # Two moons, seen in daylight: the big one gibbous, the small one a crescent. Each gets a thin place in the cloud.
     sharp = np.asarray(Image.open(out / "T_Moon.png"), float) / 255
     disc = np.zeros(d.shape[:2])
-    for m_az, m_el, radius, thin, turn, sun_side in ((-6, 21.5, 6.2, 0.80, 0.0, (0.72, -0.25, 0.42)), (11, 32, 2.1, 0.86, 2.1, (0.93, -0.12, -0.40))):
+    for m_az, m_el, radius, thin, turn, sun_side in ((-17, 23.5, 4.3, 0.72, 0.0, (0.72, -0.25, 0.42)), (-7, 33, 1.5, 0.80, 2.1, (0.93, -0.12, -0.40))):
         a, e = np.radians([m_az, m_el])
         m = np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
         right, over = np.array([-np.sin(a), np.cos(a), 0]), np.array([-np.sin(e) * np.cos(a), -np.sin(e) * np.sin(a), np.cos(e)])
@@ -223,22 +244,21 @@ def sky(out, w=8192, h=2048):
         shine = np.clip(np.stack([nx, ny, nz], -1) @ unit(np.array(sun_side)) * 1.35 + 0.02, 0, 1)
         inside = step(1 - np.hypot(x, y), 0, 0.02) * (d @ m > 0)
         disc = disc + inside * (0.03 + tex[..., 0] * shine)
-    thick = step(c, 0.45, 0.68)
-    rim = np.clip((c - lit) * 9 + 0.42, 0, 1)
-    shade = np.array([0.062, 0.078, 0.108]) * (1 + 0.6 * (1 - thick))[..., None]
-    light = np.array([0.30, 0.335, 0.40]) + warm * (np.exp((near - 1) * 5)[..., None] * 0.95)
-    cloud = shade + (light - shade) * (rim * (1 - 0.72 * thick))[..., None]
-    cloud = cloud + (low - cloud) * np.exp(-up * 11)[..., None] * 0.8
-    base = base + np.array([0.80, 0.84, 0.88]) * (disc * 0.75)[..., None]
-    img = base + (cloud - base) * (cover * 0.94)[..., None]
+    through = np.exp(-1.05 * shadow)
+    shade = np.array([0.040, 0.060, 0.098]) + np.array([0.075, 0.095, 0.125]) * ((1 - thick) * 0.9)[..., None]
+    silver = (np.exp((near - 1) * 6) * 1.25 + np.exp((near - 1) * 45) * 1.6)[..., None]
+    cloud = shade + (np.array([0.34, 0.37, 0.42]) + warm * silver) * (through * (1 - 0.55 * thick))[..., None]
+    cloud = cloud + (low * 0.85 - cloud) * np.exp(-up * 13)[..., None] * 0.7
+    base = base + np.array([0.62, 0.72, 0.84]) * (disc * 0.62)[..., None]
+    img = base + (cloud - base) * (cover * 0.96)[..., None]
     # Shafts fall from the bright gap toward the split peak.
-    fan = np.arctan2(d[..., 2] - sun[2] - 0.10, d[..., 1] - sun[1])
-    beam = fbm(np.stack([fan * 7, np.zeros_like(fan), np.zeros_like(fan)], -1), 3, 95)
-    below = np.clip((sun[2] + 0.05 - d[..., 2]) * 5, 0, 1) * np.exp(-((d[..., 1] - sun[1]) / 0.42) ** 2) * (d[..., 0] > 0)
-    img = img + warm * (below * step(beam, 0.45, 0.75) * 0.13)[..., None]
+    fan = np.arctan2(d[..., 2] - sun[2] - 0.12, d[..., 1] - sun[1])
+    beam = fbm(np.stack([fan * 9, np.zeros_like(fan), np.zeros_like(fan)], -1), 4, 95)
+    below = np.clip((sun[2] + 0.02 - d[..., 2]) * 6, 0, 1) * np.exp(-((d[..., 1] - sun[1] + 0.12) / 0.46) ** 2) * (d[..., 0] > 0)
+    img = img + np.array([1.0, 0.82, 0.60]) * (below * step(beam, 0.42, 0.72) * 0.17)[..., None]
     # Haze swallows the horizon, close to the engine fog colour.
     hz = np.exp(-np.clip(np.degrees(np.arcsin(np.clip(d[..., 2], -1, 1))), 0, 90) / 2.6)[..., None]
-    fog = np.array([0.24, 0.285, 0.35]) + warm * np.exp((near - 1) * 7)[..., None] * 0.30
+    fog = np.array([0.215, 0.29, 0.385]) + warm * np.exp((near - 1) * 9)[..., None] * 0.36
     img = img + (fog - img) * hz * 0.9
     srgb = np.where(img <= 0.0031308, img * 12.92, 1.055 * np.clip(img, 1e-6, 1) ** (1 / 2.4) - 0.055)
     srgb = srgb + (rng.random(srgb.shape[:2])[..., None] - 0.5) / 255 * 1.5

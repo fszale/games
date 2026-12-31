@@ -92,7 +92,7 @@ Four soldiers start in each bunker, counting you. The barracks send one more eve
 | `RFEMusic` | Seven loops in step and what decides who plays |
 | `RFEGame` | Rules, start, pause, Controls and end screens, HUD, radar |
 | `RFESky` | Sky dome, cloud layer and passing craft |
-| `RFEFx` | Smoke, fire, sparks, chips, cases and sound |
+| `RFEFx` | Smoke, fire, sparks, chips, cases, sound, and the marks that stay on walls and ground |
 | `RFEArt` | Turns generated mesh files into engine assets |
 | `RFESelfTest`, `RFESiegeTest` | Scripted checks and the screenshot tours |
 

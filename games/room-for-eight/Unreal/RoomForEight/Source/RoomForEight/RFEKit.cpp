@@ -241,7 +241,7 @@ void URFEKit::FireTine()
 		}
 		else
 		{
-			if (Fx) { Fx->Impact(Hit.ImpactPoint, Hit.ImpactNormal, RFEColor::Salt(), 4); }
+			if (Fx) { Fx->Impact(Hit.ImpactPoint, Hit.ImpactNormal, RFEColor::Salt(), 4); Fx->Mark(Hit.ImpactPoint, Hit.ImpactNormal, FMath::FRandRange(6.f, 10.f), ERFEMark::Shot); }
 			ARFEFx::Play(this, TEXT("S_Impact"), Hit.ImpactPoint, 0.5f, FMath::FRandRange(0.85f, 1.2f));
 		}
 	}

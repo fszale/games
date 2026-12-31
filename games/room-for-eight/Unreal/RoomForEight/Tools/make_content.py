@@ -170,8 +170,15 @@ coat = lerp(coat, Stain.rgb, saturate((k.b * 0.7 + big.b * 0.7 - 0.38) * Dirt));
 coat = lerp(coat, Rust.rgb * (0.6 + 0.8 * k.r), halo * RustAmount);
 float3 base = lerp(coat, Bare.rgb * (0.7 + 0.5 * k.r), bare);
 base *= lerp(0.45, 1, open);
+// Standing walls: rain draws dirt down them and blown salt climbs from the foot and lies on ledges.
+float wall = Weather * saturate(1.2 - abs(Up.z) * 1.6);
+float drip = Texture2DSample(Mask, MaskSampler, float2(dot(P.xy, float2(-Up.y, Up.x)) / 190, P.z / 1500 + 0.31)).b;
+base = lerp(base, Stain.rgb * 1.15, wall * smoothstep(0.20, 0.52, drip) * 0.62);
+float dust = Weather * max(smoothstep(62, -6, P.z + (big.r - 0.5) * 90) * step(-25, P.z), smoothstep(0.55, 0.95, Up.z) * smoothstep(0.35, 0.7, big.r + (k.r - 0.5) * 0.5) * 0.55);
+base = lerp(base, float3(0.40, 0.43, 0.47) * (0.75 + 0.4 * k.g), dust * 0.72);
 Rough = saturate(lerp(Roughness + (k.g - 0.5) * RoughVary + (1 - open) * 0.2, BareRough + (k.g - 0.5) * 0.35, bare));
-Metal = lerp(Metallic, BareMetal, bare);
+Metal = lerp(Metallic, BareMetal, bare) * (1 - dust);
+Rough = lerp(Rough, 0.92, dust * 0.8);
 Emit = GlowColor.rgb * (Hit * 1.5 * (0.25 + k.b) + Glow * (0.25 + k.b) + Seam * pow(saturate(k.b), 3));
 Occ = lerp(0.35, 1, open) * lerp(0.75, 1, k.r);
 return base;
@@ -204,22 +211,29 @@ return base;
 
 SALT = """
 float2 uv = P.xy / (Tile * 100);
+float dist = length(P - Eye);
 float4 k = Texture2DSample(Mask, MaskSampler, uv);
 float4 far1 = Texture2DSample(Mask, MaskSampler, uv.yx * 0.137 + 0.21);
 float4 far2 = Texture2DSample(Mask, MaskSampler, uv * 0.021 + 0.57);
+float4 g1 = Texture2DSample(Grit, GritSampler, uv * 2.3);
 float2 fine = Texture2DSample(Relief, ReliefSampler, uv).xy * 2 - 1;
 float2 wide = Texture2DSample(Relief, ReliefSampler, uv.yx * 0.137 + 0.21).yx * 2 - 1;
-float dist = length(P - Eye);
-float2 nxy = (fine * lerp(0.62, 0.04, saturate(dist / 5000)) + wide * lerp(0.42, 0.10, saturate((dist - 3000) / 30000))) * Bump;
+float2 rough2 = Texture2DSample(GritRelief, GritReliefSampler, uv * 2.3).xy * 2 - 1;
+// Dark grit shows through where the wind has stripped the crust. It fills the low places first.
+float strip = (far1.b - 0.5) * 1.3 + (far2.b - 0.5) * 2.0 + (Up.z < 0.985 ? 0.12 : 0);
+float grit = smoothstep(0.10, 0.34, strip + (0.42 - k.r) * 0.95 + (g1.r - 0.5) * 0.35) * GritAmount;
+float2 crust = fine * lerp(0.95, 0.06, saturate(dist / 6000)) + wide * lerp(0.55, 0.14, saturate((dist - 3000) / 30000));
+float2 nxy = lerp(crust, rough2 * lerp(0.8, 0.1, saturate(dist / 5000)) + wide * 0.4, grit) * Bump;
 Normal = normalize(Up + float3(nxy, 0));
-float3 base = lerp(Low.rgb, High.rgb, saturate(0.18 + k.r * 0.75 + (far2.b - 0.5) * 0.9 + (far1.r - 0.35) * 0.5));
-base = lerp(base, Stain.rgb, saturate((far1.b - 0.52) * 2.2 + (k.b - 0.5) * 0.5) * 0.55);
+float3 base = lerp(Low.rgb, High.rgb, saturate(0.10 + k.r * 1.05 + (far2.b - 0.5) * 0.7 + (far1.r - 0.35) * 0.5));
+base = lerp(base, Stain.rgb, saturate((far1.b - 0.46) * 1.9 + (k.b - 0.5) * 0.9) * 0.6);
+base = lerp(base, Dirt.rgb * (0.45 + 1.1 * g1.r), grit);
 base *= lerp(0.6, 1, VC.g);
 // Damp hollows hold a skin of brine that mirrors the bright gap in the sky.
-float damp = smoothstep(0.50, 0.66, far2.b + (0.4 - k.r) * 0.35 + (far1.g - 0.8) * -0.25) * saturate(1 - abs(1 - Up.z) * 40);
+float damp = smoothstep(0.52, 0.68, far2.b + (0.4 - k.r) * 0.35 + (far1.g - 0.8) * -0.25) * saturate(1 - abs(1 - Up.z) * 40) * (1 - grit * 0.5);
 base *= 1 - damp * 0.38;
-Rough = saturate(lerp(0.80 + (k.g - 0.8) * 0.5, 0.22 + k.r * 0.35, damp));
-Occ = lerp(0.8, 1, k.r);
+Rough = saturate(lerp(lerp(0.82 + (k.g - 0.8) * 0.5, 0.78, grit), 0.20 + k.r * 0.35, damp));
+Occ = lerp(0.7, 1, saturate(k.r * 1.6)) * lerp(1, 0.6 + 0.4 * g1.r, grit);
 return base;
 """
 
@@ -239,7 +253,7 @@ def materials():
 
     g = Graph("M_Surface", used_with_nanite=True)
     g.texture("Relief", "T_Paint_N", True).texture("Mask", "T_Paint_M")
-    g.feed("UV", g.node("TextureCoordinate")).vertex()
+    g.feed("UV", g.node("TextureCoordinate")).vertex().world().scalar(Weather=0.0)
     g.color(Color=rgb("245456"), Bare=unreal.LinearColor(0.30, 0.29, 0.27, 1), Stain=unreal.LinearColor(0.035, 0.028, 0.022, 1), Rust=unreal.LinearColor(0.17, 0.065, 0.025, 1), GlowColor=rgb("FF806F"))
     g.scalar(Tile=1.6, Bump=0.45, Wear=0.9, Dirt=1.0, RustAmount=0.9, Vary=0.15, Roughness=0.55, RoughVary=0.6, BareRough=0.38, Metallic=0.1, BareMetal=1.0, Glow=0.0, Seam=0.0)
     # Set per component as primitive data 0, so a whole pack shares one material and still flashes one at a time.
@@ -262,6 +276,12 @@ def materials():
     instance("M_Shell", surface, dict(Tile=0.55, Metallic=0.35, Roughness=0.36, Wear=0.45, BareMetal=0.2, BareRough=0.35, Dirt=0.3, RustAmount=0.0, Bump=0.8, Seam=0.03),
              dict(Color=unreal.LinearColor(0.040, 0.050, 0.066, 1), Bare=unreal.LinearColor(0.20, 0.20, 0.24, 1), Stain=unreal.LinearColor(0.10, 0.045, 0.05, 1)), shell)
 
+    # The same coats on things that have stood outside for years.
+    instance("M_PetrolWall", surface, dict(Metallic=0.1, Roughness=0.66, Weather=1.0, Dirt=1.2, Wear=1.0), dict(Color=unreal.LinearColor(0.024, 0.047, 0.050, 1)))
+    instance("M_SteelWall", surface, dict(Metallic=0.8, Roughness=0.55, Dirt=0.9, RustAmount=0.9, Weather=1.0), dict(Color=dark, Bare=unreal.LinearColor(0.26, 0.25, 0.23, 1)))
+    instance("M_CeramicWall", surface, dict(Tile=1.0, Bump=0.9, Metallic=0.0, Roughness=0.55, Wear=0.78, BareMetal=0.0, BareRough=0.85, Dirt=1.25, RustAmount=0.75, Vary=0.30, RoughVary=0.5, Weather=1.0),
+             dict(Color=unreal.LinearColor(0.47, 0.43, 0.36, 1), Bare=unreal.LinearColor(0.20, 0.17, 0.14, 1), Stain=unreal.LinearColor(0.17, 0.14, 0.11, 1), Rust=unreal.LinearColor(0.24, 0.17, 0.11, 1)), ceramic)
+
     # Lethari enamel, brass and inlay. The violet and jade never appear on anything human.
     instance("M_Indigo", surface, dict(Metallic=0.45, Roughness=0.24, Wear=0.35, Dirt=0.2, RustAmount=0.0, RoughVary=0.25, Vary=0.25, Bump=0.25, BareMetal=1.0, BareRough=0.3), dict(Color=unreal.LinearColor(0.045, 0.026, 0.200, 1), Bare=unreal.LinearColor(0.55, 0.38, 0.16, 1), Stain=unreal.LinearColor(0.02, 0.012, 0.07, 1)))
     instance("M_Brass", surface, dict(Metallic=1.0, Roughness=0.30, Wear=0.45, Dirt=0.6, RustAmount=0.2, Tile=0.6), dict(Color=unreal.LinearColor(0.46, 0.29, 0.10, 1), Bare=unreal.LinearColor(0.80, 0.58, 0.26, 1), Stain=unreal.LinearColor(0.05, 0.06, 0.04, 1)))
@@ -280,13 +300,14 @@ def materials():
     rock = g.done()
     salt = dict(Relief="T_Salt_N", Mask="T_Salt_M")
     instance("M_SaltChunk", rock, dict(Tile=3.0, Roughness=0.85, Cap=0.0), dict(Low=rgb("8E9AA6", 0.5), High=rgb("D6DEE5", 0.62), Stain=rgb("7F8A94", 0.55)), salt)
-    instance("M_Peaks", rock, dict(Tile=70.0, Bump=1.0, CapFrom=0.66, Roughness=0.8), dict(Low=unreal.LinearColor(0.03, 0.036, 0.048, 1), High=unreal.LinearColor(0.11, 0.13, 0.16, 1)))
+    instance("M_Peaks", rock, dict(Tile=260.0, Bump=0.22, CapFrom=0.60, Roughness=0.9), dict(Low=unreal.LinearColor(0.022, 0.027, 0.038, 1), High=unreal.LinearColor(0.075, 0.090, 0.115, 1), CapColor=rgb("BFCBD8", 0.55)))
 
     g = Graph("M_Salt", used_with_nanite=True, tangent_space_normal=False)
     eye = g.node("TruncateLWC")
     edit.connect_material_expressions(g.node("CameraPositionWS"), "", eye, "")
     g.texture("Relief", "T_Salt_N", True).texture("Mask", "T_Salt_M").world().vertex().feed("Eye", eye)
-    g.color(Low=rgb("8C98A6", 0.50), High=rgb("DCE4EA", 0.66), Stain=rgb("7C828A", 0.50)).scalar(Tile=7.0, Bump=1.0)
+    g.texture("GritRelief", "T_Rock_N", True).texture("Grit", "T_Rock_M")
+    g.color(Low=rgb("7E8B9C", 0.46), High=rgb("DCE4EA", 0.66), Stain=rgb("736F70", 0.46), Dirt=unreal.LinearColor(0.060, 0.056, 0.058, 1)).scalar(Tile=7.0, Bump=1.0, GritAmount=0.92)
     g.shade(SALT, lit)
     g.done()
 
@@ -344,6 +365,47 @@ float4 t = Texture2DSample(Sheet, SheetSampler, uv);
             g.shade(code + "Alpha = saturate(t.a * min(A, 1.2) * 0.6 * Soft); return lerp(float3(R, G, B), float3(1, 0.5, 0.16), t.g * 0.3) * (t.a * (0.7 + 2.2 * t.g * t.g) * A * Soft * Light);", [("Emit", 3, MP.MP_EMISSIVE_COLOR), ("Alpha", 1, MP.MP_OPACITY)])
         g.done()
 
+    # Marks that stay: 0 a shot, 1 a blast, 2 acid, 3 what a broken creature leaves.
+    g = Graph("M_Mark", material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
+    g.feed("UV", g.node("TextureCoordinate")).feed("Time", g.node("Time")).texture("Noise", "T_Rock_M").scalar(Kind=0.0, Born=-100.0, Seed=0.0)
+    g.shade("""
+float2 q = UV * 2 - 1;
+float r = length(q), a = atan2(q.y, q.x);
+float4 n = Texture2DSampleLevel(Noise, NoiseSampler, UV * 0.35 + Seed, 0);
+float ray = Texture2DSampleLevel(Noise, NoiseSampler, float2(a * 0.35 + Seed, 0.2 + r * 0.05), 0).g;
+float edge = r + (n.r - 0.5) * 0.55 + (ray - 0.6) * 0.7;
+float age = Time - Born;
+float3 c = float3(0.012, 0.012, 0.014);
+Emit = 0; Rough = 0.85;
+if (Kind < 0.5)
+{
+    float hole = smoothstep(0.34, 0.22, r + (n.r - 0.5) * 0.2), ring = smoothstep(0.85, 0.35, edge);
+    Alpha = max(hole * 0.95, ring * 0.55);
+    c = lerp(float3(0.30, 0.29, 0.28), c, hole);
+    Emit = float3(1, 0.32, 0.06) * hole * 6 * exp(-age * 5);
+}
+else if (Kind < 1.5)
+{
+    Alpha = smoothstep(0.95, 0.25, edge) * 0.88;
+    Emit = float3(0.12, 0.9, 0.5) * smoothstep(0.5, 0.0, edge) * n.b * 2.5 * exp(-age * 1.3);
+}
+else if (Kind < 2.5)
+{
+    Alpha = smoothstep(0.72, 0.52, edge) * 0.86;
+    c = float3(0.055, 0.065, 0.012);
+    Rough = 0.2;
+    Emit = float3(0.55, 0.9, 0.08) * smoothstep(0.75, 0.55, edge) * (0.3 + n.b) * 1.2 * exp(-age * 0.5);
+}
+else
+{
+    Alpha = smoothstep(0.70, 0.55, edge) * 0.92;
+    c = float3(0.070, 0.012, 0.014);
+    Rough = 0.16;
+}
+Alpha *= smoothstep(1.0, 0.9, r);
+return c;""", [("Base", 3, MP.MP_BASE_COLOR), ("Rough", 1, MP.MP_ROUGHNESS), ("Emit", 3, MP.MP_EMISSIVE_COLOR), ("Alpha", 1, MP.MP_OPACITY)])
+    g.done()
+
     # Craft are over 300 m out. Scene fog would erase them, so they carry their own light and a fixed share of haze.
     g = Graph("M_Hull", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, use_translucency_vertex_fog=False)
     g.world().vertex().scalar(Haze=0.22)
@@ -356,12 +418,12 @@ return lerp(lit * (0.7 + 0.5 * VC.g), float3(0.40, 0.42, 0.46), Haze);""", [("Em
     g.done()
 
     g = Graph("M_Sky", shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
-    g.feed("UV", g.node("TextureCoordinate")).texture("Sky", "T_Sky").scalar(Light=1.15)
+    g.feed("UV", g.node("TextureCoordinate")).texture("Sky", "T_Sky").scalar(Light=1.0)
     g.shade("return Texture2DSampleLevel(Sky, SkySampler, UV, 0).rgb * Light;", [("Emit", 3, MP.MP_EMISSIVE_COLOR)])
     g.done()
     g = Graph("M_CloudLayer", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, use_translucency_vertex_fog=False)
     g.feed("UV", g.node("TextureCoordinate")).vertex().feed("Time", g.node("Time")).texture("Clouds", "T_Clouds")
-    g.color(Dark=unreal.LinearColor(0.10, 0.12, 0.16, 1), Bright=unreal.LinearColor(0.42, 0.44, 0.48, 1)).scalar(Cover=0.55)
+    g.color(Dark=unreal.LinearColor(0.10, 0.12, 0.16, 1), Bright=unreal.LinearColor(0.42, 0.44, 0.48, 1)).scalar(Cover=0.26)
     g.shade("""
 float4 a = Texture2DSample(Clouds, CloudsSampler, UV + Time * float2(0.0011, 0.0005));
 float4 b = Texture2DSample(Clouds, CloudsSampler, UV * 2.7 - Time * float2(0.0004, 0.0013));
