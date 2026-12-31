@@ -444,7 +444,7 @@ USoundBase* ARFEFx::Sound(const TCHAR* Name)
 	return LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Audio/%s.%s"), Name, Name), nullptr, LOAD_Quiet | LOAD_NoWarn);
 }
 
-void ARFEFx::Play(const UObject* Context, const TCHAR* Name, const FVector& Location, float Volume, float Pitch)
+void ARFEFx::PlaySound(const UObject* Context, USoundBase* What, const FVector& Location, float Volume, float Pitch)
 {
 	static TWeakObjectPtr<USoundAttenuation> Falloff;
 	if (!Falloff.IsValid())
@@ -456,8 +456,10 @@ void ARFEFx::Play(const UObject* Context, const TCHAR* Name, const FVector& Loca
 		New->Attenuation.DistanceAlgorithm = EAttenuationDistanceModel::NaturalSound;
 		Falloff = New;
 	}
-	if (USoundBase* S = Sound(Name)) { UGameplayStatics::PlaySoundAtLocation(Context, S, Location, Volume, Pitch, 0.f, Falloff.Get()); }
+	if (What) { UGameplayStatics::PlaySoundAtLocation(Context, What, Location, Volume, Pitch, 0.f, Falloff.Get()); }
 }
+
+void ARFEFx::Play(const UObject* Context, const TCHAR* Name, const FVector& Location, float Volume, float Pitch) { PlaySound(Context, Sound(Name), Location, Volume, Pitch); }
 
 void ARFEFx::Play2D(const UObject* Context, const TCHAR* Name, float Volume, float Pitch)
 {

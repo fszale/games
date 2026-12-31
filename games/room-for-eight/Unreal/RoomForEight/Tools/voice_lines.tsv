@@ -1,0 +1,167 @@
+# Every spoken line. Columns, split by |: id | when | who | words | source | checked | until
+# who: C is lift control, * is each of the six squad voices, 1 to 6 is one of them. Rows that share an id are one conversation, in order.
+# A line about something current needs a source, the day it was checked and the last day it may play. After that day the game skips it.
+# After a change run: python make_voices.py   (it writes the sounds and RFEVoiceLines.inl), then import with RFE_PARTS=voices.
+wc1|WaveChorus|C|Lift control to all bunkers. The Chorus is coming up through the salt.
+wc2|WaveChorus|C|Movement under the salt. Chorus inbound. Get to your slits.
+wl1|WaveLethari|C|Lethari machines on approach. Watch the sky.
+wl2|WaveLethari|C|That is a Lethari horn. Eyes up, and hold the high road.
+wa1|WaveAgain|C|The Chorus again, and this time they brought everyone. Watch the walls.
+wa2|WaveAgain|C|Third wave. All of it. Keep those walls alive.
+wx1|WaveLast|C|Both of them at once. Hold until six and the lift is yours.
+wx2|WaveLast|C|Last wave. Everything they have. Hold for the lift.
+cl1|Clear|C|All clear. Patch the walls, patch each other, reload.
+cl2|Clear|C|The field is quiet. Use it.
+cl3|Clear|C|Nice work. You have a few seconds. Spend them on repairs.
+rh1|ReedHalf|C|Reed is down to half. A wall has split.
+bh1|BellHalf|C|Bell is down to half. A wall has split.
+rl1|ReedLow|C|Reed is about to fall. Get a Patcher over there.
+bl1|BellLow|C|Bell is about to fall. Get a Patcher over there.
+rd1|ReedDown|C|Reed has fallen. I say again, Reed has fallen.
+bd1|BellDown|C|Bell has fallen. I say again, Bell has fallen.
+bb1|BothDown|C|Both bunkers are down! Thirty seconds. Raise one, any one!
+ru1|Rebuilt|C|That bunker stands again. Good hands.
+ru2|Rebuilt|C|I have a green light on my board that was red. Thank you.
+ce1|CannonEarned|C|You have earned a siege cannon. It flies in with the third wave.
+cc1|CannonCall|C|Airship inbound with your cannon. Keep the drop spot clear.
+cc2|CannonCall|C|Look up. That large object is yours. Do not stand under it.
+co1|CannonOut|C|The cannon is out. Get a Patcher on it.
+ou1|OutpostUp|C|Outpost is on the map. Room for four.
+od1|OutpostDown|C|We lost the outpost.
+wi1|Won|C|Six minutes. The crossing holds. Bring them home.
+lo1|Lost|C|We lost the crossing. Fall back. We will try again.
+cu1|CannonUp|*|The big gun is up!
+cu2|CannonUp|*|Oh, she is beautiful.
+cf1|CannonHit|*|That's what I call a doorbell!
+cf2|CannonHit|*|There goes the front row!
+cf3|CannonHit|*|I felt that in my fillings.
+cf4|CannonHit|*|Again! Do it again!
+cw1|CannonLow|*|Cannon needs a Patcher, quick!
+cw2|CannonLow|*|They're chewing on the big gun!
+ar1|AckReed|*|Moving to Reed.
+ar2|AckReed|*|Reed. On my way.
+ab1|AckBell|*|Moving to Bell.
+ab2|AckBell|*|Bell. Got it.
+af1|AckFollow|*|Right behind you.
+af2|AckFollow|*|On you.
+ah1|AckHold|*|Holding here.
+ah2|AckHold|*|This spot. Mine now.
+ao1|AckOutpost|*|Heading to the outpost.
+ao2|AckOutpost|*|Outpost. Bring snacks.
+th1|Thanks|*|Thanks. That's much better.
+th2|Thanks|*|Oh, that's good. I owe you one.
+th3|Thanks|*|Good as new. Nearly.
+th4|Thanks|*|You patch better than my mother.
+hm1|HurtMan|*|I'm hit! Need a patch!
+hm2|HurtMan|*|I'm leaking here!
+hm3|HurtMan|*|Little help? I've got a hole in me!
+md1|ManDown|*|Man down!
+md2|ManDown|*|We lost one!
+pl1|PlayerLow|*|You look terrible. Get inside!
+pl2|PlayerLow|*|You're bleeding! Back in the bunker!
+sf1|SeeFlyer|*|Flyer! Up high!
+sf2|SeeFlyer|*|Something in the sky!
+sb1|SeeBorer|*|Borer! It's going for the wall!
+sb2|SeeBorer|*|Big one coming, keep it off the wall!
+sa1|SeeAnchor|*|Walking gun! Heads down!
+sw1|Swarm|*|There's a lot of them!
+sw2|Swarm|*|They're everywhere!
+sw3|Swarm|*|I'm going to need more bullets!
+gr1|Grenade|*|Grenade out!
+gr2|Grenade|*|Catch!
+nk1|NiceShot|*|Nice shooting!
+nk2|NiceShot|*|Whoa! Remind me to stay on your good side.
+nk3|NiceShot|*|Did you see that?
+rw1|Repair|*|Wall's holding. For now.
+rw2|Repair|*|Patching the wall. Cover me.
+ne1|Arrive|*|Reporting in. What did I miss?
+ne2|Arrive|*|Fresh from the barracks. Where's the queue?
+p1|Pain|*|Ow!
+p2|Pain|*|Ouch!
+p3|Pain|*|Agh!
+p4|Pain|*|Ah, come on!
+p5|Pain|*|Ngh!
+p6|Pain|*|Oof!
+d1|Dying|*|Aaagh!
+d2|Dying|*|No, no, aah!
+b01|Banter|1|How many does this bunker hold?
+b01|Banter|2|Eight.
+b01|Banter|1|Good news, then. They found room for a ninth. It's on the roof.
+b02|Banter|3|My mother thinks I work in logistics.
+b02|Banter|4|You do. You deliver bullets.
+b03|Banter|5|Why do they always come from the front?
+b03|Banter|6|Manners.
+b04|Banter|2|I read the manual for the flamethrower.
+b04|Banter|1|And?
+b04|Banter|2|Page one says, do not. The rest is pictures.
+b05|Banter|4|I had a dream we were relieved on time.
+b05|Banter|3|That's how I know it was a dream.
+b06|Banter|6|What does a Skirl even eat?
+b06|Banter|5|Walls. Mostly walls.
+b06|Banter|6|And the sail?
+b06|Banter|5|Fashion.
+b07|Banter|1|If I don't make it, tell them I went down fighting.
+b07|Banter|4|Last time you slipped on a grenade box.
+b07|Banter|1|Fighting the box.
+b08|Banter|3|The salt gets in everything. My boots. My tea.
+b08|Banter|2|You have tea?
+b08|Banter|3|I have salt with tea in it.
+b09|Banter|5|Whoever tuned these walls has never lived in a flat with neighbours.
+b09|Banter|6|They bang back, I'll give them that.
+b10|Banter|2|One star. Loud. Cold. Guests eat the furniture.
+b10|Banter|5|Would you come again?
+b10|Banter|2|Contract says I have to.
+b11|Banter|4|I'm on my break.
+b11|Banter|6|We get breaks?
+b11|Banter|4|Twelve seconds. You're ruining it.
+b12|Banter|1|I spy with my little eye something beginning with S.
+b12|Banter|3|If it's salt again I'm leaving.
+b12|Banter|1|Skirl. Behind you. No, I'm joking.
+b13|Banter|6|Do you think the airship pilot gets hazard pay?
+b13|Banter|1|He gets altitude.
+b14|Banter|2|My horoscope said today I'd meet someone new.
+b14|Banter|4|How many legs did it mention?
+b15|Banter|5|When this is over I'm opening a restaurant.
+b15|Banter|3|What would you serve?
+b15|Banter|5|Anything that doesn't scream.
+b16|Banter|3|Six minutes. That's all they ever ask.
+b16|Banter|6|It's always the last one that's long.
+b17|Banter|1|I've named the wall.
+b17|Banter|5|You named the wall?
+b17|Banter|1|Wallace. Be nice to him. He's cracked.
+b18|Banter|4|Does the white suit come with an engineering degree?
+b18|Banter|2|It comes with a gun that glues things. Same as the degree.
+b19|Banter|6|Red suit, tank full of fuel, standing next to me.
+b19|Banter|3|You're welcome.
+b19|Banter|6|That wasn't a thank you.
+b20|Banter|2|They could at least knock.
+b20|Banter|1|They are knocking. That's what that is.
+b21|Banter|3|My knees hate this planet.
+b21|Banter|4|Your knees hated the last planet.
+b22|Banter|5|I miss traffic.
+b22|Banter|2|Nobody misses traffic.
+b22|Banter|5|It never once tried to climb through my window.
+b23|Banter|4|I counted the shells. We're fine.
+b23|Banter|6|How fine?
+b23|Banter|4|Don't miss.
+b24|Banter|1|You know what I'd give for a door that closes?
+b24|Banter|2|Your left arm?
+b24|Banter|1|I was going to say a week's pay. But sure.
+c01|Banter|3|Big game's on Valentine's Day this year. My other half is thrilled.
+c01|Banter|5|About the game?
+c01|Banter|3|About the sarcasm.
+c01|Source|-|Super Bowl LXI is on Sunday, February 14, 2027|https://en.wikipedia.org/wiki/Super_Bowl_LXI|2026-12-30|2027-02-13
+c02|Banter|6|August second, six minutes of dark in the middle of the day, over Egypt.
+c02|Banter|4|Six minutes. We should ask for overtime.
+c02|Source|-|Total solar eclipse of August 2, 2027, up to 6 min 23 s near Luxor|https://www.space.com/total-solar-eclipse-2027-everything-you-need-to-know-where-when-to-see|2026-12-30|2027-08-01
+c03|Banter|2|They're sending Artemis Three up just to practise docking.
+c03|Banter|1|Three goes at parking? My brother needed five.
+c03|Source|-|Artemis III is a 2027 docking test in Earth orbit|https://www.space.com/space-exploration/artemis/nasa-lays-out-plan-for-artemis-3-moon-lander-test-flight-but-when-will-it-launch|2026-12-30|2027-05-31
+c04|Banter|5|World Cup's in Brazil this summer. The women's one. Opens at the Maracana.
+c04|Banter|3|If we hold this bridge, I'm putting in for leave.
+c04|Banter|5|Put me down for two.
+c04|Source|-|FIFA Women's World Cup 2027 opens June 24, 2027 at the Maracana|https://inside.fifa.com/en/news/womens-world-cup-brazil-2027-match-schedule-confirmed|2026-12-30|2027-06-23
+c05|Banter|4|Everybody back home called in sick in November. All the same week.
+c05|Banter|6|Flu?
+c05|Banter|4|New Grand Theft Auto.
+c05|Source|-|Grand Theft Auto VI came out on November 19, 2026|https://www.take2games.com/ir/news/grand-theft-auto-vi-shatters-entertainment-box-office-records|2026-12-30|2027-04-30

@@ -3,6 +3,7 @@
 #include "RFEFx.h"
 #include "RFEGrenade.h"
 #include "RFEOutwork.h"
+#include "RFEVoices.h"
 #include "RFELane.h"
 #include "RFESiege.h"
 #include "RFESite.h"
@@ -146,7 +147,9 @@ void ARFETrooper::Hurt(float Damage, const FVector& From)
 	Health -= Damage;
 	Flinch = 1.f;
 	Sheltered = 0.f;
-	if (Health <= 0.f) { Lose(); }
+	ARFEVoices::Pain(this, Head(), Voice, Health <= 0.f);
+	if (Health <= 0.f) { Lose(); return; }
+	if (Health < 45.f) { ARFEVoices::Cue(this, TEXT("HurtMan"), this); }
 }
 
 void ARFETrooper::Patch(float Amount) { if (IsAlive()) { Health = FMath::Min(100.f, Health + Amount); } }
@@ -171,6 +174,7 @@ void ARFETrooper::Lob(float DeltaSeconds, const FVector& From)
 	// From behind a slit it has to leave flat. The gap is only a hand tall.
 	if (Within != 0) { V = (To - From).GetSafeNormal2D() * T.GrenadeSpeed + FVector(0, 0, 150); }
 	ARFEGrenade::Throw(*this, From, V, T.TrooperGrenade, false);
+	ARFEVoices::Cue(this, TEXT("Grenade"), this);
 	ARFEFx::Play(this, TEXT("S_Throw"), Chest(), 0.5f);
 }
 
@@ -392,6 +396,7 @@ bool ARFETrooper::Repair(float DeltaSeconds)
 	if (GoInside(Home, Stand, DeltaSeconds))
 	{
 		SetActorRotation(FMath::RInterpTo(GetActorRotation(), Work->GetActorRotation(), DeltaSeconds, 8.f));
+		if (!bWelding) { ARFEVoices::Cue(this, TEXT("Repair"), this); }
 		bWelding = true;
 		WeldAt = Work->GetActorLocation() - Work->GetActorForwardVector() * 18.f;
 		Work->WeldFor(DeltaSeconds, false, Skill);

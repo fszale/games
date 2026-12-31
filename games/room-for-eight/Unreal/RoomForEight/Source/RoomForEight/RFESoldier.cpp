@@ -4,6 +4,7 @@
 #include "RFEGame.h"
 #include "RFELane.h"
 #include "RFESiege.h"
+#include "RFEVoices.h"
 #include "RFETuning.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -704,6 +705,7 @@ void ARFESoldier::TakeSpike(float Damage, const FVector& From)
 	HurtFrom = From;
 	++HitCount;
 	ARFEFx::Play2D(this, TEXT("S_Hurt"), 0.9f);
+	ARFEVoices::Pain(this, GetActorLocation(), 0, Health <= 0.f);
 	const float Side = FVector::DotProduct((From - GetActorLocation()).GetSafeNormal2D(), GetActorRightVector());
 	AddRecoil(0.9f * URFEProfile::Get().CameraMotion, -Side * 1.4f * URFEProfile::Get().CameraMotion);
 	if (Health <= 0.f)

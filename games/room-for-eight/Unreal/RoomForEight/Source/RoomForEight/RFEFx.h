@@ -87,6 +87,7 @@ public:
 
 	static USoundBase* Sound(const TCHAR* Name);
 	static void Play(const UObject* Context, const TCHAR* Name, const FVector& Location, float Volume = 1.f, float Pitch = 1.f);
+	static void PlaySound(const UObject* Context, USoundBase* What, const FVector& Location, float Volume = 1.f, float Pitch = 1.f);
 	static void Play2D(const UObject* Context, const TCHAR* Name, float Volume = 1.f, float Pitch = 1.f);
 
 private:

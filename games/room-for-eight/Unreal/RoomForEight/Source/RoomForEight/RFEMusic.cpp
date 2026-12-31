@@ -6,6 +6,7 @@
 #include "RFEKit.h"
 #include "RFELane.h"
 #include "RFESiege.h"
+#include "RFEVoices.h"
 #include "RFESite.h"
 #include "RFESoldier.h"
 #include "RFETargets.h"
@@ -98,7 +99,7 @@ ARFEMusic::EMood ARFEMusic::Read(float DeltaSeconds)
 	if (bSiege) { for (const ARFEFoe* F : Siege->GetFoes()) { bAimedAt |= F->IsActive() && F->GetPrey() == Me && F->IsWinding(); } }
 
 	// Down at once, back slowly. Warnings and hits stay on top of the loudest chant.
-	const float Want = GetWorld()->IsPaused() ? 0.6f : Me->IsDown() ? 0.25f : Me->GetHurt() > 0.f ? 0.4f : bAimedAt ? 0.55f : 1.f;
+	const float Want = GetWorld()->IsPaused() ? 0.6f : Me->IsDown() ? 0.25f : Me->GetHurt() > 0.f ? 0.4f : bAimedAt ? 0.55f : Game->GetVoices() && Game->GetVoices()->IsTalking() ? (Game->GetVoices()->GetRank() >= 2.f ? 0.55f : 0.72f) : 1.f;
 	Duck = FMath::FInterpTo(Duck, Want, DeltaSeconds, Want < Duck ? 22.f : 1.8f);
 
 	if (bSiege)

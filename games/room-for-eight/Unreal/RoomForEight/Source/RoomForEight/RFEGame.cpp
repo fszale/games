@@ -4,6 +4,7 @@
 #include "RFEKit.h"
 #include "RFELane.h"
 #include "RFEOutwork.h"
+#include "RFEVoices.h"
 #include "RFESelfTest.h"
 #include "RFESiege.h"
 #include "RFESite.h"
@@ -92,6 +93,7 @@ void ARFEGameMode::StartPlay()
 	{
 		if (ARFESoldier* Soldier = Cast<ARFESoldier>(Pawn)) { Soldier->ResetAt(SpawnPoint()); }
 	}
+	Voices = GetWorld()->SpawnActor<ARFEVoices>();
 	Siege = GetWorld()->SpawnActor<ARFESiege>();
 	Siege->Setup(Map);
 	Siege->Stop();
@@ -105,6 +107,7 @@ void ARFEGameMode::StartPlay()
 void ARFEGameMode::StartSiege()
 {
 	Captions.Reset();
+	Voices->Hush();
 	bCrossing = false;
 	Siege->Begin(static_cast<ERFEDifficulty>(FMath::Clamp(URFEProfile::Get().Difficulty, 0, 2)));
 	if (ARFESoldier* Soldier = Cast<ARFESoldier>(UGameplayStatics::GetPlayerPawn(this, 0)))
@@ -117,6 +120,7 @@ void ARFEGameMode::StartSiege()
 void ARFEGameMode::StartPractice()
 {
 	Captions.Reset();
+	Voices->Hush();
 	Siege->Stop();
 	Map->SetPractice(true);
 	ResetLane();
@@ -331,6 +335,9 @@ void ARFEPlayerController::Nudge(int32 D)
 	case Peek: P.bPeekToggle = !P.bPeekToggle; break;
 	case Motion: P.CameraMotion = FMath::Clamp(P.CameraMotion + D * 0.5f, 0.f, 1.f); break;
 	case Music: P.MusicVolume = FMath::Clamp(FMath::RoundToFloat(P.MusicVolume * 20.f + D) / 20.f, 0.f, 1.f); break;
+	case Voices: P.VoiceVolume = FMath::Clamp(FMath::RoundToFloat(P.VoiceVolume * 20.f + D) / 20.f, 0.f, 1.f); break;
+	case Jokes: P.bBanter = !P.bBanter; break;
+	case Mine: P.MyVoice = 1 + (P.MyVoice + 5 + D) % 6; ARFEVoices::Pain(this, FVector::ZeroVector, 0, true); break;
 	case Invert: P.bInvertLook = !P.bInvertLook; break;
 	case AutoReload: P.bAutoReload = !P.bAutoReload; break;
 	default: break;
@@ -699,14 +706,14 @@ void ARFEHUD::DrawControls(const ARFEPlayerController& PC)
 	RowBoxes.SetNum(ARFEPlayerController::Rows);
 	auto DrawRow = [&](int32 Index, float X, float Y, const FString& Name, const FString& Value)
 	{
-		const float Wide = 600.f * S, High = 36.f * S;
+		const float Wide = 600.f * S, High = 32.f * S;
 		RowBoxes[Index] = FBox2D(FVector2D(X, Y), FVector2D(X + Wide, Y + High));
 		const bool bOn = PC.Row == Index;
 		if (bOn) { DrawRect(FLinearColor(1.f, 0.7f, 0.2f, 0.13f), X, Y, Wide, High); DrawRect(RFEColor::Saffron(), X, Y, 4.f * S, High); }
-		Text(Name, X + 20.f * S, Y + 6.f * S, 19, bOn ? Ink : Faint);
-		Text(Value, X + Wide - 20.f * S, Y + 6.f * S, 19, bOn ? RFEColor::Saffron() : Ink, 1.f, true);
+		Text(Name, X + 20.f * S, Y + 5.f * S, 18, bOn ? Ink : Faint);
+		Text(Value, X + Wide - 20.f * S, Y + 5.f * S, 18, bOn ? RFEColor::Saffron() : Ink, 1.f, true);
 	};
-	const float L = W * 0.5f - 640.f * S, R = W * 0.5f + 40.f * S, Top = 170.f * S, Line = 40.f * S;
+	const float L = W * 0.5f - 640.f * S, R = W * 0.5f + 40.f * S, Top = 160.f * S, Line = 34.f * S;
 	Text(TEXT("SETTINGS"), L + 20.f * S, Top - 44.f * S, 22, Ink, 0.f, true);
 	Text(TEXT("KEYS"), R + 20.f * S, Top - 44.f * S, 22, Ink, 0.f, true);
 	const TPair<const TCHAR*, FString> Settings[] = {
@@ -717,7 +724,10 @@ void ARFEHUD::DrawControls(const ARFEPlayerController& PC)
 		{ TEXT("Camera motion"), FString::Printf(TEXT("%.0f%%"), P.CameraMotion * 100.f) },
 		{ TEXT("Invert look"), P.bInvertLook ? TEXT("On") : TEXT("Off") },
 		{ TEXT("Reload when empty"), P.bAutoReload ? TEXT("Automatic") : TEXT("Manual") },
-		{ TEXT("Music volume"), P.MusicVolume > 0.f ? FString::Printf(TEXT("%.0f%%"), P.MusicVolume * 100.f) : FString(TEXT("Off")) } };
+		{ TEXT("Music volume"), P.MusicVolume > 0.f ? FString::Printf(TEXT("%.0f%%"), P.MusicVolume * 100.f) : FString(TEXT("Off")) },
+		{ TEXT("Voice volume"), P.VoiceVolume > 0.f ? FString::Printf(TEXT("%.0f%%"), P.VoiceVolume * 100.f) : FString(TEXT("Off")) },
+		{ TEXT("Squad jokes"), P.bBanter ? TEXT("On") : TEXT("Off") },
+		{ TEXT("Your voice"), FString::Printf(TEXT("%d of 6"), P.MyVoice) } };
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Settings); ++i) { DrawRow(i, L, Top + i * Line, Settings[i].Key, Settings[i].Value); }
 	for (int32 i = 0; i < static_cast<int32>(ERFEAction::Count); ++i)
 	{

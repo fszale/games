@@ -27,6 +27,11 @@ public:
 	/** Scales camera roll, bob and hit flinch. 0 turns them off. */
 	UPROPERTY(Config) float CameraMotion = 1.f;
 	UPROPERTY(Config) float MusicVolume = 0.7f;
+	UPROPERTY(Config) float VoiceVolume = 1.f;
+	/** Soldiers joke when it is quiet. Warnings and answers stay either way. */
+	UPROPERTY(Config) bool bBanter = true;
+	/** Which of the six voices the player has when it hurts. */
+	UPROPERTY(Config) int32 MyVoice = 1;
 	/** 0 easy, 1 medium, 2 hard. */
 	UPROPERTY(Config) int32 Difficulty = 1;
 	UPROPERTY(Config) bool bPeekToggle = false;
@@ -66,6 +71,7 @@ public:
 	void ResetLane();
 	ARFESingingCut* GetMap() const { return Map; }
 	ARFESiege* GetSiege() const { return Siege; }
+	class ARFEVoices* GetVoices() const { return Voices; }
 	/** Six minutes at the chosen difficulty, from the first second. */
 	void StartSiege();
 	/** The firing lane with its practice targets. */
@@ -90,6 +96,7 @@ private:
 	int32 SiteAt(const FVector& Feet) const;
 	UPROPERTY(Transient) TObjectPtr<ARFESingingCut> Map;
 	UPROPERTY(Transient) TObjectPtr<ARFESiege> Siege;
+	UPROPERTY(Transient) TObjectPtr<class ARFEVoices> Voices;
 	TArray<FCaption> Captions;
 	bool bIncomingFire = true, bCrossing = false;
 	int32 From = 0;
@@ -120,7 +127,7 @@ public:
 	int32 Item = 0;
 
 	/** The Controls page: settings first, then one row per action, then restore. */
-	enum ERow { Look, Aim, View, Peek, Motion, Invert, AutoReload, Music, FirstBinding, Restore = FirstBinding + static_cast<int32>(ERFEAction::Count), Rows };
+	enum ERow { Look, Aim, View, Peek, Motion, Invert, AutoReload, Music, Voices, Jokes, Mine, FirstBinding, Restore = FirstBinding + static_cast<int32>(ERFEAction::Count), Rows };
 	enum class EAsk : uint8 { None, Key, Conflict, Restore };
 	int32 Row = Look;
 	EAsk Ask = EAsk::None;

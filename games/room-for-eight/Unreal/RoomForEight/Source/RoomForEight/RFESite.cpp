@@ -1,4 +1,5 @@
 #include "RFESite.h"
+#include "RFEVoices.h"
 #include "RoomForEight.h"
 #include "RFEFx.h"
 #include "RFEGame.h"
@@ -309,6 +310,7 @@ void ARFESite::Crumble(float Amount, const FVector& At)
 		if (Before > Mark && Structure <= Mark && Structure > 0.f)
 		{
 			ARFEFx::Play2D(this, TEXT("S_Alarm"), 0.8f);
+			ARFEVoices::Cue(this, Side < 0 ? (Mark > 30.f ? TEXT("ReedHalf") : TEXT("ReedLow")) : (Mark > 30.f ? TEXT("BellHalf") : TEXT("BellLow")));
 			Say(this, Mark > 30.f ? FString::Printf(TEXT("%s is down to half. A wall has split"), GetName2()) : FString::Printf(TEXT("%s is about to fall"), GetName2()), RFEColor::Coral());
 			// Half gone, and the low corner opens. Shots come through until someone welds or braces it.
 			if (Mark > 30.f && Map->Seams.IsValidIndex(Side > 0 ? 1 : 0)) { Map->Seams[Side > 0 ? 1 : 0]->Break(); }
@@ -350,6 +352,7 @@ void ARFESite::Collapse()
 	SetWreck(true);
 	for (ARFEPatch* P : Patches) { P->Show(0.f); }
 	ARFEFx::Play2D(this, TEXT("S_Collapse"), 0.9f);
+	ARFEVoices::Cue(this, Side < 0 ? TEXT("ReedDown") : TEXT("BellDown"));
 	Say(this, FString::Printf(TEXT("%s has fallen. Clear the ground and rebuild it with a Patcher"), GetName2()), RFEColor::Coral());
 	if (ARFEFx* Fx = ARFEFx::Get(this))
 	{
@@ -376,6 +379,7 @@ void ARFESite::Raise()
 	SetWreck(false);
 	Map->SetWorking(Side, true);
 	ARFEFx::Play2D(this, TEXT("S_Rebuilt"), 0.9f);
+	ARFEVoices::Cue(this, TEXT("Rebuilt"));
 	Say(this, FString::Printf(TEXT("%s stands again"), GetName2()), RFEColor::Mint());
 }
 

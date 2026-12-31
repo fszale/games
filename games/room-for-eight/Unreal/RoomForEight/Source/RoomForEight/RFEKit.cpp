@@ -5,6 +5,7 @@
 #include "RFEGrenade.h"
 #include "RFELane.h"
 #include "RFESiege.h"
+#include "RFEVoices.h"
 #include "RFESoldier.h"
 #include "RFETargets.h"
 #include "RFETrooper.h"
@@ -428,6 +429,7 @@ void URFEKit::AdvancePatcher(float DeltaSeconds)
 	if (bMending)
 	{
 		Patient->Patch(T.PatchPerSecond * DeltaSeconds);
+		if (Patient->GetHealth() >= 100.f) { ARFEVoices::Cue(this, TEXT("Thanks"), Patient); }
 		GetWorld()->GetAuthGameMode<ARFEGameMode>()->GetSiege()->Credit(DeltaSeconds);
 		WeldPuff -= DeltaSeconds;
 		if (ARFEFx* Fx = ARFEFx::Get(this); Fx && WeldPuff <= 0.f)

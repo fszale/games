@@ -8,6 +8,7 @@
 #include "RFESwarm.h"
 #include "RFETrooper.h"
 #include "RFETuning.h"
+#include "RFEVoices.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -108,6 +109,7 @@ void ARFECannon::Call(const FVector& Spot)
 	Yaw = 0.f;
 	Pose(0.f);
 	ARFEFx::Play2D(this, TEXT("S_Airship"), 1.f);
+	ARFEVoices::Cue(this, TEXT("CannonCall"));
 	Say(this, TEXT("Airship inbound with a siege cannon. Look up, and keep the drop spot clear"), RFEColor::Saffron());
 }
 
@@ -176,7 +178,7 @@ void ARFECannon::Tick(float DeltaSeconds)
 	{
 		Folding += DeltaSeconds;
 		Pose(Folding / Unfold);
-		if (Folding >= Unfold) { Stage = EStage::Ready; Load = T.CannonRest * 0.6f; Say(this, TEXT("Siege cannon is up. Keep it repaired and it keeps firing"), RFEColor::Mint()); }
+		if (Folding >= Unfold) { Stage = EStage::Ready; Load = T.CannonRest * 0.6f; ARFEVoices::Cue(this, TEXT("CannonUp")); Say(this, TEXT("Siege cannon is up. Keep it repaired and it keeps firing"), RFEColor::Mint()); }
 		return;
 	}
 
@@ -267,6 +269,7 @@ void ARFECannon::Land()
 	const int32 Most = FMath::Max(3, FMath::CeilToInt32(Up * T.CannonShare));
 	LastReached = ARFEGrenade::Burst(this, ShellAt + FVector(0, 0, 60), T.CannonRadius, T.CannonDamage, false, Most);
 	Reached += LastReached;
+	if (LastReached >= 4) { ARFEVoices::Cue(this, TEXT("CannonHit")); }
 	ARFEFx::Play2D(this, TEXT("S_CannonHit"), 0.75f, FMath::FRandRange(0.94f, 1.05f));
 	Shake(this, ShellAt, 1.2f, 3000.f);
 	if (ARFEFx* Fx = ARFEFx::Get(this))
@@ -287,6 +290,7 @@ void ARFECannon::Land()
 void ARFECannon::OnBroken()
 {
 	ARFEFx::Play(this, TEXT("S_Collapse"), GetActorLocation(), 0.8f, 1.2f);
+	ARFEVoices::Cue(this, TEXT("CannonOut"));
 	Say(this, TEXT("The siege cannon is out. A Patcher can bring it back"), RFEColor::Coral());
 }
 

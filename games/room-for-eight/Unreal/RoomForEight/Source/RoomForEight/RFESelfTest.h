@@ -57,6 +57,7 @@ private:
 	void AddWeapons();
 	void AddFeel();
 	void AddOutworks();
+	void AddVoices();
 	void AddNight();
 	void AddSiegeFrames();
 	void AddSiegeShots();

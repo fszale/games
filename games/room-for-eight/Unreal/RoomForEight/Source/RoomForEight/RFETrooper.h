@@ -55,6 +55,8 @@ public:
 	virtual FVector GetVelocity() const override { return Speed; }
 	float GetHealth() const { return Health; }
 	const FString& Called() const { return Name; }
+	int32 GetVoice() const { return Voice; }
+	void SetVoice(int32 In) { Voice = In; }
 	ERFEKit GetKit() const { return Kit; }
 	ERFEOrder GetOrder() const { return Order; }
 	/** The bunker it belongs to: -1, 1, or 0 when it follows or holds a spot. */
@@ -98,5 +100,6 @@ private:
 	float Health = 0.f, Stride = 0.f, Run = 0.f, Down = -1.f, Look = 0.f, Rest = 1.f, Interval = 0.f, Aim = 0.f, AimPitch = 0.f, Lift = 0.f, Sheltered = 0.f, Flinch = 0.f, Puff = 0.f, Crowded = 0.f, Sortie = 0.f;
 	int32 Post = INDEX_NONE, Within = 0, Rounds = 0, Grenades = 0;
 	float LobRest = 0.f;
+	int32 Voice = 1;
 	bool bIdle = true, bGuard = false, bWelding = false, bManned = false;
 };

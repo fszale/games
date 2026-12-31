@@ -5,6 +5,7 @@
 #include "RFELane.h"
 #include "RFELethari.h"
 #include "RFEOutwork.h"
+#include "RFEVoices.h"
 #include "RFESite.h"
 #include "RFESoldier.h"
 #include "RFETuning.h"
@@ -111,7 +112,7 @@ void ARFESiege::Credit(float Seconds)
 	if (bCannonCalled || Work >= Need) { return; }
 	Work = FMath::Min(Need, Work + Seconds);
 	CreditAge = 0.f;
-	if (Work >= Need && Clock < URFETuning::Get().CannonFrom) { ARFEFx::Play2D(this, TEXT("S_Ready"), 0.8f); Say(this, TEXT("Siege cannon earned. The airship comes with the third wave"), RFEColor::Saffron()); }
+	if (Work >= Need && Clock < URFETuning::Get().CannonFrom) { ARFEFx::Play2D(this, TEXT("S_Ready"), 0.8f); ARFEVoices::Cue(this, TEXT("CannonEarned")); Say(this, TEXT("Siege cannon earned. The airship comes with the third wave"), RFEColor::Saffron()); }
 }
 
 FVector ARFESiege::CannonSpot() const
@@ -152,6 +153,7 @@ void ARFESiege::OnOutpost(ARFEOutpost* Which, bool bUp)
 	Map->Ways().Shut(C + FVector(-240, -285, 0), C + FVector(265, 285, 0), bUp);
 	Remap();
 	for (ARFEOutpost* P : Plots) { if (P != Which && bUp && !P->IsStanding()) { P->Remove(); } }
+	ARFEVoices::Cue(this, bUp ? TEXT("OutpostUp") : TEXT("OutpostDown"));
 	if (bUp) { Say(this, FString::Printf(TEXT("Outpost is up %s. It heals, supplies and holds four"), Which->GetPlace()), RFEColor::Mint()); }
 	else if (IsOn()) { Say(this, FString::Printf(TEXT("The outpost %s is gone"), Which->GetPlace()), RFEColor::Coral()); }
 }
@@ -369,6 +371,8 @@ void ARFESiege::TickWaves(float DeltaSeconds)
 		static const TCHAR* const Lines[] = { TEXT("The Chorus is coming up through the salt"), TEXT("Lethari in the sky. Hold the high road clear for 20 seconds"), TEXT("The Chorus again, all of it. Watch the walls"), TEXT("Both of them. Hold until six") };
 		ARFEFx::Play2D(this, Wave == 1 ? TEXT("S_HornLethari") : TEXT("S_HornSwarm"), 0.9f);
 		if (Wave == 3) { ARFEFx::Play2D(this, TEXT("S_HornLethari"), 0.8f); }
+		static const TCHAR* const Calls[] = { TEXT("WaveChorus"), TEXT("WaveLethari"), TEXT("WaveAgain"), TEXT("WaveLast") };
+		ARFEVoices::Cue(this, Calls[Wave]);
 		Say(this, Lines[Wave], Wave == 1 ? RFEColor::Violet() : RFEColor::Coral());
 	}
 	if (const float Left = GetBreak(); Left > 0.f)
@@ -379,6 +383,7 @@ void ARFESiege::TickWaves(float DeltaSeconds)
 		{
 			QuietSeen = Next;
 			ARFEFx::Play2D(this, TEXT("S_Resupply"), 0.7f, 0.8f);
+			ARFEVoices::Cue(this, TEXT("Clear"));
 			Say(this, FString::Printf(TEXT("All clear. %d seconds to repair, restock and patch people up"), FMath::FloorToInt32(Left)), RFEColor::Mint());
 		}
 		const int32 Tick = FMath::CeilToInt32(Left);
@@ -416,6 +421,7 @@ void ARFESiege::TickWaves(float DeltaSeconds)
 	}
 
 	const bool bAny = Map->Site(-1)->IsStanding() || Map->Site(1)->IsStanding();
+	if (!bAny && Fallen <= 0.f) { ARFEVoices::Cue(this, TEXT("BothDown")); }
 	Fallen = bAny ? 0.f : Fallen + DeltaSeconds;
 	if (Fallen >= T.LoseTime) { State = EState::Lost; }
 	// The lift locks at six o'clock. With nothing standing there is no overtime.
@@ -424,6 +430,7 @@ void ARFESiege::TickWaves(float DeltaSeconds)
 	{
 		UE_LOG(LogRFE, Display, TEXT("Siege: %s at %.0f s, %d broken, %d by the player, %d lost"), State == EState::Won ? TEXT("held") : TEXT("lost"), Clock, Kills, MyKills, Lost);
 		if (State == EState::Won) { for (ARFEFoe* F : Foes) { if (F->IsUp()) { F->SetDormant(true); } } }
+		ARFEVoices::Cue(this, State == EState::Won ? TEXT("Won") : TEXT("Lost"));
 		ARFEFx::Play2D(this, State == EState::Won ? TEXT("S_Rebuilt") : TEXT("S_Collapse"), 1.f, 0.8f);
 		Game->OnSiegeOver();
 	}
@@ -725,6 +732,7 @@ ARFETrooper* ARFESiege::Recruit(ERFEKit Kit)
 	ARFETrooper* Man = nullptr;
 	for (ARFETrooper* T : Squad) { if (T->IsIdle()) { Man = T; break; } }
 	if (!Man) { Man = GetWorld()->SpawnActor<ARFETrooper>(); Squad.Add(Man); }
+	Man->SetVoice(1 + NextName % 6);
 	Man->Setup(this, Names[NextName++ % UE_ARRAY_COUNT(Names)], Kit);
 	return Man;
 }
@@ -748,6 +756,7 @@ ARFETrooper* ARFESiege::Reinforce()
 		Say(this, FString::Printf(TEXT("%s is on the way to the outpost"), *Man->Called()), RFEColor::Bone());
 		return Man;
 	}
+	ARFEVoices::Cue(this, TEXT("Arrive"), Man);
 	Man->Appear(Map->Barracks() + FVector(0, FMath::FRandRange(-40.f, 40.f), 0), To < 0 ? ERFEOrder::Reed : ERFEOrder::Bell);
 	Say(this, FString::Printf(TEXT("%s is on the way to %s"), *Man->Called(), To < 0 ? TEXT("Reed") : TEXT("Bell")), RFEColor::Bone());
 	return Man;
@@ -844,6 +853,7 @@ void ARFESiege::NoteLost(ARFETrooper& Who)
 {
 	++Lost;
 	Say(this, FString::Printf(TEXT("%s is down"), *Who.Called()), RFEColor::Coral());
+	ARFEVoices::Cue(this, TEXT("ManDown"));
 }
 
 // Orders
@@ -932,6 +942,8 @@ void ARFESiege::Order(ERFEOrder What)
 			: bFull ? FString::Printf(TEXT("%s is full. %s guards outside"), Where, *Man->Called()) : FString::Printf(TEXT("%s goes to %s"), *Man->Called(), Where);
 	}
 	ARFEFx::Play2D(this, TEXT("S_Order"), 0.8f);
+	static const TCHAR* const Answers[] = { TEXT("AckReed"), TEXT("AckBell"), TEXT("AckFollow"), TEXT("AckHold"), TEXT("AckOutpost") };
+	ARFEVoices::Cue(this, Answers[static_cast<int32>(What)], Man);
 	Say(this, Line, RFEColor::Mint());
 	Selected = nullptr;
 	SelectedFor = 0.f;
