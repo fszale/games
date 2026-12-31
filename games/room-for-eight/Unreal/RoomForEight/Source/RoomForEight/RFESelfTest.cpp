@@ -4,7 +4,10 @@
 #include "RFEGame.h"
 #include "RFEKit.h"
 #include "RFELane.h"
+#include "RFEMusic.h"
 #include "RFESky.h"
+#include "Misc/App.h"
+#include "Sound/SoundWave.h"
 #include "RFESoldier.h"
 #include "RFETargets.h"
 #include "RFETuning.h"
@@ -29,7 +32,8 @@ void ARFESelfTest::BeginPlay()
 {
 	Super::BeginPlay();
 	bShots = FParse::Param(FCommandLine::Get(), TEXT("RFEShots"));
-	if (bShots) { AddShots(); }
+	if (FParse::Param(FCommandLine::Get(), TEXT("RFESiegeShots"))) { bShots = true; AddSiegeShots(); }
+	else if (bShots) { AddShots(); }
 	else
 	{
 		// -RFEGroup=Movement, Combat or Tools runs one part, so the parts can run side by side.
@@ -41,13 +45,34 @@ void ARFESelfTest::BeginPlay()
 		if (Group.IsEmpty() || Group == TEXT("Sorties")) { AddSorties(); }
 		if (Group.IsEmpty() || Group == TEXT("Arrivals")) { AddArrivals(); }
 		// Three scripted fights for the numbers. Slow, so only on request.
+		if (Group.IsEmpty() || Group == TEXT("Healing")) { AddHealing(); }
+		if (Group.IsEmpty() || Group == TEXT("Music")) { AddMusic(); }
+		if (Group.IsEmpty() || Group == TEXT("Sites")) { AddSites(); }
+		if (Group.IsEmpty() || Group == TEXT("Squad")) { AddSquad(); }
+		if (Group.IsEmpty() || Group == TEXT("Hunters")) { AddHunters(); }
+		// A whole siege takes six minutes of game time.
+		if (Group == TEXT("Night")) { AddNight(); }
+		// Needs sound switched on, so only on request.
+		if (Group == TEXT("AudioSync")) { AddAudioSync(); }
 		if (Group == TEXT("Fights")) { AddFights(); }
 		if (Group == TEXT("Frames")) { AddFrames(); }
+		if (Group == TEXT("SiegeFrames")) { AddSiegeFrames(); }
 	}
 }
 
-void ARFESelfTest::Check(const FString& Name, TFunction<EResult(float)> Run, float Limit) { Checks.Add({ Name, MoveTemp(Run), Limit }); }
-void ARFESelfTest::Shot(const FString& Name, TFunction<void()> Pose, float Settle) { Shots.Add({ Name, MoveTemp(Pose), Settle }); }
+void ARFESelfTest::Check(const FString& Name, TFunction<EResult(float)> Run, float Limit)
+{
+	// -RFEOnly=trench keeps the checks with that in their name.
+	FString Only;
+	if (FParse::Value(FCommandLine::Get(), TEXT("RFEOnly="), Only) && !Name.Contains(Only)) { return; }
+	Checks.Add({ Name, MoveTemp(Run), Limit });
+}
+void ARFESelfTest::Shot(const FString& Name, TFunction<void()> Pose, float Settle)
+{
+	FString Only;
+	if (FParse::Value(FCommandLine::Get(), TEXT("RFEOnly="), Only) && !Name.Contains(Only)) { return; }
+	Shots.Add({ Name, MoveTemp(Pose), Settle });
+}
 
 void ARFESelfTest::Press(const FKey& Key)
 {
@@ -123,6 +148,8 @@ void ARFESelfTest::Tick(float DeltaSeconds)
 		Waypoint = Phase = 0;
 		Mark = FVector::ZeroVector;
 		Detail.Reset();
+		GetMutableDefault<URFETuning>()->HealDelay = GetDefault<URFETuning>()->HealDelay > 1000.f ? HealDelay : GetDefault<URFETuning>()->HealDelay;
+		HealDelay = GetDefault<URFETuning>()->HealDelay;
 		bFresh = false;
 	}
 	else { Time += DeltaSeconds; }
@@ -408,7 +435,7 @@ void ARFESelfTest::AddCombat()
 
 	Check(TEXT("A real spike wounds a peeking soldier"), [this](float T)
 	{
-		if (T == 0.f) { Place(Map->Reed() + FVector(205, -90, 0), 0); Press(EKeys::V); }
+		if (T == 0.f) { StopHealing(); Place(Map->Reed() + FVector(205, -90, 0), 0); Press(EKeys::V); }
 		if (Phase == 0 && T > 0.6f)
 		{
 			FVector Aim;
@@ -511,7 +538,7 @@ void ARFESelfTest::AddTools()
 	{
 		// A: health after a hit during the hold. B: after one just before. C: after one right at the end.
 		const FVector From = Map->Reed() + FVector(4000, 0, 200);
-		if (T == 0.f) { Place(Map->Reed() + FVector(-140, -185, 0), 180); }
+		if (T == 0.f) { StopHealing(); Place(Map->Reed() + FVector(-140, -185, 0), 180); }
 		LookAt(RackSpot(-185));
 		if (Phase == 0 && T > 0.3f) { Me->TakeSpike(10.f, From); B = Me->GetHealth(); Press(EKeys::E); Phase = 1; }
 		else if (Phase == 1 && T > 2.f)
@@ -537,7 +564,7 @@ void ARFESelfTest::AddTools()
 	Check(TEXT("Letting go or looking away ends the protection"), [this, RackSpot](float T)
 	{
 		const FVector From = Map->Reed() + FVector(4000, 0, 200);
-		if (T == 0.f) { Place(Map->Reed() + FVector(-140, -185, 0), 180); }
+		if (T == 0.f) { StopHealing(); Place(Map->Reed() + FVector(-140, -185, 0), 180); }
 		if (Phase != 3) { LookAt(RackSpot(-185)); }
 		if (Phase == 0 && T > 0.3f) { Press(EKeys::E); Phase = 1; }
 		if (Phase == 1 && T > 2.f) { A = Me->IsExchanging() ? 1.f : 0.f; Release(EKeys::E); Phase = 2; B = T; return EResult::Running; }
@@ -563,7 +590,7 @@ void ARFESelfTest::AddTools()
 	Check(TEXT("No exchange for the same kit, and none in a fallen bunker"), [this, RackSpot](float T)
 	{
 		const FVector From = Map->Reed() + FVector(4000, 0, 200);
-		if (T == 0.f) { Place(Map->Reed() + FVector(-140, -290, 0), 180); }
+		if (T == 0.f) { StopHealing(); Place(Map->Reed() + FVector(-140, -290, 0), 180); }
 		if (Phase == 0)
 		{
 			LookAt(RackSpot(-290));
@@ -586,7 +613,7 @@ void ARFESelfTest::AddTools()
 
 	Check(TEXT("Welding a breach gives no protection"), [this](float T)
 	{
-		if (T == 0.f) { Me->Kit->Equip(ERFEKit::Spindle); Place(Map->Reed() + FVector(170, 240, 0), 0); }
+		if (T == 0.f) { StopHealing(); Me->Kit->Equip(ERFEKit::Spindle); Place(Map->Reed() + FVector(170, 240, 0), 0); }
 		LookAt(Map->Seams[0]->GetActorLocation());
 		if (T > 0.5f) { Press(EKeys::LeftMouseButton); }
 		if (T < 1.2f) { return EResult::Running; }
@@ -700,7 +727,9 @@ void ARFESelfTest::AddTools()
 			B += 1.f;
 			if (B < 20.f) { return EResult::Running; }
 			C = FVector::Dist(Mark, Me->Feet());
+			Cast<ARFEPlayerController>(PC)->Open(ARFEPlayerController::EScreen::Controls);
 			Tap(EKeys::Right);
+			Tap(EKeys::Escape);
 			Tap(EKeys::Escape);
 			Phase = 2;
 			float Saved = 0.f;
@@ -860,6 +889,168 @@ void ARFESelfTest::AddSorties()
 		else if (Me->Kit->GetHeat() < 5.f) { Release(EKeys::RightMouseButton); Phase = 0; B = 0.f; }
 		return EResult::Running;
 	}, 70.f);
+}
+
+// Getting health back
+
+void ARFESelfTest::AddHealing()
+{
+	Check(TEXT("Healing: two seconds' wait, slow near critical, then faster"), [this](float T)
+	{
+		// Fires the whole time. A, B, C: when health passes 50, 75 and 100.
+		if (T == 0.f) { Place(Map->Reed() + FVector(0, 0, 0), 180); Me->TakeSpike(75.f, Map->Reed() + FVector(4000, 0, 200)); Look(180, 60); Press(EKeys::LeftMouseButton); }
+		const float H = Me->GetHealth();
+		if (T > 1.9f && Phase == 0) { Mark.X = H; Phase = 1; }
+		if (H >= 50.f && A == 0.f) { A = T; }
+		if (H >= 75.f && B == 0.f) { B = T; }
+		if (H < 100.f) { return EResult::Running; }
+		C = T;
+		return Expect(Mark.X == 25.f && FMath::IsNearlyEqual(A, 8.06f, 0.15f) && FMath::IsNearlyEqual(B, 11.81f, 0.15f) && FMath::IsNearlyEqual(C, 14.93f, 0.15f) && Me->Kit->ShotsFired > 0,
+			FString::Printf(TEXT("from 25: still %.0f at 1.9 s, 50 at %.1f s, 75 at %.1f s, full at %.1f s, firing throughout"), Mark.X, A, B, C));
+	}, 20.f);
+
+	Check(TEXT("Popping in and out heals nothing, nor do the salt and the trench"), [this](float T)
+	{
+		static const FVector In(0, 0, 0), Out(-600, 0, 0);
+		// Moves the body without the fresh health that Place gives.
+		auto Put = [this](const FVector& Feet) { Me->SetActorLocation(Feet + FVector(0, 0, 93), false, nullptr, ETeleportType::TeleportPhysics); };
+		if (T == 0.f) { Place(Map->Reed() + Out, 180); Me->TakeSpike(50.f, Map->Reed() + FVector(4000, 0, 200)); }
+		const int32 Step = FMath::FloorToInt32(T / 1.7f);
+		if (Step >= 6)
+		{
+			if (Phase < 100) { Put(FVector(-Map->TrenchSouth, 0, -Map->DeckHeight)); Phase = 100; A = Me->GetHealth(); }
+			return T < 14.f ? EResult::Running : Expect(A == 50.f && Me->GetHealth() == 50.f, FString::Printf(TEXT("%.0f after three visits of 1.7 s, %.0f after the trench"), A, Me->GetHealth()));
+		}
+		if (Phase != Step + 1) { if (Phase > 0) { Put(Map->Reed() + (Step % 2 ? In : Out)); } Phase = Step + 1; }
+		return EResult::Running;
+	}, 16.f);
+
+	Check(TEXT("A hit costs health but never stops the healing, and can still kill"), [this](float T)
+	{
+		const FVector From = Map->Bell() + FVector(4000, 0, 200);
+		if (T == 0.f) { Place(Map->Bell(), 0); Me->TakeSpike(60.f, From); Press(EKeys::LeftControl); }
+		if (Phase == 0 && T > 4.f) { A = Me->GetHealth(); Me->TakeSpike(22.f, From); B = Me->GetHealth(); Phase = 1; C = T; return EResult::Running; }
+		if (Phase == 1 && T > C + 0.5f) { Mark.X = Me->GetHealth(); Me->TakeSpike(60.f, From); Phase = 2; return EResult::Running; }
+		if (Phase < 2) { return EResult::Running; }
+		return Expect(A > 45.f && B == A - 22.f && Mark.X > B + 1.f && Me->IsDown(), FString::Printf(TEXT("crouched at %.0f, hit to %.0f, %.1f half a second later, then down"), A, B, Mark.X));
+	});
+
+	Check(TEXT("A fallen bunker stops healing at once, and a rebuilt one makes you wait again"), [this](float T)
+	{
+		if (T == 0.f) { Place(Map->Reed(), 180); Me->TakeSpike(60.f, Map->Reed() + FVector(4000, 0, 200)); }
+		if (Phase == 0 && T > 3.f) { Map->SetWorking(-1, false); A = Me->GetHealth(); Phase = 1; }
+		if (Phase == 1 && T > 5.f) { B = Me->GetHealth(); Map->SetWorking(-1, true); Phase = 2; }
+		if (Phase == 2 && T > 6.9f) { C = Me->GetHealth(); Phase = 3; }
+		if (T < 8.f) { return EResult::Running; }
+		return Expect(A > 41.f && B == A && C == A && Me->GetHealth() > A + 2.f, FString::Printf(TEXT("%.1f at the collapse, %.1f two seconds later, %.1f before the new wait ends, then %.1f"), A, B, C, Me->GetHealth()));
+	}, 10.f);
+}
+
+// The score
+
+void ARFESelfTest::AddMusic()
+{
+	Check(TEXT("Seven loops of one length that never stop when silent"), [this](float T)
+	{
+		int32 Good = 0;
+		for (const TCHAR* Name : { TEXT("Mus_Breath"), TEXT("Mus_Drums"), TEXT("Mus_Pulse"), TEXT("Mus_Voices"), TEXT("Mus_Answer"), TEXT("Mus_March"), TEXT("Mus_Glass") })
+		{
+			const USoundWave* W = Cast<USoundWave>(ARFEFx::Sound(Name));
+			if (W && W->bLooping && W->VirtualizationMode == EVirtualizationMode::PlayWhenSilent && FMath::IsNearlyEqual(W->Duration, 64.f, 0.001f) && W->NumChannels == 2) { ++Good; }
+		}
+		return Expect(Good == 7 && Map->Music && Map->Music->GetLoaded() == 7, FString::Printf(TEXT("%d of 7, 64 s each"), Good));
+	});
+
+	Check(TEXT("The score builds on a bar line, ducks for a hit and settles again"), [this](float T)
+	{
+		// A: bar position when the mood changed. B: worst wait for it. Mark: levels along the way.
+		ARFEMusic& M = *Map->Music;
+		const FVector Away = Map->Reed() + FVector(-2600, -300, 0);
+		// An empty lane. A runner that happens to reach Bell brings the second group in.
+		if (T == 0.f) { Map->SetPractice(false); Place(Away, 180); }
+		if (Phase == 0 && T > 12.f) { Mark.X = M.GetMood() == ARFEMusic::EMood::Quiet ? M.GetLevel(ARFEMusic::Drums) : 9.f; Phase = 1; B = T; Press(EKeys::LeftMouseButton); }
+		if (Phase == 1 && M.GetMood() != ARFEMusic::EMood::Quiet)
+		{
+			const double In = FMath::Fmod(M.GetClock(), ARFEMusic::BarSeconds);
+			A = static_cast<float>(FMath::Min(In, ARFEMusic::BarSeconds - In));
+			B = T - B;
+			Phase = 2;
+			C = T;
+		}
+		if (Phase == 2 && T > C + 1.f) { Mark.Y = M.GetLevel(ARFEMusic::Drums) + M.GetLevel(ARFEMusic::Voices) * 10.f; Phase = 3; }
+		if (Phase == 3 && T > C + 11.f)
+		{
+			Mark.Z = M.GetLevel(ARFEMusic::Voices);
+			Release(EKeys::LeftMouseButton);
+			Me->TakeSpike(1.f, Away + FVector(4000, 0, 0));
+			Phase = 4;
+			C = T;
+		}
+		if (Phase == 4 && T > C + 0.2f) { Waypoint = FMath::RoundToInt32(M.GetDuck() * 100.f); Phase = 5; }
+		if (Phase == 5 && T > C + 16.f)
+		{
+			Map->SetPractice(true);
+			return Expect(Mark.X == 0.f && A < 0.05f && B <= 2.1f && FMath::IsNearlyEqual(Mark.Y, 1.0, 0.01) && Mark.Z > 0.8 && Mark.Z < 0.9 && Waypoint < 50 && M.GetMood() == ARFEMusic::EMood::Quiet && M.GetLevel(ARFEMusic::Drums) == 0.f && M.GetDuck() > 0.95f,
+				FString::Printf(TEXT("drums in %.1f s after the first shot, %.0f ms off the bar. Voices join later at %.2f. A hit drops it to %d%% in 0.2 s. Before %.2f, one second in %.2f, at the end mood %d, drums %.2f, duck %.2f"), B, A * 1000.f, Mark.Z, Waypoint, Mark.X, Mark.Y, static_cast<int32>(M.GetMood()), M.GetLevel(ARFEMusic::Drums), M.GetDuck()));
+		}
+		return EResult::Running;
+	}, 50.f);
+
+	Check(TEXT("Music volume: own slider, works while paused, saves, silent at zero"), [this](float T)
+	{
+		APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		ARFEPlayerController* RFE = Cast<ARFEPlayerController>(PC);
+		URFEProfile& P = URFEProfile::Get();
+		auto Tap = [PC](const FKey& Key)
+		{
+			PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.f));
+			PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.f));
+		};
+		if (T < 0.5f) { return EResult::Running; }
+		const float Kept0 = P.MusicVolume;
+		const double Clock = Map->Music->GetClock();
+		P.MusicVolume = 0.1f;
+		Tap(EKeys::Escape);
+		RFE->Open(ARFEPlayerController::EScreen::Controls);
+		const int32 Row = RFE->Row;
+		RFE->Row = ARFEPlayerController::Music;
+		Tap(EKeys::Left);
+		const float One = P.MusicVolume;
+		Tap(EKeys::Left);
+		Tap(EKeys::Left);
+		const float Out = Map->Music->GetOutput(ARFEMusic::Breath);
+		Tap(EKeys::Escape);
+		Tap(EKeys::Escape);
+		RFE->Row = Row;
+		float Saved = -1.f;
+		GConfig->GetFloat(TEXT("/Script/RoomForEight.RFEProfile"), TEXT("MusicVolume"), Saved, GGameUserSettingsIni);
+		P.MusicVolume = Kept0;
+		P.SaveConfig();
+		return Expect(FMath::IsNearlyEqual(One, 0.05f, 0.001f) && Out == 0.f && Saved == 0.f && Clock > 0.0, FString::Printf(TEXT("10%% to %.0f%% to off, saved as %.0f"), One * 100.f, Saved));
+	});
+}
+
+void ARFESelfTest::AddAudioSync()
+{
+	Check(TEXT("The audio engine keeps all seven loops in step"), [this](float T)
+	{
+		// Silent at the speakers, playing for real underneath.
+		FApp::SetVolumeMultiplier(0.f);
+		FApp::SetUnfocusedVolumeMultiplier(0.f);
+		if (T > 10.f && T < 40.f)
+		{
+			float Low = 1.e9f, High = -1.e9f;
+			for (int32 i = 0; i < ARFEMusic::Stems; ++i) { const float At = FMath::Frac(Map->Music->GetProgress(i)) * 64.f; Low = FMath::Min(Low, At); High = FMath::Max(High, At); }
+			A = FMath::Max(A, High - Low);
+			// Reports arrive a buffer at a time, so one frame can catch some loops a buffer ahead. A real offset shows in every frame.
+			Mark.X = Phase++ == 0 ? High - Low : FMath::Min(Mark.X, static_cast<double>(High - Low));
+			Mark.Y += High - Low < 0.001f ? 1.0 : 0.0;
+			B = High;
+			C = FMath::Max(C, FMath::Abs(High - static_cast<float>(FMath::Fmod(Map->Music->GetClock(), 64.0))));
+		}
+		if (T < 40.f) { return EResult::Running; }
+		return Expect(B > 20.f && Mark.X < 0.001 && A < 0.03f && C < 0.12f, FString::Printf(TEXT("%.0f s played, loops together in %.1f%% of %d frames, never more than %.1f ms apart, bar clock within %.0f ms of the audio"), B, 100.0 * Mark.Y / FMath::Max(1, Phase), Phase, A * 1000.f, C * 1000.f));
+	}, 45.f);
 }
 
 // Where the Chorus comes from, and what passes overhead
@@ -1124,6 +1315,12 @@ void ARFESelfTest::TickShots(float DeltaSeconds)
 		return;
 	}
 	Time += DeltaSeconds;
+	if (Follow0)
+	{
+		AActor* Cam = GetWorld()->GetFirstPlayerController()->GetViewTarget();
+		const FVector At = Follow0->GetActorLocation(), From = At + Follow0->GetActorRotation().RotateVector(Boom);
+		if (Cam != Me) { Cam->SetActorLocationAndRotation(From, (At + FVector(0, 0, FMath::Max(0.0, Boom.Z * 0.55)) - From).Rotation()); }
+	}
 	if (!bTaken && Time >= Shots[Index].Settle)
 	{
 		bTaken = true;

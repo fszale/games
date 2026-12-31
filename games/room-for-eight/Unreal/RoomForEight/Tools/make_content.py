@@ -172,7 +172,7 @@ float3 base = lerp(coat, Bare.rgb * (0.7 + 0.5 * k.r), bare);
 base *= lerp(0.45, 1, open);
 Rough = saturate(lerp(Roughness + (k.g - 0.5) * RoughVary + (1 - open) * 0.2, BareRough + (k.g - 0.5) * 0.35, bare));
 Metal = lerp(Metallic, BareMetal, bare);
-Emit = GlowColor.rgb * (Glow * (0.25 + k.b) + Seam * pow(saturate(k.b), 3));
+Emit = GlowColor.rgb * (Hit * 1.5 * (0.25 + k.b) + Glow * (0.25 + k.b) + Seam * pow(saturate(k.b), 3));
 Occ = lerp(0.35, 1, open) * lerp(0.75, 1, k.r);
 return base;
 """
@@ -242,6 +242,8 @@ def materials():
     g.feed("UV", g.node("TextureCoordinate")).vertex()
     g.color(Color=rgb("245456"), Bare=unreal.LinearColor(0.30, 0.29, 0.27, 1), Stain=unreal.LinearColor(0.035, 0.028, 0.022, 1), Rust=unreal.LinearColor(0.17, 0.065, 0.025, 1), GlowColor=rgb("FF806F"))
     g.scalar(Tile=1.6, Bump=0.45, Wear=0.9, Dirt=1.0, RustAmount=0.9, Vary=0.15, Roughness=0.55, RoughVary=0.6, BareRough=0.38, Metallic=0.1, BareMetal=1.0, Glow=0.0, Seam=0.0)
+    # Set per component as primitive data 0, so a whole pack shares one material and still flashes one at a time.
+    g.feed("Hit", g.node("ScalarParameter", parameter_name="Hit", default_value=0.0, use_custom_primitive_data=True, primitive_data_index=0))
     g.shade(SURFACE, lit + [("Metal", 1, MP.MP_METALLIC), ("Emit", 3, MP.MP_EMISSIVE_COLOR)])
     surface = g.done()
     dark = unreal.LinearColor(0.045, 0.047, 0.052, 1)
@@ -259,6 +261,16 @@ def materials():
     instance("M_Glove", surface, dict(Tile=0.10, Metallic=0.0, Roughness=0.70, Wear=0.25, BareMetal=0.0, BareRough=0.6, Dirt=0.6, RoughVary=0.4, Bump=0.8), dict(Color=unreal.LinearColor(0.036, 0.030, 0.027, 1), Bare=unreal.LinearColor(0.12, 0.09, 0.07, 1)), weave)
     instance("M_Shell", surface, dict(Tile=0.55, Metallic=0.35, Roughness=0.36, Wear=0.45, BareMetal=0.2, BareRough=0.35, Dirt=0.3, RustAmount=0.0, Bump=0.8, Seam=0.03),
              dict(Color=unreal.LinearColor(0.040, 0.050, 0.066, 1), Bare=unreal.LinearColor(0.20, 0.20, 0.24, 1), Stain=unreal.LinearColor(0.10, 0.045, 0.05, 1)), shell)
+
+    # Lethari enamel, brass and inlay. The violet and jade never appear on anything human.
+    instance("M_Indigo", surface, dict(Metallic=0.45, Roughness=0.24, Wear=0.35, Dirt=0.2, RustAmount=0.0, RoughVary=0.25, Vary=0.25, Bump=0.25, BareMetal=1.0, BareRough=0.3), dict(Color=unreal.LinearColor(0.045, 0.026, 0.200, 1), Bare=unreal.LinearColor(0.55, 0.38, 0.16, 1), Stain=unreal.LinearColor(0.02, 0.012, 0.07, 1)))
+    instance("M_Brass", surface, dict(Metallic=1.0, Roughness=0.30, Wear=0.45, Dirt=0.6, RustAmount=0.2, Tile=0.6), dict(Color=unreal.LinearColor(0.46, 0.29, 0.10, 1), Bare=unreal.LinearColor(0.80, 0.58, 0.26, 1), Stain=unreal.LinearColor(0.05, 0.06, 0.04, 1)))
+    instance("M_Gold", surface, dict(Metallic=1.0, Roughness=0.2, Wear=0.2, Dirt=0.1, RustAmount=0.0), dict(Color=unreal.LinearColor(0.90, 0.60, 0.18, 1)))
+    instance("M_Ivory", surface, dict(Metallic=0.0, Roughness=0.32, Wear=0.3, Dirt=0.5, RustAmount=0.0, BareMetal=0.0, Bump=0.3), dict(Color=unreal.LinearColor(0.68, 0.60, 0.46, 1), Bare=unreal.LinearColor(0.35, 0.28, 0.20, 1), Stain=unreal.LinearColor(0.30, 0.22, 0.14, 1)))
+    instance("M_Jade", surface, dict(Metallic=0.0, Roughness=0.26, Wear=0.0, Dirt=0.25, RustAmount=0.0, RoughVary=0.2, Bump=0.5, Tile=0.35, Seam=0.10), dict(Color=unreal.LinearColor(0.035, 0.26, 0.17, 1), Stain=unreal.LinearColor(0.02, 0.09, 0.08, 1), GlowColor=rgb("4FF0B0")), shell)
+    instance("M_Visor", surface, dict(Metallic=0.2, Roughness=0.10, Wear=0.0, Dirt=0.15, RustAmount=0.0, RoughVary=0.1, Bump=0.05), dict(Color=unreal.LinearColor(0.012, 0.014, 0.018, 1)))
+    for name, color, glow, body in (("M_JadeGlow", rgb("4FF0B0"), 4.0, 0.4), ("M_Acid", rgb("C8F04A"), 2.6, 0.5)):
+        instance(name, flat, dict(Glow=glow, Body=body, Roughness=0.3), dict(Color=color))
 
     g = Graph("M_Rock", used_with_nanite=True, tangent_space_normal=False)
     g.texture("Relief", "T_Rock_N", True).texture("Mask", "T_Rock_M").world().vertex()
@@ -280,7 +292,8 @@ def materials():
 
     g = Graph("M_Sail", two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
     g.vertex().feed("UV", g.node("TextureCoordinate")).texture("Mask", "T_Shell_M")
-    g.color(Color=rgb("FF806F")).scalar(Glow=0.4, Roughness=0.42)
+    g.color(Color=rgb("FF806F")).scalar(Roughness=0.42)
+    g.feed("Glow", g.node("ScalarParameter", parameter_name="Glow", default_value=0.4, use_custom_primitive_data=True, primitive_data_index=0))
     g.shade("""
 float4 k = Texture2DSample(Mask, MaskSampler, UV * float2(0.6, 1.3));
 float vein = saturate(VC.a), tip = VC.r;
@@ -290,6 +303,26 @@ Emit = Color.rgb * Glow * (0.02 + 0.05 * UV.y + 1.5 * vein * (0.25 + 0.75 * UV.y
 Rough = Roughness + 0.2 * k.g;
 return lerp(skin, float3(0.85, 0.50, 0.42), vein * 0.7);
 """, [("Base", 3, MP.MP_BASE_COLOR), ("Through", 3, MP.MP_SUBSURFACE_COLOR), ("Emit", 3, MP.MP_EMISSIVE_COLOR), ("Rough", 1, MP.MP_ROUGHNESS)])
+    g.done()
+
+    sail = library.load_asset("/Game/Materials/M_Sail")
+    instance("M_Gill", sail, dict(), dict(Color=rgb("B78CF0")))
+    instance("M_AcidSac", sail, dict(Roughness=0.2), dict(Color=rgb("C8E04A")))
+    # The shield skin over a bunker: a mint lattice that is nearly clear until something hits it. Primitive data: charge, flash.
+    g = Graph("M_Shield", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
+    g.world().color(Color=rgb("A5F2DC"))
+    for i, k in enumerate(("Charge", "Flash")):
+        g.feed(k, g.node("ScalarParameter", parameter_name=k, default_value=0.0, use_custom_primitive_data=True, primitive_data_index=i))
+    g.feed("Time", g.node("Time")).feed("Soft", g.node("DepthFade", fade_distance_default=40.0))
+    g.shade("""
+float3 w = abs(Up);
+float2 q = (w.x > w.y && w.x > w.z ? P.yz : w.y > w.z ? P.xz : P.xy) / 46;
+q.x += 0.5 * fmod(floor(q.y), 2);
+float2 f = abs(frac(q) - 0.5);
+float line1 = smoothstep(0.40, 0.49, max(f.x, f.y));
+float wave = 0.5 + 0.5 * sin(P.z * 0.03 + P.y * 0.011 - Time * 2.4);
+Alpha = saturate((0.012 + line1 * (0.05 + 0.05 * wave)) * Charge + Flash * (0.10 + 0.55 * line1)) * Soft;
+return Color.rgb * (0.5 + 1.4 * Flash);""", [("Emit", 3, MP.MP_EMISSIVE_COLOR), ("Alpha", 1, MP.MP_OPACITY)])
     g.done()
 
     for name, blend in (("M_Smoke", unreal.BlendMode.BLEND_TRANSLUCENT), ("M_Fire", unreal.BlendMode.BLEND_ALPHA_COMPOSITE)):
@@ -341,13 +374,16 @@ return lerp(Dark.rgb, Bright.rgb, saturate(a.r * 0.7 + b.r * 0.4 - 0.15));
 
 def meshes():
     # Large still things use Nanite. Held, moving and see-through things do not.
-    nanite = {"SM_Bunker", "SM_Causeway", "SM_Trench", "SM_Cover", "SM_Salt", "SM_Rock", "SM_RockFar", "SM_Rubble", "SM_Peaks", "SM_Rack", "SM_Switch"}
+    nanite = {"SM_Bunker", "SM_Causeway", "SM_Trench", "SM_Cover", "SM_Salt", "SM_Rock", "SM_RockFar", "SM_Rubble", "SM_Peaks", "SM_Rack", "SM_Switch",
+              "SM_Barracks", "SM_Wreck", "SM_Locker", "SM_Sandbags", "SM_StriderHull", "SM_AnchorHull", "SM_SkiffHull", "SM_SkiffRing", "SM_LethariPilot"}
     solid = {"SM_Rock", "SM_RockFar", "SM_Dune"}
+    # RFE_ONLY=SM_Skirl,SM_Rock redoes just those.
+    only = [n for n in os.environ.get("RFE_ONLY", "").split(",") if n]
     made = 0
     for f in sorted(os.listdir(ART)):
-        if not f.endswith(".rfemesh"):
-            continue
         name = f[:-8]
+        if not f.endswith(".rfemesh") or (only and name not in only):
+            continue
         path = "/Game/Art/" + name
         mesh = library.load_asset(path) if library.does_asset_exist(path) else assets.create_asset(name, "/Game/Art", unreal.StaticMesh, None)
         if unreal.RFEArt.build_mesh(mesh, os.path.join(ART, f), name in nanite, name in solid):
@@ -448,6 +484,36 @@ def sounds():
     yield "S_Seal", mix((tone(0.9, 440, 440, 0.3), 0.5, 0), (tone(0.9, 660, 660, 0.3), 0.4, 0.09), (thud(0.2, 0.05, 700), 1.0, 0)), 0.7
     rumble, crackle = low(noise(2.2), 420), high(low(noise(2.2), 3800), 700)
     yield "S_FlameLoop", loop([a * 2.4 + b * 0.5 * (1 + 0.3 * math.sin(i / 900)) for i, (a, b) in enumerate(zip(rumble, crackle))]), 0.75
+    # The siege.
+    clank = lambda f, d: mix((tone(d * 4, f, f * 0.985, d), 0.6, 0), (tone(d * 3, f * 2.31, f * 2.27, d * 0.6), 0.35, 0), (tone(d * 2, f * 3.87, f * 3.8, d * 0.4), 0.2, 0))
+    yield "S_Claw", mix((shape(low(high(noise(0.3), 1400), 6000), 0.02, 0.06), 1.0, 0), (clank(410, 0.05), 0.8, 0.03), (thud(0.2, 0.05, 700), 1.0, 0.02)), 0.75
+    yield "S_Leap", mix((tone(0.35, 240, 620, 0.2, 0.09), 0.7, 0), (shape(high(noise(0.3), 900), 0.05, 0.08), 0.6, 0)), 0.7
+    yield "S_Spray", mix((shape(low(high(noise(0.7), 700), 3600), 0.03, 0.22), 1.0, 0), (tone(0.5, 210, 90, 0.2, 0.12), 0.5, 0)), 0.75
+    yield "S_Lob", mix((tone(0.4, 130, 330, 0.16, 0.05), 0.9, 0), (thud(0.25, 0.06, 500), 1.2, 0.02)), 0.8
+    yield "S_Splash", mix((shape(low(noise(0.5), 2200), 0.004, 0.10), 1.2, 0), (shape(high(noise(0.9), 3000), 0.05, 0.35), 0.35, 0.04)), 0.7
+    yield "S_Grind", mix((shape(low(noise(1.4), 900), 0.25, 0.7), 1.5, 0), (tone(1.3, 74, 58, 0.9, 0.18), 1.0, 0), (thud(0.6, 0.14, 420), 2.6, 1.0), (clank(150, 0.16), 1.0, 1.0)), 0.95
+    yield "S_Needle", mix((tone(0.18, 2600, 1500, 0.05), 0.7, 0), (shape(high(noise(0.12), 3000), 0.001, 0.02), 0.6, 0)), 0.6
+    yield "S_Hush", shape(low(low(noise(2.4), 300), 300), 0.9, 1.1), 0.7
+    yield "S_Bolt", mix((tone(0.3, 1250, 430, 0.07, 0.02), 0.8, 0), (tone(0.35, 1880, 620, 0.05), 0.4, 0), (thud(0.12, 0.03, 1200), 0.9, 0)), 0.7
+    yield "S_BoltHit", mix((clank(720, 0.05), 0.7, 0), (shape(high(noise(0.2), 2400), 0.001, 0.04), 0.7, 0)), 0.6
+    yield "S_Charge", mix((tone(1.2, 180, 720, 2.0, 0.01), 0.5, 0), (tone(1.2, 271, 1083, 2.0, 0.01), 0.3, 0)), 0.55
+    yield "S_Mortar", mix((thud(1.0, 0.22, 300), 2.6, 0), (clank(98, 0.3), 1.2, 0), (tone(0.7, 90, 34, 0.25), 1.4, 0)), 0.95
+    yield "S_Blast", mix((thud(1.4, 0.3, 420), 2.8, 0), (shape(noise(0.3), 0.0005, 0.05), 1.0, 0), (tone(0.9, 70, 28, 0.3), 1.5, 0), (clank(530, 0.12), 0.4, 0.02)), 0.95
+    yield "S_Beam", mix((tone(0.7, 920, 880, 0.6, 0.03), 0.5, 0), (tone(0.7, 1384, 1330, 0.6, 0.05), 0.4, 0), (shape(high(noise(0.7), 2500), 0.05, 0.4), 0.3, 0)), 0.55
+    yield "S_Shell", mix((clank(330, 0.10), 0.8, 0), (clank(495, 0.08), 0.6, 0.06), (clank(660, 0.08), 0.5, 0.12)), 0.6
+    yield "S_Drop", mix((tone(1.4, 1400, 160, 2.0), 0.35, 0), (shape(low(noise(1.4), 1500), 1.0, 2.0), 0.7, 0), (thud(1.0, 0.22, 340), 3.2, 1.38), (clank(120, 0.3), 1.2, 1.38)), 0.95
+    yield "S_ShieldHit", mix((tone(0.6, 740, 725, 0.16), 0.5, 0), (tone(0.6, 1112, 1090, 0.12), 0.4, 0), (thud(0.2, 0.04, 900), 0.8, 0)), 0.6
+    yield "S_ShieldDown", mix((tone(1.2, 740, 190, 0.5), 0.6, 0), (tone(1.2, 1112, 280, 0.4), 0.4, 0), (thud(0.4, 0.1, 700), 1.2, 0)), 0.8
+    yield "S_Crack", mix((thud(0.5, 0.1, 800), 1.8, 0), (clank(240, 0.12), 0.8, 0.01), *[(click(random.uniform(400, 1500), 0.02), 0.4, random.uniform(0.03, 0.4)) for _ in range(9)]), 0.85
+    yield "S_Alarm", mix(*[(mix((tone(0.34, 587, 587, 0.5), 0.6, 0), (tone(0.34, 440, 440, 0.5), 0.6, 0.36)), 1.0, i * 0.76) for i in range(2)]), 0.6
+    yield "S_Collapse", mix((thud(3.0, 0.8, 260), 3.2, 0), (shape(low(noise(2.6), 1500), 0.3, 0.8), 1.2, 0.1), (tone(2.2, 82, 24, 0.9), 1.6, 0), *[(clank(random.uniform(90, 420), 0.18), 0.7, random.uniform(0, 1.4)) for _ in range(8)]), 1.0
+    yield "S_Rebuilt", mix((clank(196, 0.4), 0.8, 0), (tone(1.4, 293.7, 293.7, 0.5), 0.5, 0.1), (tone(1.4, 440, 440, 0.5), 0.5, 0.26), (tone(1.4, 587.3, 587.3, 0.6), 0.5, 0.42)), 0.8
+    yield "S_Ready", mix((tone(0.7, 587.3, 587.3, 0.2), 0.6, 0), (tone(0.7, 880, 880, 0.2), 0.6, 0.14), (tone(1.0, 1174.7, 1174.7, 0.35), 0.5, 0.28)), 0.6
+    yield "S_Pick", mix((tone(0.10, 880, 880, 0.05), 0.7, 0), (click(1900), 0.3, 0)), 0.45
+    yield "S_Order", mix((tone(0.12, 660, 660, 0.06), 0.7, 0), (tone(0.18, 990, 990, 0.08), 0.7, 0.10), (shape(high(noise(0.06), 2500), 0.001, 0.02), 0.4, 0.26)), 0.5
+    yield "S_HornSwarm", mix(*[(tone(3.0, f, f * 1.12, 1.6, 0.05), g, 0) for f, g in ((73, 0.8), (110, 0.6), (147, 0.4), (221, 0.25))], (shape(low(noise(3.0), 700), 0.6, 1.2), 0.8, 0)), 0.85
+    yield "S_HornLethari", mix(*[(tone(3.2, f, f, 1.5), g, at) for f, g, at in ((146.8, 0.8, 0), (220, 0.6, 0.25), (311, 0.45, 0.5), (622, 0.2, 0.75))], (clank(98, 0.6), 0.8, 0)), 0.8
+
     arc = high(noise(1.6), 2200)
     gate = low([1.0 if random.random() < 0.55 else 0.15 for _ in range(len(arc) // 220 + 1) for _ in range(220)], 900)
     yield "S_Flyby", flyby(), 0.6
@@ -492,6 +558,24 @@ def import_sounds():
     unreal.log("RFE_CONTENT sounds %d" % len(tasks))
 
 
+def import_music():
+    """The loops from Tools/make_music.py. All seven have the same length and stay in step because none may stop when silent."""
+    names = ["Mus_" + n for n in ("Breath", "Drums", "Pulse", "Voices", "Answer", "March", "Glass")]
+    tasks = []
+    for name in names:
+        task = unreal.AssetImportTask()
+        task.filename, task.destination_path, task.destination_name = os.path.join(ART, name + ".wav"), "/Game/Audio", name
+        task.automated = task.replace_existing = task.save = True
+        tasks.append(task)
+    assets.import_asset_tasks(tasks)
+    for name in names:
+        sound = library.load_asset("/Game/Audio/" + name)
+        sound.set_editor_property("looping", True)
+        sound.set_editor_property("virtualization_mode", unreal.VirtualizationMode.PLAY_WHEN_SILENT)
+        library.save_asset("/Game/Audio/" + name, False)
+    unreal.log("RFE_CONTENT music %d" % len(names))
+
+
 def make_map():
     path = "/Game/Maps/SingingCut"
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -509,7 +593,7 @@ def make_map():
 
 
 # RFE_PARTS=materials,meshes redoes only those. Meshes look up their materials, so do both after a material change.
-steps = dict(textures=import_textures, materials=materials, meshes=meshes, sounds=import_sounds, map=make_map)
+steps = dict(textures=import_textures, materials=materials, meshes=meshes, sounds=import_sounds, music=import_music, map=make_map)
 for step in os.environ.get("RFE_PARTS", ",".join(steps)).split(","):
     steps[step]()
 unreal.log("RFE_CONTENT done")

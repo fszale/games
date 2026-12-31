@@ -13,6 +13,7 @@ import sys
 
 import numpy as np
 
+import art_siege
 import art_textures
 from art_core import Mesh, fbm, frame, noise3, rot, unit
 
@@ -1260,6 +1261,9 @@ def SpindleArms(m):
         m.tube(np.array([b, b + d * l * 0.4 + [-0.2, 0, 0], b + d * l * 0.75 + [0.1, 0, 0], b + d * l + [0.9, 0, 0]]), [1.1, 1.05, 0.95, 0.6], "M_Glove", 10)
     m.tube(np.array([at + [-2.6, 2.6, -3.0], at + [-0.4, 5.2, -1.4], at + [1.6, 6.8, 1.4]]), [1.4, 1.2, 0.7], "M_Glove", 10)
     sleeve(m, wrist + [-0.8, -0.2, -0.9], (-4, -30, -28))
+
+
+art_siege.register(model, globals())
 
 
 def build(names):

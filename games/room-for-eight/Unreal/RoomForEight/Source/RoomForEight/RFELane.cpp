@@ -1,4 +1,5 @@
 #include "RFELane.h"
+#include "RFEMusic.h"
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
 #endif
@@ -6,6 +7,8 @@
 #include "RFEFx.h"
 #include "RFEGame.h"
 #include "RFESky.h"
+#include "RFESiege.h"
+#include "RFESite.h"
 #include "RFESoldier.h"
 #include "RFETargets.h"
 #include "RFETuning.h"
@@ -97,6 +100,12 @@ void ARFEDrillSwitch::Tick(float DeltaSeconds)
 	if (Lamp && Game) { Lamp->SetScalarParameterValue(TEXT("Glow"), Game->IsIncomingFireOn() ? 5.f : 0.f); }
 }
 
+bool ARFEDrillSwitch::CanUse(const ARFESoldier&) const
+{
+	const ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>();
+	return Game && !(Game->GetSiege() && Game->GetSiege()->IsOn());
+}
+
 FString ARFEDrillSwitch::Prompt(const ARFESoldier&) const
 {
 	const ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>();
@@ -167,6 +176,17 @@ void ARFESeam::Brace(float Seconds)
 	Refresh();
 }
 
+void ARFESeam::WeldFor(float DeltaSeconds, bool bOutside, float Skill) { Weld(URFETuning::Get().WeldPerSecond * Skill * DeltaSeconds); }
+
+FString ARFESeam::WeldLabel() const { return Integrity >= 100.f ? TEXT("SEALED") : HasPlate() ? FString::Printf(TEXT("PLATE %.0f s"), PlateLeft) : FString(TEXT("SEAM OPEN")); }
+
+void ARFESeam::Close()
+{
+	Integrity = 100.f;
+	PlateLeft = 0.f;
+	Refresh();
+}
+
 void ARFESeam::Break()
 {
 	Integrity = Start;
@@ -201,6 +221,33 @@ int32 ARFESingingCut::ShelterAt(const FVector& Feet) const
 		if (IsWorking(Site) && FMath::Abs(D.X) < 270.f && FMath::Abs(D.Y) < 350.f && D.Z > -20.f && D.Z < 200.f) { return Site; }
 	}
 	return 0;
+}
+
+int32 ARFESingingCut::WallAt(const FVector& At, float Margin) const
+{
+	for (const int32 Side : { -1, 1 })
+	{
+		const FVector D = At - Center(Side);
+		if (FMath::Abs(D.X) < 330.f + Margin && FMath::Abs(D.Y) < 410.f + Margin && D.Z > -30.f && D.Z < 290.f + Margin) { return Side; }
+	}
+	return 0;
+}
+
+void ARFESingingCut::SetLamps(int32 Side, bool bOn)
+{
+	for (const TWeakObjectPtr<UPointLightComponent>& L : Lamps[Side > 0 ? 1 : 0]) { if (L.IsValid()) { L->SetVisibility(bOn); } }
+}
+
+void ARFESingingCut::SetPractice(bool bOn)
+{
+	for (ARFESkirl* S : Skirls) { S->SetDormant(!bOn); }
+	for (ARFESpitter* S : Spitters) { S->SetDormant(!bOn); }
+	for (ARFESeam* S : Seams) { if (bOn) { S->Break(); } else { S->Close(); } }
+	if (bOn)
+	{
+		for (ARFESkirl* S : Skirls) { S->Restart(); }
+		for (ARFESpitter* S : Spitters) { S->Restart(); }
+	}
 }
 
 ARFESingingCut::ARFESingingCut()
@@ -317,6 +364,7 @@ void ARFESingingCut::Lamp(const FVector& At, float Intensity, float Radius, bool
 	Light->SetCastShadows(bShadow);
 	Light->RegisterComponent();
 	Built.Add(Light);
+	for (const int32 Side : { -1, 1 }) { if (FVector::Dist2D(At, Center(Side)) < 400.f) { Lamps[Side > 0 ? 1 : 0].Add(Light); } }
 	// Tinted fills have no visible fitting.
 	if (Tint != RFEColor::Amber()) { return; }
 	Look(TEXT("SM_CageLamp"), At)->SetCastShadow(false);
@@ -341,6 +389,8 @@ void ARFESingingCut::Build()
 {
 	for (UActorComponent* C : Built) { if (IsValid(C)) { C->DestroyComponent(); } }
 	Built.Reset();
+	Lamps[0].Reset();
+	Lamps[1].Reset();
 	BuildGround();
 	BuildBunker(Reed(), TEXT("REED"));
 	BuildBunker(Bell(), TEXT("BELL"));
@@ -356,6 +406,12 @@ void ARFESingingCut::Build()
 	Look(TEXT("SM_Causeway"), FVector::ZeroVector);
 	Look(TEXT("SM_Trench"), FVector::ZeroVector);
 	Look(TEXT("SM_Cover"), FVector::ZeroVector);
+	// The barracks, well behind the line and midway between the bunkers.
+	Look(TEXT("SM_Barracks"), FVector(-2750, 0, 0));
+	Block(FVector(-3100, -500, 0), FVector(-2410, 500, 380));
+	Lamp(FVector(-2350, -150, 215), 5200, 900);
+	Lamp(FVector(-2350, 150, 215), 5200, 900);
+	Sign(FVector(-2393, 0, 237), 0, TEXT("BARRACKS"), 17, FColor(14, 16, 18));
 	Look(TEXT("SM_Peaks"), FVector::ZeroVector)->SetCastShadow(false);
 	if (GetWorld() && !GetWorld()->IsGameWorld()) { Look(TEXT("SM_SkyDome"), FVector::ZeroVector)->SetCastShadow(false); }
 }
@@ -531,9 +587,16 @@ void ARFESingingCut::BeginPlay()
 		Seams.Add(World->SpawnActor<ARFESeam>(C + FVector(285, 240, 85), FRotator::ZeroRotator));
 	}
 
+	for (const int32 Side : { -1, 1 })
+	{
+		ARFESite* S = World->SpawnActor<ARFESite>(Center(Side), FRotator::ZeroRotator);
+		S->Setup(this, Side);
+		Sites.Add(S);
+	}
+	Nav.Build(*World, R, B);
 	SkyActor = World->SpawnActor<ARFESky>();
+	Music = World->SpawnActor<ARFEMusic>();
 
-	TArray<ARFEBurrow*> Holes;
 	for (const FVector2D& At : Burrows) { Holes.Add(World->SpawnActor<ARFEBurrow>(FVector(At, 0), FRotator(0, Holes.Num() * 37.f, 0))); }
 	auto At = [&](int32 Hole) { return Holes[Hole]->GetActorLocation(); };
 

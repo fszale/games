@@ -2,9 +2,9 @@
 
 # Room for Eight
 
-*Working title · Design plan, with a first [firing lane graybox](Unreal/RoomForEight/README.md)*
+*Working title · Design plan, with a [playable six-minute siege](Unreal/RoomForEight/README.md)*
 
-**[Next firing lane pass](playtest-02.md)** · Ammunition, jump, protected kit exchanges, enemy arrivals and the sky over Ossa Vale.
+**[Play the first siege](Unreal/RoomForEight/README.md)** · Two bunkers to keep standing, eight kinds of enemy that hunt you, and a squad you can point at and send.
 
 [![Concept view through Reed's narrow firing slit toward a wave of coral sails](concepts/reed-slit.png)](visuals.md)
 

@@ -25,6 +25,9 @@ namespace RFEColor
 	inline FLinearColor Amber() { return Hex(TEXT("FFB564")); }
 	inline FLinearColor Copper() { return Hex(TEXT("B86A3C")); }
 	inline FLinearColor Salt() { return Hex(TEXT("C9D3DC")); }
+	inline FLinearColor Acid() { return Hex(TEXT("C8F04A")); }
+	inline FLinearColor Jade() { return Hex(TEXT("4FF0B0")); }
+	inline FLinearColor Violet() { return Hex(TEXT("8A6CF0")); }
 	inline FLinearColor Suit() { return Hex(TEXT("2A2628")); }
 }
 

@@ -6,6 +6,7 @@
 
 class ARFESoldier;
 class ARFESeam;
+class ARFEInteractable;
 class ARFETarget;
 class UAudioComponent;
 class UMaterialInstanceDynamic;
@@ -42,6 +43,7 @@ public:
 	/** Firing, flaming, venting, welding or bracing. Any of these ends a sprint. */
 	bool IsBusy() const;
 	bool IsWelding() const { return bWelding; }
+	bool IsFlaming() const { return bFlaming; }
 	float GetAimAlpha() const { return AimAlpha; }
 	int32 GetMagazine() const { return Magazine; }
 	int32 GetReserve() const { return Reserve; }
@@ -59,9 +61,14 @@ public:
 	bool IsVenting() const { return bVenting; }
 	float GetBraceAlpha() const;
 	float GetSpread() const;
-	ARFESeam* GetSeam() const { return Seam; }
+	ARFESeam* GetSeam() const;
+	/** Whatever the Spindle is pointed at within reach. */
+	ARFEInteractable* GetWork() const { return Work; }
+	FVector WeldPoint() const;
 	float GetHitMark() const { return HitMark; }
 	bool WasHinge() const { return bHingeMark; }
+	/** The last shot only cost it armour. */
+	bool WasPlate() const { return bPlateMark; }
 
 	/** Shots land where the eyes point unless the muzzle itself is blocked. */
 	bool Trace(const FVector& Direction, float Range, FHitResult& OutHit) const;
@@ -85,7 +92,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> MagazinePart;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> HeatMid;
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Loop;
-	UPROPERTY(Transient) TObjectPtr<ARFESeam> Seam;
+	UPROPERTY(Transient) TObjectPtr<ARFEInteractable> Work;
 
 	ERFEKit Kind = ERFEKit::Tine;
 	int32 Magazine = 30, Reserve = 150;
@@ -93,7 +100,7 @@ private:
 	bool bSupplied = false;
 	float Cooldown = 0.f, ReloadLeft = 0.f, Bloom = 0.f, AimAlpha = 0.f, Heat = 0.f;
 	float BraceHeld = 0.f, FlameTick = 0.f, FlamePuff = 0.f, HitMark = 0.f, WeldPuff = 0.f;
-	bool bOverheated = false, bVenting = false, bFlaming = false, bWelding = false, bHingeMark = false, bDryClick = false, bBraced = false;
+	bool bOverheated = false, bVenting = false, bFlaming = false, bWelding = false, bHingeMark = false, bPlateMark = false, bDryClick = false, bBraced = false;
 	int32 BurstIndex = 0;
 	float KickBack = 0.f, KickUp = 0.f, Lowered = 0.f, Bob = 0.f, EquipRise = 1.f;
 	FVector2D Sway = FVector2D::ZeroVector;

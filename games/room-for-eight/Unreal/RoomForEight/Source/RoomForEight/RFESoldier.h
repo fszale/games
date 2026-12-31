@@ -17,7 +17,8 @@ struct FInputActionValue;
 UENUM()
 enum class ERFEAction : uint8
 {
-	Forward, Left, Back, Right, Sprint, Crouch, Jump, Vault, Peek, Fire, Alternate, Reload, Interact, Count UMETA(Hidden)
+	Forward, Left, Back, Right, Sprint, Crouch, Jump, Vault, Peek, Fire, Alternate, Reload, Interact,
+	Order, OrderReed, OrderBell, OrderFollow, OrderHold, Count UMETA(Hidden)
 };
 
 /** The first-person body: movement, eyes, hit volumes and health. The carried kit lives in URFEKit. */
@@ -52,6 +53,10 @@ public:
 	bool WantsPeek() const;
 	bool IsDown() const { return DownTime >= 0.f; }
 	float GetHealth() const { return Health; }
+	/** Health per second a working bunker gives at this health. Slow near critical, faster as it comes back. */
+	static float HealRate(float AtHealth);
+	/** 0 to 1 while waiting for healing to start, 1 while it runs, 0 when there is nothing to heal or nowhere to do it. */
+	float GetHealAlpha() const;
 	float GetPeekAlpha() const { return PeekAlpha; }
 	float GetHurt() const { return Hurt; }
 	FVector GetHurtFrom() const { return HurtFrom; }
@@ -76,6 +81,8 @@ public:
 	void AddRecoil(float Pitch, float Yaw);
 	/** Fresh body at a spawn point. Placeholder for the squad takeover. */
 	void ResetAt(const FTransform& Where);
+	/** Thrown clear of a falling bunker. Health, tool and rounds stay as they are. */
+	void Eject(const FVector& Feet);
 	/** Bumped on every hit. Timed work compares it to notice an interruption. */
 	int32 HitCount = 0;
 
@@ -121,7 +128,7 @@ private:
 	float KickToRecover = 0.f, SinceKick = 1.f;
 	float Health = 100.f, Hurt = 0.f, DownTime = -1.f, StepDistance = 0.f;
 	FVector HurtFrom = FVector::ZeroVector;
-	float InteractTime = 0.f;
+	float InteractTime = 0.f, ShelterTime = 0.f;
 	int32 InteractHits = 0;
 	bool bInteractSpent = false, bWasFalling = false, bExchanging = false;
 	float Shrug = 0.f;

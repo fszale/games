@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "InputCoreTypes.h"
+#include "RFETuning.h"
 #include "RFESelfTest.generated.h"
 
 class ARFEGameMode;
@@ -44,7 +45,17 @@ private:
 	void AddTools();
 	void AddSorties();
 	void AddArrivals();
+	void AddHealing();
+	void AddMusic();
+	void AddAudioSync();
 	void AddFights();
+	// RFESiegeTest.cpp
+	void AddSites();
+	void AddSquad();
+	void AddHunters();
+	void AddNight();
+	void AddSiegeFrames();
+	void AddSiegeShots();
 	void AddFrames();
 	void AddShots();
 	void Check(const FString& Name, TFunction<EResult(float)> Run, float Limit = 20.f);
@@ -78,8 +89,14 @@ private:
 	float A = 0.f, B = 0.f, C = 0.f;
 	FVector Mark = FVector::ZeroVector;
 	TArray<FVector> LastAt;
+	/** The enemy a screenshot camera keeps in frame, and where the camera sits from it. */
+	const AActor* Follow0 = nullptr;
+	FVector Boom = FVector::ZeroVector;
 	TArray<uint8> LastPhase;
 	TArray<float> Times;
+	float HealDelay = 2.f;
+	/** For checks that compare exact damage. The next check gets healing back. */
+	void StopHealing() { HealDelay = GetDefault<URFETuning>()->HealDelay; GetMutableDefault<URFETuning>()->HealDelay = 1.e6f; }
 	double LastTick = 0.0;
 	TArray<FString> Kept;
 	int32 FightShots = 0, FightHits = 0, FightReloads = 0;

@@ -29,6 +29,8 @@ Build an original score from Nordic-inspired group chants, heavy drums and a Eur
 | Build and regroup | Low breath, muted machinery and space between drum hits | Barracks departures and door state |
 | First contact | Heavy drums lock to a steady dance pulse | Enemy approach and weapon reports |
 | Split assault | A second vocal group answers the first as both sites come under pressure | Which bunker needs help |
+| Lethari attack | The march: struck brass and glass tones in a stiff meter over the breath, without the chants | Plates opening to fire |
+| Both civilizations | Drums, chants and march together | Which side the shot came from |
 | Both sites down | Strip the voices away and thin the rhythm immediately | Countdown, contested footprint and restart |
 | Lift secured | Resolve the group response, then cut the low vibration | The sudden silence of the crossing |
 

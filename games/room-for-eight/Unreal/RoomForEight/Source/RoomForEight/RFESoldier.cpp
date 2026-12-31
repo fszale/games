@@ -3,6 +3,7 @@
 #include "RFEFx.h"
 #include "RFEGame.h"
 #include "RFELane.h"
+#include "RFESiege.h"
 #include "RFETuning.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -98,6 +99,11 @@ FKey ARFESoldier::DefaultKey(ERFEAction Action)
 	case ERFEAction::Alternate: return EKeys::RightMouseButton;
 	case ERFEAction::Reload: return EKeys::R;
 	case ERFEAction::Interact: return EKeys::E;
+	case ERFEAction::Order: return EKeys::T;
+	case ERFEAction::OrderReed: return EKeys::One;
+	case ERFEAction::OrderBell: return EKeys::Two;
+	case ERFEAction::OrderFollow: return EKeys::Three;
+	case ERFEAction::OrderHold: return EKeys::Four;
 	default: return EKeys::Invalid;
 	}
 }
@@ -105,7 +111,8 @@ FKey ARFESoldier::DefaultKey(ERFEAction Action)
 const TCHAR* ARFESoldier::ActionName(ERFEAction Action)
 {
 	static const TCHAR* Names[] = { TEXT("Move forward"), TEXT("Move left"), TEXT("Move back"), TEXT("Move right"), TEXT("Sprint"), TEXT("Crouch or slide"),
-		TEXT("Jump"), TEXT("Vault"), TEXT("Peek"), TEXT("Fire"), TEXT("Aim, vent or brace"), TEXT("Reload or cool"), TEXT("Interact") };
+		TEXT("Jump"), TEXT("Vault"), TEXT("Peek"), TEXT("Fire"), TEXT("Aim, vent or brace"), TEXT("Reload or cool"), TEXT("Interact"),
+		TEXT("Pick a soldier"), TEXT("Send to Reed"), TEXT("Send to Bell"), TEXT("Follow me"), TEXT("Hold this spot") };
 	static_assert(UE_ARRAY_COUNT(Names) == static_cast<int32>(ERFEAction::Count));
 	return Names[static_cast<int32>(Action)];
 }
@@ -191,6 +198,17 @@ void ARFESoldier::OnPressed(ERFEAction Action)
 		InteractTime = 0.f;
 		InteractHits = HitCount;
 		bInteractSpent = false;
+		break;
+	case ERFEAction::Order:
+	case ERFEAction::OrderReed:
+	case ERFEAction::OrderBell:
+	case ERFEAction::OrderFollow:
+	case ERFEAction::OrderHold:
+		if (const ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>(); Game && Game->GetSiege() && Game->GetSiege()->IsOn())
+		{
+			if (Action == ERFEAction::Order) { Game->GetSiege()->Select(); }
+			else { Game->GetSiege()->Order(static_cast<ERFEOrder>(static_cast<int32>(Action) - static_cast<int32>(ERFEAction::OrderReed))); }
+		}
 		break;
 	default: break;
 	}
@@ -287,12 +305,16 @@ void ARFESoldier::Tick(float DeltaSeconds)
 		EyeHeight = FMath::FInterpTo(EyeHeight, 28.f, DeltaSeconds, 7.f);
 		PeekAlpha = 0.f;
 		PlaceEyes();
-		if (DownTime >= URFETuning::Get().DownedTime)
+		if (ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>())
 		{
-			if (ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>()) { ResetAt(Game->SpawnPoint()); }
+			const bool bSiege = Game->GetSiege() && Game->GetSiege()->IsOn();
+			if (DownTime >= (bSiege ? URFETuning::Get().SiegeDownedTime : URFETuning::Get().DownedTime)) { ResetAt(Game->SpawnPoint()); }
 		}
 		return;
 	}
+	// Being inside is enough. Shooting, peeking, crouching and even taking hits never stop it, they only cost health.
+	ShelterTime = IsSupplied() ? ShelterTime + DeltaSeconds : 0.f;
+	if (ShelterTime >= URFETuning::Get().HealDelay) { Health = FMath::Min(100.f, Health + HealRate(Health) * DeltaSeconds); }
 	if (IsVaulting()) { TickVault(DeltaSeconds); }
 	else { TickMove(DeltaSeconds); }
 	TickEyes(DeltaSeconds);
@@ -635,6 +657,17 @@ float ARFESoldier::GetInteractAlpha() const
 	return Need > 0.f ? FMath::Clamp(InteractTime / Need, 0.f, 1.f) : 0.f;
 }
 
+float ARFESoldier::HealRate(float AtHealth)
+{
+	const URFETuning& T = URFETuning::Get();
+	return FMath::GetMappedRangeValueClamped(FVector2D(T.HealLowHealth, T.HealHighHealth), FVector2D(T.HealSlowRate, T.HealFastRate), AtHealth);
+}
+
+float ARFESoldier::GetHealAlpha() const
+{
+	return IsDown() || Health >= 100.f || ShelterTime <= 0.f ? 0.f : FMath::Clamp(ShelterTime / FMath::Max(0.01f, URFETuning::Get().HealDelay), 0.f, 1.f);
+}
+
 void ARFESoldier::TakeSpike(float Damage, const FVector& From)
 {
 	if (IsDown()) { return; }
@@ -664,6 +697,20 @@ void ARFESoldier::TakeSpike(float Damage, const FVector& From)
 	}
 }
 
+void ARFESoldier::Eject(const FVector& Where)
+{
+	StopSlide();
+	if (IsVaulting()) { VaultAlpha = -1.f; }
+	bExchanging = false;
+	bInteractSpent = true;
+	Kit->Interrupt();
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+	SetActorLocation(Where + FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f), false, nullptr, ETeleportType::TeleportPhysics);
+	Hurt = 1.f;
+	HurtFrom = Where + FVector(400, 0, 0);
+}
+
 void ARFESoldier::ResetAt(const FTransform& Where)
 {
 	StopSlide();
@@ -675,6 +722,7 @@ void ARFESoldier::ResetAt(const FTransform& Where)
 	if (Controller) { Controller->SetControlRotation(Where.Rotator()); }
 	Health = 100.f;
 	Hurt = 0.f;
+	ShelterTime = 0.f;
 	DownTime = -1.f;
 	EyeHeight = URFETuning::Get().StandEye;
 	PeekAlpha = 0.f;

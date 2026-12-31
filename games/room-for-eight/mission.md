@@ -15,7 +15,7 @@ On Ossa Vale, hold the crossing until the evacuation lift locks at **06:00**. On
 
 Reed commands the long salt fan. Bell overlooks a blind bend. The doors face south, so getting home from a sortie means rounding a corner. The sites are 45 metres apart. Aim for six seconds across the exposed causeway and ten through the trench. A sortie costs time away from [bunker healing](squad.md#get-people-home). Retreat while you can still reach a door.
 
-Start with a short untimed build. Let the squad start both frames, ping a foundation and help seal one, then check the firing arcs. Both shelters must be online before the player signals the lift. Each starts with eight soldiers, 100 structure and no shield. [Barracks reinforcements](squad.md) start on the signal.
+The current build starts with both bunkers already standing. Later, start with a short untimed build. Let the squad start both frames, ping a foundation and help seal one, then check the firing arcs. Both shelters must be online before the player signals the lift. Each starts with four soldiers, 100 structure and no shield. [Barracks reinforcements](squad.md) start on the signal.
 
 ## Difficulty
 
@@ -29,16 +29,22 @@ Choose before deployment. All quantities and timings are provisional. The six-mi
 
 Keep the specialist enemies in all three versions. Schedule arrivals within the active part of each wave. The quiet window stops fresh spawns, while surviving enemies keep fighting. The causeway challenge must be completed during the active attack. A cleared lane earns time to recover, rebuild or place a shield.
 
+## Enemies hunt people
+
+Nothing that can move stands still. Hunters within 40 m turn on anyone who steps outside, up to six on the player at once, and the rest stay on the bunker. They follow over the high road and through the trench a little faster than a sprint. Break line of sight for three seconds and they return to the nearest standing bunker. Breakers ignore people. Shooters keep their distance. Every leap and shot has a visible warning, and no enemy enters a bunker.
+
 ## Escalation
 
 Every wave must travel from a [physical origin](playtest-02.md) into the fight. Time arrivals at the lane with travel included. Keep passing traffic in the sky distinguishable from airborne threats.
 
 | Mission clock | Attack | Squad choice |
 | --- | --- | --- |
-| 00:00–01:15 | Two groups of eight **Skirls** race up the fan on folding legs. A raised tail warns of a leap. | Peek from Reed or meet them outside. At 01:15 surviving the wave earns **one shield level**. Choose a site and send a rig. |
-| 01:15–02:40 | Six Skirls turn toward Bell while two **Borers** clamp onto its shutters. Their pale hinges open before each pulse. | Cover the installer or hold the marked causeway for the [second award](campaign.md). At 02:40 choose level two at one site or level one at each if both awards were earned. |
-| 02:40–04:15 | A **Husher** unfolds a sail above the ridge and launches a visible spike at bright welds. Twelve Skirls split between sites. | Interrupt the sail with rifle fire, brace the seam or drag the operator home. |
-| 04:15–06:00 | Three packs of ten Skirls alternate lanes, joined by a Borer on each side and a final Husher. A low ground note warns of each pack. | Choose a fallback site or hold both for crossfire. An earned gun can clear one approach. |
+| 00:00–01:15 | **The Chorus feels out both sites.** Ten Skirls at Reed, eleven at Bell, six more at Reed, with four Weepers spitting acid behind them. | Peek from Reed or meet them outside. At 01:15 surviving the wave earns **one shield level**. |
+| 01:15–02:40 | **The Lethari alone.** Three Striders toward each bunker, a Skiff at each and an Anchor shelling Reed from far out. | Shoot when the plates open. Hold the high road for the [second award](campaign.md), paid at 02:40. |
+| 02:40–04:15 | **The full swarm.** 32 Skirls in three packs, three Borers, four Spitters, three Weepers and a Husher over each site. | Kill the Borers first, or keep a Spindle on the wall they chose. |
+| 04:15–06:00 | **Both at once.** 54 Skirls in four packs, five Striders, two Borers, an Anchor, two Skiffs, three Weepers and a Husher. | Choose a fallback site or hold both for crossfire. |
+
+Counts are for Medium, tuned in simulation. Unattended, Medium is lost after two to four minutes. A scripted player firing steadily from Reed's slit holds Easy, only just holds Medium and loses Hard at the last moment. The two civilizations never fight each other. No playtest has checked the difficulty with a person yet.
 
 Scheduled attackers carry over. A Borer pulse hits the bunker shield first. The first pulse to damage structure also jams the door open. A Kiln sweep can clear the threshold while an operator resets the door. Killing every attacker is optional.
 

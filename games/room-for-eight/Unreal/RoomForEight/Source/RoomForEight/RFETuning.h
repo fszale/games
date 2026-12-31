@@ -83,6 +83,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Spindle") float BraceTime = 0.8f;
 	UPROPERTY(Config, EditAnywhere, Category = "Spindle") float PlateLifetime = 10.f;
 
+	/** Seconds inside a working bunker before health starts to return. Leaving resets it. Hits do not. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker healing") float HealDelay = 2.f;
+	/** Health per second at or below HealLowHealth, rising evenly to HealFastRate at HealHighHealth. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker healing") float HealSlowRate = 3.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker healing") float HealFastRate = 8.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker healing") float HealLowHealth = 25.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker healing") float HealHighHealth = 75.f;
+
 	UPROPERTY(Config, EditAnywhere, Category = "Kit rack") float RackExchangeTime = 3.f;
 
 	// Practice fire. Placeholder drill rules until the Chorus arrive.
@@ -108,4 +116,73 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Sky") float FlybyRestMin = 45.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Sky") float FlybyRestMax = 90.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Sky") float FlybyTime = 48.f;
+
+	// Bunkers. Structure is out of 100.
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float ShieldPerLevel = 50.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float RepairInside = 5.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float RepairOutside = 10.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float RechargePerSecond = 10.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float InstallTime = 4.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float RebuildClearTime = 3.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float RebuildTime = 12.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float RebuildStructure = 40.f;
+	/** Two and three builders together work this many times faster than one. */
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float TwoBuilders = 1.6f;
+	UPROPERTY(Config, EditAnywhere, Category = "Bunker") float ThreeBuilders = 1.9f;
+
+	// What each attack takes off a bunker.
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to bunkers") float SkirlClaw = 1.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to bunkers") float AcidHit = 3.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to bunkers") float HusherHit = 4.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to bunkers") float BorerPulse = 8.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to bunkers") float BoltHit = 2.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to bunkers") float AnchorShell = 10.f;
+
+	// What each attack takes off a person.
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to people") float LeapDamage = 14.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to people") float SprayDamage = 14.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to people") float LobDamage = 22.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to people") float NeedleDamage = 7.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to people") float BoltDamage = 8.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to people") float BeamDamage = 9.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to people") float BlastDamage = 45.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to people") float AcidPerSecond = 7.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Damage to people") float AcidTime = 4.f;
+
+	// Hunting.
+	UPROPERTY(Config, EditAnywhere, Category = "Hunting") float NoticeRange = 4000.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Hunting") float NoticeTime = 0.7f;
+	UPROPERTY(Config, EditAnywhere, Category = "Hunting") int32 MaxChasers = 6;
+	UPROPERTY(Config, EditAnywhere, Category = "Hunting") float LoseSightTime = 3.f;
+
+	// Swarm and machines.
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float WeeperHealth = 130.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float WeeperSpeed = 560.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float BorerHealth = 460.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float BorerSpeed = 270.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float HusherHealth = 320.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float StriderPlate = 220.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float StriderHealth = 170.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float StriderSpeed = 380.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float AnchorPlate = 420.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float AnchorHealth = 300.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float AnchorSpeed = 240.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float SkiffPlate = 160.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float SkiffHealth = 160.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Enemies") float PlateMendTime = 6.f;
+
+	// Squad.
+	UPROPERTY(Config, EditAnywhere, Category = "Squad") int32 StartPerBunker = 4;
+	UPROPERTY(Config, EditAnywhere, Category = "Squad") int32 PerBunker = 8;
+	UPROPERTY(Config, EditAnywhere, Category = "Squad") int32 SquadLimit = 22;
+	UPROPERTY(Config, EditAnywhere, Category = "Squad") float BarracksTime = 30.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Squad") float TrooperSpeed = 520.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Squad") float TrooperDamage = 8.f;
+	/** How much a squad Spindle does beside the player's own. */
+	UPROPERTY(Config, EditAnywhere, Category = "Squad") float TrooperWeld = 0.35f;
+
+	// The night's work.
+	UPROPERTY(Config, EditAnywhere, Category = "Siege") float LoseTime = 30.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Siege") float HoldRoadTime = 20.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Siege") float SiegeDownedTime = 4.f;
 };

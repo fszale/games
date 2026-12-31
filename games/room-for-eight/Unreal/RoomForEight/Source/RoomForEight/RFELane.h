@@ -4,12 +4,17 @@
 #include "GameFramework/Actor.h"
 #include "RFEFx.h"
 #include "RFEKit.h"
+#include "RFENav.h"
 #include "RFELane.generated.h"
 
 class ARFESoldier;
 class ARFESkirl;
+class ARFEBurrow;
 class ARFESpitter;
+class ARFEMusic;
 class ARFESky;
+class ARFESite;
+class UPointLightComponent;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 
@@ -31,6 +36,15 @@ public:
 	virtual FString Refusal(const ARFESoldier& Soldier) const { return FString(); }
 	virtual FString Prompt(const ARFESoldier& Soldier) const { return FString(); }
 	virtual void Use(ARFESoldier& Soldier) {}
+
+	/** Something a Spindle works on by holding the trigger. */
+	virtual bool CanWeld(const ARFESoldier& Soldier) const { return false; }
+	/** One frame of work from one builder. bOutside is judged at the builder's feet. */
+	virtual void WeldFor(float DeltaSeconds, bool bOutside, float Skill = 1.f) {}
+	virtual FVector SparkPoint() const { return GetActorLocation(); }
+	/** What the ring around the crosshair shows, 0 to 1, and the words beside it. */
+	virtual float WeldAlpha() const { return 0.f; }
+	virtual FString WeldLabel() const { return FString(); }
 
 	FVector HalfSize = FVector(20, 45, 45);
 };
@@ -61,6 +75,8 @@ class ARFEDrillSwitch : public ARFEInteractable
 public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	/** Practice only. A siege does not take requests. */
+	virtual bool CanUse(const ARFESoldier& Soldier) const override;
 	virtual FString Prompt(const ARFESoldier& Soldier) const override;
 	virtual void Use(ARFESoldier& Soldier) override;
 
@@ -79,10 +95,17 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	/** Used by the Spindle rig only. */
 	virtual bool CanUse(const ARFESoldier& Soldier) const override { return false; }
+	virtual bool CanWeld(const ARFESoldier& Soldier) const override { return true; }
+	virtual void WeldFor(float DeltaSeconds, bool bOutside, float Skill) override;
+	virtual FVector SparkPoint() const override { return WeldPoint(); }
+	virtual float WeldAlpha() const override { return Integrity / 100.f; }
+	virtual FString WeldLabel() const override;
 
 	void Weld(float Amount);
 	void Brace(float Seconds);
 	void Break();
+	/** Whole again, for the start of a siege. */
+	void Close();
 	bool HasPlate() const { return PlateLeft > 0.f; }
 	float GetPlateLeft() const { return PlateLeft; }
 	float GetIntegrity() const { return Integrity; }
@@ -129,10 +152,24 @@ public:
 	int32 ShelterAt(const FVector& Feet) const;
 	/**
 	 * The one switch between a shelter and its services. Supply, fuel and exchange protection all ask ShelterAt, and that asks here.
-	 * Structure damage will call SetWorking(Site, false) on collapse and true after a rebuild. Nothing calls it yet outside the checks.
+	 * ARFESite calls SetWorking(Site, false) on collapse and true after a rebuild.
 	 */
 	bool IsWorking(int32 Site) const { return bWorking[Site > 0 ? 1 : 0]; }
 	void SetWorking(int32 Site, bool bNow) { bWorking[Site > 0 ? 1 : 0] = bNow; }
+	/** The bunker itself, with its health, shield and damage. */
+	ARFESite* Site(int32 Side) const { return Sites.IsValidIndex(Side > 0 ? 1 : 0) ? Sites[Side > 0 ? 1 : 0] : nullptr; }
+	FVector Center(int32 Side) const { return Side < 0 ? Reed() : Bell(); }
+	/** Which bunker this point touches, walls and skirts included: -1, 1 or 0. */
+	int32 WallAt(const FVector& At, float Margin = 60.f) const;
+	/** Lamps of a fallen bunker go out. */
+	void SetLamps(int32 Side, bool bOn);
+	/** The barracks door, where reinforcements come out. */
+	FVector Barracks() const { return FVector(-2380, 0, 0); }
+	/** Practice targets, or an empty field for a siege. */
+	void SetPractice(bool bOn);
+	const FRFENav& Ways() const { return Nav; }
+	UPROPERTY(Transient) TArray<TObjectPtr<ARFESite>> Sites;
+	UPROPERTY(Transient) TArray<TObjectPtr<ARFEBurrow>> Holes;
 
 	static constexpr float SillZ = 182.f;
 	static constexpr float LintelZ = 214.f;
@@ -141,9 +178,12 @@ public:
 	UPROPERTY(Transient) TArray<TObjectPtr<ARFESpitter>> Spitters;
 	UPROPERTY(Transient) TArray<TObjectPtr<ARFESeam>> Seams;
 	UPROPERTY(Transient) TObjectPtr<ARFESky> SkyActor;
+	UPROPERTY(Transient) TObjectPtr<ARFEMusic> Music;
 
 private:
 	bool bWorking[2] = { true, true };
+	FRFENav Nav;
+	TArray<TWeakObjectPtr<UPointLightComponent>> Lamps[2];
 	void Build();
 	void BuildGround();
 	void BuildBunker(const FVector& At, const TCHAR* Label);

@@ -230,7 +230,10 @@ void URFEKit::FireTine()
 		if (ARFETarget* Target = Cast<ARFETarget>(Hit.GetActor()))
 		{
 			bHingeMark = Target->IsHinge(Hit.GetComponent());
+			Target->bByPlayer = true;
 			Target->ApplyHit(T.TineDamage, bHingeMark);
+			bPlateMark = Target->WasArmoured();
+			if (bPlateMark) { bHingeMark = false; }
 			HitMark = 1.f;
 			++ShotsHit;
 			ARFEFx::Play2D(this, bHingeMark ? TEXT("S_HitHinge") : TEXT("S_HitBody"), 0.55f);
@@ -348,7 +351,9 @@ void URFEKit::AdvanceKiln(float DeltaSeconds)
 			}
 			if (!bClear) { continue; }
 			It->Ignite(T.KilnBurnPerSecond, T.KilnBurnTime);
-			It->ApplyHit(T.KilnDamagePerSecond * Step, false);
+			It->bByPlayer = true;
+			It->ApplyHit(T.KilnDamagePerSecond * Step * It->BurnScale(), false);
+			bPlateMark = It->WasArmoured();
 			HitMark = FMath::Max(HitMark, 0.6f);
 			bHingeMark = false;
 		}
@@ -362,25 +367,26 @@ void URFEKit::AdvanceSpindle(float DeltaSeconds)
 {
 	const URFETuning& T = URFETuning::Get();
 	ARFESoldier* Me = Soldier();
-	Seam = nullptr;
+	Work = nullptr;
 	float Best = T.WeldReach;
-	for (TActorIterator<ARFESeam> It(GetWorld()); It; ++It)
+	for (TActorIterator<ARFEInteractable> It(GetWorld()); It; ++It)
 	{
 		float Distance = 0.f;
-		if (It->LookedAt(Me->Eyes->GetComponentLocation(), Me->GetControlRotation().Vector(), Best, Distance)) { Seam = *It; Best = Distance; }
+		if (It->CanWeld(*Me) && It->LookedAt(Me->Eyes->GetComponentLocation(), Me->GetControlRotation().Vector(), Best, Distance)) { Work = *It; Best = Distance; }
 	}
-	bWelding = Seam && TriggerDown() && !AlternateDown() && Seam->GetIntegrity() < 100.f;
+	ARFESeam* Seam = GetSeam();
+	bWelding = Work && TriggerDown() && !AlternateDown() && Work->WeldAlpha() < 1.f;
 	SetLoop(TEXT("S_WeldLoop"), bWelding, 0.7f);
 	if (bWelding)
 	{
-		Seam->Weld(T.WeldPerSecond * DeltaSeconds);
+		Work->WeldFor(DeltaSeconds, Me->GetShelter() == 0);
 		WeldPuff -= DeltaSeconds;
 		if (WeldPuff <= 0.f)
 		{
 			WeldPuff = 0.035f;
 			if (ARFEFx* Fx = ARFEFx::Get(this))
 			{
-				const FVector At = Seam->WeldPoint();
+				const FVector At = Work->SparkPoint();
 				for (int32 i = 0; i < 3; ++i) { Fx->Spark(At, FMath::VRand() * FMath::FRandRange(90.f, 280.f) + FVector(0, 0, 90) - Me->GetActorForwardVector() * 60.f, FMath::FRandRange(0.6f, 1.3f), FMath::FRandRange(0.3f, 0.8f), RFEColor::Amber(), 12.f); }
 				Fx->Spark(At, FVector::ZeroVector, FMath::FRandRange(9.f, 17.f), 0.06f, FLinearColor(0.65f, 0.82f, 1.f), 14.f, 0.f);
 				Fx->Smoke(At, FVector(0, 0, 90) + FMath::VRand() * 20.f, 5.f, 45.f, 1.1f, FLinearColor(0.35f, 0.36f, 0.38f), 0.14f);
@@ -402,6 +408,9 @@ void URFEKit::AdvanceSpindle(float DeltaSeconds)
 	else { BraceHeld = 0.f; }
 	if (!AlternateDown()) { bBraced = false; }
 }
+
+ARFESeam* URFEKit::GetSeam() const { return Cast<ARFESeam>(Work.Get()); }
+FVector URFEKit::WeldPoint() const { return Work ? Work->SparkPoint() : MuzzlePoint(); }
 
 void URFEKit::SetLoop(const TCHAR* Sound, bool bOn, float Volume)
 {

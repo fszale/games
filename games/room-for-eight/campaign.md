@@ -27,7 +27,7 @@ Proposed tuning uses 100 structure and 50 shield capacity per level. Show **one 
 
 ## Proposed encounters
 
-At Hanging Ford, the [Lethari](field-guide.md#05-lethari) defend spawning channels beneath the ferry route. These living pilots build and decorate their own armored shells. Their blockade can become hostile if the crew forces a crossing. Read the pilot's signals, wait for a safe channel or disable a blocking mechanism under pressure. The Chorus remains a separate threat.
+The Lethari already attack on the first map, in the second and last waves. Later they get ground of their own. At Hanging Ford, the [Lethari](field-guide.md#05-lethari) defend spawning channels beneath the ferry route. These living pilots build and decorate their own armored shells. Their blockade turns hostile when the crew forces a crossing. Read the pilot's signals, wait for a safe channel or disable a blocking mechanism under pressure. The Chorus remains a separate threat.
 
 On the Bent Ladder, a [Husher](field-guide.md#06-husher) can see a bright weld across the ravine. Keep a rifle facing the open sky while a rig restores the ledge site. The same unfolding sail warns of an attack on Ossa Vale.
 

@@ -36,6 +36,12 @@ Every gameplay action gets its own editable row, including each movement directi
 
 Radio navigation consumes its inputs while open. Confirming an order cannot fire a weapon. Closing the roster restores normal aim. Keep movement available and keep time running. Pause freezes solo action while editing bindings.
 
+## In the current build
+
+Point at a soldier and press T. Their name appears with 1 Go to Reed, 2 Go to Bell, 3 Follow me and 4 Hold this spot. These five are rows on the Controls page like every other action. The taps, holds and rosters below come with the full radio.
+
+A round radar in the top right covers 40 m and turns with the player. Red dots walk, red triangles fly, blue squares are teammates and white outlines are bunkers, which flash when attacked. A bunker out of range gets an arrow and a name on the rim.
+
 ## Call for help
 
 **Aim and tap radio** on a wounded ally. On release send them to the nearest reachable working shelter by walkable distance, including a full one that can arrange an exchange. A downed soldier needs a carrier. Dispatch a free rescuer or report that help is needed. A missed tap gives feedback without moving anyone.
