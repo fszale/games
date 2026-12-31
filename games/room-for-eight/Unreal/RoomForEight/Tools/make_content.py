@@ -180,7 +180,10 @@ base = lerp(base, float3(0.40, 0.43, 0.47) * (0.75 + 0.4 * k.g), dust * 0.72);
 Rough = saturate(lerp(Roughness + (k.g - 0.5) * RoughVary + (1 - open) * 0.2, BareRough + (k.g - 0.5) * 0.35, bare));
 Metal = lerp(Metallic, BareMetal, bare) * (1 - dust);
 Rough = lerp(Rough, 0.92, dust * 0.8);
-Emit = GlowColor.rgb * (Hit * 1.5 * (0.25 + k.b) + Glow * (0.25 + k.b) + Seam * pow(saturate(k.b), 3));
+// Backlit things need an edge: the sky caught at a grazing angle, broken up by the relief.
+float graze = Fres * saturate(0.35 + k.r) * open;
+base = lerp(base, Sheen.rgb, graze * SheenAmount);
+Emit = Sheen.rgb * graze * SheenAmount * 0.16 + GlowColor.rgb * (Hit * 1.5 * (0.25 + k.b) + Glow * (0.25 + k.b) + Seam * pow(saturate(k.b), 3));
 Occ = lerp(0.35, 1, open) * lerp(0.75, 1, k.r);
 return base;
 """
@@ -233,7 +236,7 @@ base *= lerp(0.6, 1, VC.g);
 // Damp hollows hold a skin of brine that mirrors the bright gap in the sky.
 float damp = smoothstep(0.52, 0.68, far2.b + (0.4 - k.r) * 0.35 + (far1.g - 0.8) * -0.25) * saturate(1 - abs(1 - Up.z) * 40) * (1 - grit * 0.5);
 base *= 1 - damp * 0.38;
-Rough = saturate(lerp(lerp(0.82 + (k.g - 0.8) * 0.5, 0.78, grit), 0.20 + k.r * 0.35, damp));
+Rough = saturate(lerp(lerp(0.82 + (k.g - 0.8) * 0.5, 0.78, grit), 0.36 + k.r * 0.35, damp));
 Occ = lerp(0.7, 1, saturate(k.r * 1.6)) * lerp(1, 0.6 + 0.4 * g1.r, grit);
 return base;
 """
@@ -259,10 +262,14 @@ def materials():
     g.scalar(Tile=1.6, Bump=0.45, Wear=0.9, Dirt=1.0, RustAmount=0.9, Vary=0.15, Roughness=0.55, RoughVary=0.6, BareRough=0.38, Metallic=0.1, BareMetal=1.0, Glow=0.0, Seam=0.0)
     # Set per component as primitive data 0, so a whole pack shares one material and still flashes one at a time.
     g.feed("Hit", g.node("ScalarParameter", parameter_name="Hit", default_value=0.0, use_custom_primitive_data=True, primitive_data_index=0))
+    # The plain surface normal: the material's own one comes out of the same node.
+    fres = g.node("Fresnel", exponent=2.6, base_reflect_fraction=0.02)
+    edit.connect_material_expressions(g.node("VertexNormalWS"), "", fres, "Normal")
+    g.feed("Fres", fres).color(Sheen=unreal.LinearColor(0.5, 0.6, 0.8, 1)).scalar(SheenAmount=0.0)
     g.shade(SURFACE, lit + [("Metal", 1, MP.MP_METALLIC), ("Emit", 3, MP.MP_EMISSIVE_COLOR)])
     surface = g.done()
     dark = unreal.LinearColor(0.045, 0.047, 0.052, 1)
-    ceramic, weave, shell = [dict(Relief="T_%s_N" % n, Mask="T_%s_M" % n) for n in ("Ceramic", "Weave", "Shell")]
+    ceramic, weave, shell, enamel = [dict(Relief="T_%s_N" % n, Mask="T_%s_M" % n) for n in ("Ceramic", "Weave", "Shell", "Enamel")]
     instance("M_Petrol", surface, dict(Metallic=0.15, Roughness=0.58), dict(Color=unreal.LinearColor(0.020, 0.062, 0.062, 1)))
     instance("M_Steel", surface, dict(Metallic=0.8, Roughness=0.50, Dirt=0.8, RustAmount=0.7), dict(Color=dark, Bare=unreal.LinearColor(0.26, 0.25, 0.23, 1)))
     instance("M_Deck", surface, dict(Metallic=0.8, Roughness=0.52, Dirt=1.1, Wear=1.05, Vary=0.25), dict(Color=unreal.LinearColor(0.075, 0.075, 0.078, 1)))
@@ -274,8 +281,8 @@ def materials():
              dict(Color=unreal.LinearColor(0.50, 0.44, 0.34, 1), Bare=unreal.LinearColor(0.20, 0.17, 0.14, 1), Stain=unreal.LinearColor(0.20, 0.15, 0.10, 1), Rust=unreal.LinearColor(0.24, 0.17, 0.11, 1)), ceramic)
     instance("M_Weave", surface, dict(Tile=0.16, Metallic=0.0, Roughness=0.88, Wear=0.0, Dirt=0.35, RoughVary=0.2, Bump=1.3), dict(Color=rgb("2A2628", 1.9), Stain=unreal.LinearColor(0.075, 0.055, 0.042, 1)), weave)
     instance("M_Glove", surface, dict(Tile=0.10, Metallic=0.0, Roughness=0.70, Wear=0.25, BareMetal=0.0, BareRough=0.6, Dirt=0.6, RoughVary=0.4, Bump=0.8), dict(Color=unreal.LinearColor(0.036, 0.030, 0.027, 1), Bare=unreal.LinearColor(0.12, 0.09, 0.07, 1)), weave)
-    instance("M_Shell", surface, dict(Tile=0.55, Metallic=0.35, Roughness=0.36, Wear=0.45, BareMetal=0.2, BareRough=0.35, Dirt=0.3, RustAmount=0.0, Bump=0.8, Seam=0.03),
-             dict(Color=unreal.LinearColor(0.040, 0.050, 0.066, 1), Bare=unreal.LinearColor(0.20, 0.20, 0.24, 1), Stain=unreal.LinearColor(0.10, 0.045, 0.05, 1)), shell)
+    instance("M_Shell", surface, dict(Tile=0.55, Metallic=0.35, Roughness=0.36, Wear=0.45, BareMetal=0.2, BareRough=0.35, Dirt=0.55, RustAmount=0.0, Bump=1.25, Vary=0.3, Seam=0.05, SheenAmount=0.85),
+             dict(Color=unreal.LinearColor(0.066, 0.060, 0.072, 1), Bare=unreal.LinearColor(0.26, 0.22, 0.22, 1), Stain=unreal.LinearColor(0.15, 0.062, 0.045, 1), Sheen=unreal.LinearColor(0.46, 0.44, 0.62, 1)), shell)
 
     # The same coats on things that have stood outside for years.
     instance("M_PetrolWall", surface, dict(Metallic=0.1, Roughness=0.66, Weather=1.0, Dirt=1.2, Wear=1.0), dict(Color=unreal.LinearColor(0.024, 0.047, 0.050, 1)))
@@ -284,11 +291,11 @@ def materials():
              dict(Color=unreal.LinearColor(0.47, 0.43, 0.36, 1), Bare=unreal.LinearColor(0.20, 0.17, 0.14, 1), Stain=unreal.LinearColor(0.17, 0.14, 0.11, 1), Rust=unreal.LinearColor(0.24, 0.17, 0.11, 1)), ceramic)
 
     # Lethari enamel, brass and inlay. The violet and jade never appear on anything human.
-    instance("M_Indigo", surface, dict(Metallic=0.45, Roughness=0.24, Wear=0.35, Dirt=0.2, RustAmount=0.0, RoughVary=0.25, Vary=0.25, Bump=0.25, BareMetal=1.0, BareRough=0.3), dict(Color=unreal.LinearColor(0.045, 0.026, 0.200, 1), Bare=unreal.LinearColor(0.55, 0.38, 0.16, 1), Stain=unreal.LinearColor(0.02, 0.012, 0.07, 1)))
-    instance("M_Brass", surface, dict(Metallic=1.0, Roughness=0.30, Wear=0.45, Dirt=0.6, RustAmount=0.2, Tile=0.6), dict(Color=unreal.LinearColor(0.46, 0.29, 0.10, 1), Bare=unreal.LinearColor(0.80, 0.58, 0.26, 1), Stain=unreal.LinearColor(0.05, 0.06, 0.04, 1)))
+    instance("M_Indigo", surface, dict(Tile=0.85, Metallic=0.25, Roughness=0.30, Wear=0.86, Dirt=0.0, RustAmount=0.0, RoughVary=0.3, Vary=0.35, Bump=0.5, BareMetal=0.9, BareRough=0.34, SheenAmount=0.5), dict(Color=unreal.LinearColor(0.062, 0.040, 0.155, 1), Bare=unreal.LinearColor(0.62, 0.50, 0.33, 1), Stain=unreal.LinearColor(0.02, 0.012, 0.07, 1), Sheen=unreal.LinearColor(0.42, 0.34, 0.75, 1)), enamel)
+    instance("M_Brass", surface, dict(Metallic=0.95, Roughness=0.40, Wear=0.62, Dirt=1.3, RustAmount=0.55, Tile=0.6), dict(Color=unreal.LinearColor(0.215, 0.155, 0.095, 1), Bare=unreal.LinearColor(0.62, 0.47, 0.28, 1), Stain=unreal.LinearColor(0.040, 0.044, 0.038, 1), Rust=unreal.LinearColor(0.07, 0.13, 0.11, 1)))
     instance("M_Gold", surface, dict(Metallic=1.0, Roughness=0.2, Wear=0.2, Dirt=0.1, RustAmount=0.0), dict(Color=unreal.LinearColor(0.90, 0.60, 0.18, 1)))
     instance("M_Ivory", surface, dict(Metallic=0.0, Roughness=0.32, Wear=0.3, Dirt=0.5, RustAmount=0.0, BareMetal=0.0, Bump=0.3), dict(Color=unreal.LinearColor(0.68, 0.60, 0.46, 1), Bare=unreal.LinearColor(0.35, 0.28, 0.20, 1), Stain=unreal.LinearColor(0.30, 0.22, 0.14, 1)))
-    instance("M_Jade", surface, dict(Metallic=0.0, Roughness=0.26, Wear=0.0, Dirt=0.25, RustAmount=0.0, RoughVary=0.2, Bump=0.5, Tile=0.35, Seam=0.10), dict(Color=unreal.LinearColor(0.035, 0.26, 0.17, 1), Stain=unreal.LinearColor(0.02, 0.09, 0.08, 1), GlowColor=rgb("4FF0B0")), shell)
+    instance("M_Jade", surface, dict(Metallic=0.0, Roughness=0.26, Wear=0.0, Dirt=0.25, RustAmount=0.0, RoughVary=0.2, Bump=0.6, Tile=0.28, Vary=0.75, Seam=0.06, SheenAmount=0.9), dict(Color=unreal.LinearColor(0.30, 0.44, 0.36, 1), Stain=unreal.LinearColor(0.30, 0.17, 0.27, 1), Sheen=unreal.LinearColor(0.75, 0.55, 0.80, 1), GlowColor=rgb("4FF0B0")), shell)
     # The three soldiers. Painted plate that chips to primer, never to bright metal, so the colour reads far away.
     plate = dict(Tile=1.1, Bump=0.55, Metallic=0.05, Roughness=0.56, Wear=0.72, BareMetal=0.35, BareRough=0.5, Dirt=1.35, RustAmount=0.3, Vary=0.14, RoughVary=0.5)
     instance("M_ArmorRed", surface, plate, dict(Color=unreal.LinearColor(0.235, 0.014, 0.010, 1), Bare=unreal.LinearColor(0.16, 0.13, 0.11, 1), Stain=unreal.LinearColor(0.05, 0.018, 0.012, 1), Rust=unreal.LinearColor(0.10, 0.03, 0.02, 1)))
@@ -318,23 +325,29 @@ def materials():
     edit.connect_material_expressions(g.node("CameraPositionWS"), "", eye, "")
     g.texture("Relief", "T_Salt_N", True).texture("Mask", "T_Salt_M").world().vertex().feed("Eye", eye)
     g.texture("GritRelief", "T_Rock_N", True).texture("Grit", "T_Rock_M")
-    g.color(Low=rgb("7E8B9C", 0.46), High=rgb("DCE4EA", 0.66), Stain=rgb("736F70", 0.46), Dirt=unreal.LinearColor(0.060, 0.056, 0.058, 1)).scalar(Tile=7.0, Bump=1.0, GritAmount=0.92)
+    g.color(Low=rgb("858E9F", 0.50), High=rgb("DDE2EA", 0.72), Stain=rgb("736F70", 0.46), Dirt=unreal.LinearColor(0.060, 0.056, 0.058, 1)).scalar(Tile=7.0, Bump=1.0, GritAmount=0.72)
     g.shade(SALT, lit)
     g.done()
 
-    g = Graph("M_Sail", two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    g = Graph("M_Sail", two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, blend_mode=unreal.BlendMode.BLEND_MASKED)
     g.vertex().feed("UV", g.node("TextureCoordinate")).texture("Mask", "T_Shell_M")
     g.color(Color=rgb("FF806F")).scalar(Roughness=0.42)
-    g.feed("Glow", g.node("ScalarParameter", parameter_name="Glow", default_value=0.4, use_custom_primitive_data=True, primitive_data_index=0))
+    g.feed("Glow", g.node("ScalarParameter", parameter_name="Glow", default_value=0.4, use_custom_primitive_data=True, primitive_data_index=1))
     g.shade("""
 float4 k = Texture2DSample(Mask, MaskSampler, UV * float2(0.6, 1.3));
 float vein = saturate(VC.a), tip = VC.r;
-float3 skin = Color.rgb * lerp(0.10, 0.42, UV.y) * (0.6 + 0.7 * k.r) * float3(1, 0.85, 0.9);
-Through = lerp(skin * 1.3, Color.rgb * 0.3, vein * 0.6);
-Emit = Color.rgb * Glow * (0.02 + 0.05 * UV.y + 1.5 * vein * (0.25 + 0.75 * UV.y) + 0.35 * tip);
+float3 pale = lerp(Color.rgb, float3(1.0, 0.86, 0.74), 0.55);
+float3 skin = lerp(Color.rgb * float3(0.42, 0.20, 0.20), pale * 0.62, smoothstep(0.05, 1.0, UV.y)) * (0.55 + 0.7 * k.r);
+// Fine threads between the ribs, like a leaf held against the light.
+float thread = smoothstep(0.62, 0.95, abs(frac(UV.x * 15 + 0.35 * sin(UV.y * 21) + k.r * 0.5) - 0.5) * 2) * 0.45;
+Through = lerp(skin * float3(1.9, 1.35, 1.2), Color.rgb * 0.22, saturate(vein * 0.7 + thread * 0.5));
+Emit = Color.rgb * Glow * (0.03 + 0.10 * UV.y + 0.75 * vein * (0.2 + 0.8 * UV.y) + 0.10 * tip);
 Rough = Roughness + 0.2 * k.g;
-return lerp(skin, float3(0.85, 0.50, 0.42), vein * 0.7);
-""", [("Base", 3, MP.MP_BASE_COLOR), ("Through", 3, MP.MP_SUBSURFACE_COLOR), ("Emit", 3, MP.MP_EMISSIVE_COLOR), ("Rough", 1, MP.MP_ROUGHNESS)])
+// The far edge is worn through: holes and tatters, dithered so they stay soft.
+float torn = tip * 0.9 + pow(tip, 4) * 0.9 + smoothstep(0.55, 1.0, UV.y) * 0.25 - vein * 0.8;
+Cut = lerp(0.93, 0.0, saturate((torn - k.g * 0.75 - 0.05) * 3.0));
+return lerp(skin, pale * 0.55, vein * 0.55);
+""", [("Base", 3, MP.MP_BASE_COLOR), ("Through", 3, MP.MP_SUBSURFACE_COLOR), ("Emit", 3, MP.MP_EMISSIVE_COLOR), ("Rough", 1, MP.MP_ROUGHNESS), ("Cut", 1, MP.MP_OPACITY_MASK)])
     g.done()
 
     sail = library.load_asset("/Game/Materials/M_Sail")

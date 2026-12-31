@@ -113,7 +113,7 @@ void ARFEStrider::BeginPlay()
 	Radius = 95.f;
 	const FVector Hull(0, 0, 192);
 	Shells.Add(RFEParts::Asset(this, Figure, TEXT("SM_StriderHull"), Hull));
-	Pilot = RFEParts::Asset(this, Figure, TEXT("SM_LethariPilot"), Hull + FVector(22, 0, -4));
+	Pilot = RFEParts::Asset(this, Figure, TEXT("SM_LethariPilot"), Hull + FVector(22, 0, -4), FRotator::ZeroRotator, FVector(1.22f));
 	Shells.Add(Pilot);
 	for (const float Out : { -1.f, 1.f })
 	{
@@ -240,7 +240,7 @@ void ARFEAnchor::BeginPlay()
 	const FVector Hull(0, 0, 150);
 	Shells.Add(RFEParts::Asset(this, Figure, TEXT("SM_AnchorHull"), Hull));
 	Gun = RFEParts::Asset(this, Figure, TEXT("SM_AnchorGun"), Hull + FVector(-10, 0, 100));
-	Pilot = RFEParts::Asset(this, Figure, TEXT("SM_LethariPilot"), Hull + FVector(92, 0, 6));
+	Pilot = RFEParts::Asset(this, Figure, TEXT("SM_LethariPilot"), Hull + FVector(92, 0, 6), FRotator::ZeroRotator, FVector(1.6f));
 	Shells.Add(Gun);
 	Shells.Add(Pilot);
 	for (int32 i = 0; i < 4; ++i)

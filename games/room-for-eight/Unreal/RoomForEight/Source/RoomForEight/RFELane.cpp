@@ -261,9 +261,9 @@ ARFESingingCut::ARFESingingCut()
 	Sun->SetMobility(EComponentMobility::Movable);
 	// Low behind the split peak and to its right, so sails and salt are lit from behind and shadows reach for the bunkers.
 	Sun->SetRelativeRotation(FRotator(-17.f, 212.f, 0.f));
-	Sun->SetIntensity(7.5f);
-	Sun->SetLightColor(FLinearColor(1.f, 0.84f, 0.66f));
-	Sun->SetLightSourceAngle(1.6f);
+	Sun->SetIntensity(6.6f);
+	Sun->SetLightColor(FLinearColor(1.f, 0.86f, 0.72f));
+	Sun->SetLightSourceAngle(3.2f);
 	Sun->SetVolumetricScatteringIntensity(1.6f);
 	Sun->SetDynamicShadowDistanceMovableLight(16000.f);
 	Sun->bEnableLightShaftBloom = true;
@@ -276,7 +276,7 @@ ARFESingingCut::ARFESingingCut()
 	SkyFill->SetupAttachment(RootComponent);
 	SkyFill->SetMobility(EComponentMobility::Movable);
 	SkyFill->bRealTimeCapture = true;
-	SkyFill->SetIntensity(2.1f);
+	SkyFill->SetIntensity(3.0f);
 	SkyFill->SetLowerHemisphereColor(FLinearColor(0.16f, 0.19f, 0.24f));
 
 	Haze = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Haze"));
@@ -285,7 +285,11 @@ ARFESingingCut::ARFESingingCut()
 	// The dome carries its own haze. Fog on top of it would wash the painted clouds out.
 	Haze->SetFogCutoffDistance(150000.f);
 	Haze->SetFogHeightFalloff(0.10f);
-	Haze->SetFogInscatteringColor(FLinearColor(0.165f, 0.235f, 0.345f));
+	// A second, thin layer of blown salt that lies on the pan and fades out at about head height.
+	Haze->SetSecondFogDensity(0.035f);
+	Haze->SetSecondFogHeightFalloff(1.1f);
+	Haze->SetSecondFogHeightOffset(0.f);
+	Haze->SetFogInscatteringColor(FLinearColor(0.205f, 0.250f, 0.345f));
 	Haze->SetDirectionalInscatteringColor(FLinearColor(0.20f, 0.145f, 0.09f));
 	Haze->SetDirectionalInscatteringExponent(12.f);
 	Haze->SetDirectionalInscatteringStartDistance(2500.f);
@@ -312,7 +316,7 @@ ARFESingingCut::ARFESingingCut()
 	P.bOverride_ColorGainHighlights = true;
 	P.ColorGainHighlights = FVector4(1.05f, 1.f, 0.93f, 1.f);
 	P.bOverride_ColorGainShadows = true;
-	P.ColorGainShadows = FVector4(0.88f, 0.98f, 1.16f, 1.f);
+	P.ColorGainShadows = FVector4(0.96f, 0.97f, 1.12f, 1.f);
 	// A narrow exposure range keeps the salt readable from inside a dark bunker.
 	P.bOverride_AutoExposureMinBrightness = true;
 	P.bOverride_AutoExposureMaxBrightness = true;

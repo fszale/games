@@ -123,7 +123,7 @@ def register(model, A):
         g = np.stack([x, y + fold * 0.3, z + droop], -1)
         vein = np.clip(1 - np.abs(np.sin(U * np.pi * 14)) * 3.0, 0, 1) * (0.4 + 0.6 * U)
         across = np.exp(-((((T * 9) % 1) - 0.5) / 0.05) ** 2) * 0.4
-        col = np.stack([np.clip(U * 8 - 7.2, 0, 1), 0.4 + 0.6 * U, np.full_like(T, 0.5), np.maximum(vein, across)], -1)
+        col = np.stack([np.clip(U * 4 - 3.0, 0, 1), 0.4 + 0.6 * U, np.full_like(T, 0.5), np.maximum(vein, across)], -1)
         m.sheet(g, "M_Sail", col, uv=np.stack([T * 4, U], -1))
         lead = np.stack([x[:, 0], y[:, 0], z[:, 0]], -1)
         m.tube(np.concatenate([[[0, 0, -4]], lead]), np.linspace(9, 0.8, 61), "M_Shell", 10)
@@ -172,6 +172,9 @@ def register(model, A):
             m.lathe([(-4, 6.4), (0, 6.2), (2.6, 3.6), (3.4, 0)], "M_Visor", 20, out, eye)
             m.tube(eye + out[0] * 3.6 + np.linspace(-3.0, 3.0, 8)[:, None] * out[1], 1.0 * np.sin(np.linspace(0.3, 2.84, 8)), "M_Gold", 6)
             m.tube(ring_path(eye + out[0] * 0.5, 6.4, x=out[1], y=out[2]), 1.3, "M_Jade", 6, caps=False)
+            # A heavy brow and a cheek ridge, so the face has a mood from any side.
+            m.tube(curve([(13, s * 2.5, 6), (16.5, s * 8, 9.5), (11, s * 16, 9), (2, s * 21, 13)], 14), [1.2, 2.2, 2.9, 3.2, 3.2, 3.0, 2.8, 2.6, 2.3, 2.0, 1.7, 1.3, 0.9, 0.4], "M_Jade", 9)
+            m.tube(curve([(12, s * 4, -8), (13.5, s * 11, -8), (6, s * 17, -4)], 10), 1.9 * np.sin(np.linspace(0.3, 2.9, 10)), "M_Jade", 8)
             # Gill fans.
             t, u = np.linspace(0.1, 1, 12), np.linspace(-0.9, 0.9, 22)
             T, U = np.meshgrid(t, u, indexing="ij")

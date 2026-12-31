@@ -479,7 +479,7 @@ void ARFEHuntSkirl::BeginPlay()
 		Shells.Add(L.Shin);
 		Limbs.Legs.Add(L);
 	}
-	BuildSail(FVector(-10, 0, 96), 138.f);
+	BuildSail(FVector(-10, 0, 96), 172.f);
 	BuildHitVolumes(FVector(62, 24, 24), FVector(4, 0, 76), 15.f, FVector(-8, 0, 103));
 	SetDormant(true);
 }
@@ -673,7 +673,7 @@ void ARFEWeeper::PoseUp(float DeltaSeconds, bool)
 	Stride += DeltaSeconds * FMath::Lerp(0.2f, 2.9f, Run);
 	const float Beat = Stride * 4.f * PI, Throb = 0.03f * FMath::Sin(GetWorld()->GetTimeSeconds() * 5.f);
 	Sac->SetRelativeScale3D(FVector(1.f + 0.4f * Swell + Throb, 1.f + 0.4f * Swell + Throb, 1.f + 0.6f * Swell - Throb));
-	Sac->SetCustomPrimitiveDataFloat(0, 0.35f + 0.9f * FMath::Max(0.f, Swell) + HitGlow);
+	Sac->SetCustomPrimitiveDataFloat(1, 0.35f + 0.9f * FMath::Max(0.f, Swell) + HitGlow);
 	Figure->SetRelativeLocationAndRotation(FVector(0, 0, 4.f * FMath::Sin(Beat) * Run - 6.f * Swell), FRotator(8.f * Swell - 4.f * Run, 0, 3.f * Run * FMath::Sin(Beat * 0.5f)));
 	Limbs.Pose(Stride, FMath::Lerp(3.f, 50.f, Run), 0.f, Figure->GetRelativeLocation().Z);
 }
@@ -910,7 +910,7 @@ void ARFEHusher::BeginPlay()
 	// Two great ribbons of unequal size, never quite in time with each other.
 	Wings.Add(RFEParts::Asset(this, Figure, TEXT("SM_HusherSail"), FVector(-6, 6, -4)));
 	Wings.Add(RFEParts::Asset(this, Figure, TEXT("SM_HusherSail"), FVector(-6, -6, -4), FRotator::ZeroRotator, FVector(0.86f, -0.86f, 0.86f)));
-	for (UStaticMeshComponent* W : Wings) { W->SetCustomPrimitiveDataFloat(0, 0.6f); }
+	for (UStaticMeshComponent* W : Wings) { W->SetCustomPrimitiveDataFloat(1, 0.6f); }
 	BuildHitVolumes(FVector(95, 30, 42), FVector(-6, 0, -36), 74.f, FVector(-40, 0, 40));
 	SetDormant(true);
 }
@@ -921,7 +921,7 @@ void ARFEHusher::Sails(float Beat, float Glow)
 	const float Flap = FMath::Sin(T * Beat);
 	Wings[0]->SetRelativeRotation(FRotator(4.f * FMath::Cos(T * Beat), 5.f * FMath::Sin(T * 0.9f), 13.f * Flap));
 	Wings[1]->SetRelativeRotation(FRotator(4.f * FMath::Cos(T * Beat + 0.7f), 5.f * FMath::Sin(T * 0.8f + 1.f), -13.f * FMath::Sin(T * Beat + 0.7f)));
-	for (UStaticMeshComponent* W : Wings) { W->SetCustomPrimitiveDataFloat(0, Glow + HitGlow); }
+	for (UStaticMeshComponent* W : Wings) { W->SetCustomPrimitiveDataFloat(1, Glow + HitGlow); }
 	Figure->SetRelativeLocation(FVector(0, 0, -16.f * Flap));
 }
 
@@ -930,7 +930,7 @@ void ARFEHusher::PoseUnder(float DeltaSeconds, float Alpha)
 	if (Phase != EPhase::Broken) { return; }
 	Fall(DeltaSeconds, 70.f);
 	Figure->SetRelativeRotation(FRotator(-30.f * (1.f - Alpha), 0, 50.f * (1.f - Alpha)));
-	for (int32 i = 0; i < 2; ++i) { Wings[i]->SetRelativeRotation(FMath::RInterpTo(Wings[i]->GetRelativeRotation(), FRotator(10, i ? -40 : 40, i ? 34 : -34), DeltaSeconds, 2.f)); Wings[i]->SetCustomPrimitiveDataFloat(0, 0.1f); }
+	for (int32 i = 0; i < 2; ++i) { Wings[i]->SetRelativeRotation(FMath::RInterpTo(Wings[i]->GetRelativeRotation(), FRotator(10, i ? -40 : 40, i ? 34 : -34), DeltaSeconds, 2.f)); Wings[i]->SetCustomPrimitiveDataFloat(1, 0.1f); }
 }
 
 void ARFEHusher::Fight(float DeltaSeconds)

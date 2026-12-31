@@ -16,6 +16,7 @@ import numpy as np
 import art_outwork
 import art_siege
 import art_textures
+from art_siege import curve
 from art_core import Mesh, fbm, frame, noise3, rot, unit
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -43,7 +44,7 @@ def smooth(x, a, b):
     return t * t * (3 - 2 * t)
 
 
-def shingles(m, at, u, v, width0, width1, height, rows, tile, slot="M_Ceramic", thick=3.2, lift=5.0):
+def shingles(m, at, u, v, width0, width1, height, rows, tile, slot="M_Ceramic", thick=3.2, lift=5.0, band=()):
     """Overlapping plates laid up a slope. u runs along the eave, v up the slope."""
     u, v = unit(u), unit(v)
     n = np.cross(u, v)
@@ -65,6 +66,10 @@ def shingles(m, at, u, v, width0, width1, height, rows, tile, slot="M_Ceramic", 
             x, y = (b - a) / 2 - 0.6, h / 2
             poly = [(-x + cut, -y), (x - cut * R.uniform(0.3, 1), -y), (x, -y + cut), (x, y), (-x, y), (-x, -y + cut * R.uniform(0.4, 1.4))]
             m.prism(poly, -thick / 2, thick / 2, slot, 2, 0.8, m=basis, at=c)
+            if r in band:
+                # A painted band, on each plate by itself, so it breaks where the plates do.
+                k = 0.30 * h
+                m.prism([(-x + 0.5, -k * 0.75), (x - 0.5, -k * 0.75), (x - 0.5, k * 0.15), (-x + 0.5, k * 0.15)], thick / 2, thick / 2 + 0.35, "M_Saffron", 2, 0.05, m=basis, at=c)
 
 
 def bolt(m, at, normal, r=1.3, slot="M_Steel"):
@@ -229,18 +234,21 @@ def Bunker(m):
         for x in (-200, -80, 60, 180):
             m.box((x - 3, s * 341, 222), (x + 3, s * 352, 236), S, 0.6)
         # Outside: ribbed armour and a painted warning.
-        for x in np.arange(-280, 281, 70):
-            m.prism([(s * 380, -6), (s * 396, -6), (s * 390, 200), (s * 380, 246)], x - 6, x + 6, S, 0, 1.5)
+        for x in (-280, -140, 0, 140, 280):
+            m.prism([(s * 380, -6), (s * 412, -6), (s * 410, 24), (s * 398, 206), (s * 380, 252)], x - 13, x + 13, P, 0, 2.5)
+            m.prism([(s * 408, 20), (s * 413, 20), (s * 401, 196), (s * 396, 196)], x - 7, x + 7, S, 0, 1)
+            for z in (12, 60, 120, 180):
+                bolt(m, (x - 10, s * (412 - z * 0.066), z), (0, s, 0.07), 1.7)
+                bolt(m, (x + 10, s * (412 - z * 0.066), z), (0, s, 0.07), 1.7)
         # Between the ribs hang ceramic plates, with a painted band above them.
-        for x in np.arange(-280, 280, 70):
-            shingles(m, (x + 35, s * 382, 2), (1, 0, 0), (0, -s * 0.045, 1), 56, 56, 166, 4, 29, lift=2.4, thick=2.6)
+        for x in np.arange(-280, 280, 140):
+            shingles(m, (x + 70, s * 386, 2), (1, 0, 0), (0, -s * 0.035, 1), 114, 114, 168, 4, 42, lift=5.0, thick=4.2, band=(2,))
         for k, x in enumerate((-262, -192, -122)):
             for j in range(3):
                 m.prism([(x + 2 + j * 15, 186), (x + 10 + j * 15, 186), (x + 22 + j * 15, 240), (x + 14 + j * 15, 240)], *sorted((s * 380, s * 380.5)), "M_Saffron", 1, 0.05)
 
     # Painted bars and pipework on the back wall.
     for s in (-1, 1):
-        stripe(m, *((s * 300, s * 220) if s < 0 else (220, 300)), 130, 236, -303, -1, 24)
         m.tube(np.array([[-311, s * 336, 0], [-311, s * 336, 120], [-311, s * 330, 200], [-318, s * 330, 262]]), 4.2, "M_Steel", 10)
         m.tube(np.array([[-309, s * 322, 0], [-309, s * 322, 150], [-312, s * 318, 262]]), 2.2, "M_Copper", 8)
         for z in (30, 105, 180):
@@ -254,7 +262,9 @@ def Bunker(m):
             panel(m, (-276, a, 8), (-276, b, 86), 0, 1, thick=4)
             panel(m, (-276, a, 88), (-276, b, 244), 0, 1, thick=2.2)
             panel(m, (-300, a, 8), (-300, b, 118), 0, -1, thick=4)
-            panel(m, (-300, a, 122), (-300, b, 246), 0, -1, thick=2.6)
+        shingles(m, (-303, (lo + hi) / 2 + s * 6, 116), (0, 1, 0), (0.02, 0, 1), hi - lo - 26, hi - lo - 26, 124, 3, 46, lift=5.0, thick=4.2, band=(0,))
+        for y in (s * 104, s * 226, s * 362):
+            m.prism([(-300, -6), (-322, -6), (-320, 20), (-312, 210), (-300, 250)], y - 11, y + 11, P, 1, 2)
         m.box((-306, s * 75, 0), (-264, s * 88, 226), S, 2)
         for z in np.arange(16, 200, 26):
             m.block((-307, s * 81.5, z), (1.2, 11, 12), "M_Saffron", 0.2, (0, 0, 0))
@@ -294,28 +304,45 @@ def Bunker(m):
         c = np.array([330, (y0 + y1) / 2, 74.0])
         m.block(c, (14, y1 - y0, 176), P, 1.5, (20, 0, 0))
         base = c + tilt[0] * 7 - tilt[2] * 86
-        shingles(m, base, (0, 1, 0), tilt[2], y1 - y0 - 6, y1 - y0 - 6, 150, 4, 52, lift=3.0)
+        shingles(m, base, (0, 1, 0), tilt[2], y1 - y0 - 6, y1 - y0 - 6, 158, 4, 58, lift=6.0, thick=5.0, band=(2,))
         m.box((285, y0, 148), (314, y1, 160), S, 1.5)
-    for y in (-380, 196, 290, 380):
-        m.prism([(300, -6), (372, -6), (309, 168), (300, 168)], y - 4, y + 4, P, 1, 1.4)
+    for y in (-380, -190, 0, 196, 290, 380):
+        m.prism([(300, -6), (384, -6), (382, 16), (322, 176), (300, 176)], y - 11, y + 11, P, 1, 2.4)
+        for z in (30, 80, 130):
+            bolt(m, (383 - (z - 8) * 0.37, y - 7, z), (0.93, 0, 0.36), 1.8)
+            bolt(m, (383 - (z - 8) * 0.37, y + 7, z), (0.93, 0, 0.36), 1.8)
 
     # Roof: fascia, four hipped slopes of overlapping plates and a small deck with masts.
     m.box((-330, -410, 250), (330, 410, 268), P, 2)
     for y in np.arange(-390, 400, 60):
         for x, o in ((330, 1), (-330, -1)):
             m.box((x, y - 3, 252), (x + o * 4, y + 3, 266), S, 0.8)
-    eave, deck, z0, z1 = np.array([345, 426]), np.array([165, 235]), 264, 338
-    m.solid([(sx * e[0], sy * e[1], z) for e, z in ((eave - 16, z0), (deck, z1 - 4)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
+    eave, knee, deck, z0, zk, z1 = np.array([352, 434]), np.array([262, 336]), np.array([150, 215]), 260, 314, 344
+    m.solid([(sx * e[0], sy * e[1], z) for e, z in ((eave - 18, z0), (deck, z1 - 14)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
             [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], S, 1)
     for axis, sign in ((0, 1), (0, -1), (1, 1), (1, -1)):
-        run = eave[axis] - deck[axis]
-        up = np.array([0, 0, z1 - z0.__float__()])
-        up[axis] = -sign * run
-        at = np.array([0, 0, float(z0)])
-        at[axis] = sign * eave[axis]
         along = np.eye(3)[1 - axis]
-        shingles(m, at, along, up, eave[1 - axis] * 2, deck[1 - axis] * 2 + 20, np.hypot(run, z1 - z0), 5, 62)
-    m.box((-165, -235, z1 - 6), (165, 235, z1 + 5), P, 2)
+        # Two pitches, steep at the eave, so the roof reads as a shell and not as a lid.
+        for lower, upper, za, zb, rows in ((eave, knee, z0, zk, 3), (knee, deck, zk, z1, 3)):
+            run = lower[axis] - upper[axis]
+            up = np.array([0, 0, float(zb - za)])
+            up[axis] = -sign * run
+            at = np.array([0, 0, float(za)])
+            at[axis] = sign * lower[axis]
+            shingles(m, at, along, up, lower[1 - axis] * 2, upper[1 - axis] * 2 + 16, np.hypot(run, zb - za), rows, 78, lift=10.0, thick=6.0, band=(1,) if lower is eave and axis == 1 else ())
+    # Painted beams over the hips and across the long sides.
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for (a, za), (b, zb) in (((eave - 4, z0 + 4), (knee, zk + 9)), ((knee, zk + 9), (deck, z1 + 8))):
+                p, q = np.array([sx * a[0], sy * a[1], za]), np.array([sx * b[0], sy * b[1], zb])
+                f = frame(q - p, (0, 0, 1))
+                m.box((0, -11, -9), (np.linalg.norm(q - p), 11, 5), P, 2, m=f, at=p)
+        for y in (-190, 0, 190):
+            for (a, za), (b, zb) in (((eave[0] - 4, z0 + 4), (knee[0], zk + 9)), ((knee[0], zk + 9), (deck[0], z1 + 8))):
+                p, q = np.array([sx * a, y, za]), np.array([sx * b, y, zb])
+                f = frame(q - p, (0, 0, 1))
+                m.box((0, -8, -9), (np.linalg.norm(q - p), 8, 5), P, 2, m=f, at=p)
+    m.box((-156, -222, z1 - 14), (156, 222, z1 + 6), P, 2)
     m.box((-70, -110, z1 + 4), (60, 40, z1 + 22), S, 2.5)
     for k in range(5):
         m.box((-60 + k * 24, -100, z1 + 21), (-48 + k * 24, 30, z1 + 25), P, 0.8)
@@ -984,6 +1011,13 @@ def SkirlBody(m):
         m.tube(np.array([[-44, s * 13.6, 2], [-22, s * 18.4, 3], [4, s * 21.4, 3.5], [30, s * 19, 2]]), [0.4, 1.2, 1.4, 0.4], "M_Coral", 6)
         for x, r in ((34, 7), (-26, 6.6)):
             m.lathe([(-8, 0), (-7, r * 0.8), (0, r), (6, r * 0.7), (8, 0)], "M_Shell", 14, frame((0, s, 0)), (x, s * 15, 2))
+    # Ribs along the flanks and a comb of short horns down the spine break the outline.
+    for k, x in enumerate(np.linspace(-50, 36, 9)):
+        w = np.interp(x, [-52, -28, 2, 30, 48], [9, 17, 24, 19, 11])
+        for s in (-1, 1):
+            m.tube(curve([(x + 5, s * w * 0.55, 12), (x, s * w * 1.02, 4), (x - 7, s * w * 0.72, -9)], 9), [0.5, 1.5, 2.0, 2.1, 2.0, 1.8, 1.4, 0.9, 0.3], "M_Shell", 6)
+        if x < -14 or x > 8:
+            m.tube(curve([(x, 0, 15), (x - 5, 0, 23), (x - 15, 0, 28 + 3 * (k % 2))], 7), np.linspace(2.4, 0.2, 7), "M_Shell", 6)
     # The pale hinge. It is the weak spot, so it has to read at range.
     m.lathe([(-13, 0), (-12, 5), (-7, 7.4), (7, 7.4), (12, 5), (13, 0)], "M_Hinge", 20, frame((0, 1, 0)), (-9, 0, 25))
     for s in (-1, 1):
@@ -1021,14 +1055,14 @@ def SailPleat(m):
     half = np.tan(np.radians(9.7))
     t, u = np.linspace(0.03, 1, 26), np.linspace(-1, 1, 13)
     T, U = np.meshgrid(t, u, indexing="ij")
-    scallop = 1 - 0.075 * (1 - np.abs(U)) ** 1.0 * 0 - 0.07 * np.cos(U * np.pi / 2) * smooth(T, 0.8, 1)
-    notch = 0.030 * noise3(np.stack([U * 4, T * 0, T * 0 + 2], -1), 71) * smooth(T, 0.86, 1)
+    scallop = 1 - 0.13 * np.cos(U * np.pi / 2) * smooth(T, 0.72, 1)
+    notch = 0.060 * noise3(np.stack([U * 4, T * 0, T * 0 + 2], -1), 71) * smooth(T, 0.86, 1)
     z = 100 * T * scallop - 100 * notch
     y = 100 * T * half * U
     x = 5.5 * T * (1 - np.abs(U)) - 9 * T ** 2 + 1.0 * np.sin(T * 9 + U * 3) * T
     vein = np.maximum(np.exp(-(U / 0.10) ** 2), np.exp(-((np.abs(U) - 0.97) / 0.06) ** 2))
     branch = np.exp(-(((np.abs(U) - ((T * 7.0) % 1) * 0.95) / 0.09) ** 2)) * 0.55
-    col = np.stack([smooth(T, 0.9, 1), 0.35 + 0.65 * T, np.full_like(T, 0.5), np.maximum(vein, branch)], -1)
+    col = np.stack([smooth(T, 0.74, 1), 0.35 + 0.65 * T, np.full_like(T, 0.5), np.maximum(vein, branch)], -1)
     g = np.stack([x, y, z], -1)
     m.sheet(g, "M_Sail", col, uv=np.stack([U * 0.5 + 0.5, T], -1))
     k = 14
@@ -1368,5 +1402,9 @@ if __name__ == "__main__":
     if not args or "textures" in args:
         OUT.mkdir(parents=True, exist_ok=True)
         art_textures.everything(OUT)
+    for part in ("surfaces", "sky"):
+        # One group of pictures on its own, which can run beside the other.
+        if part in args:
+            getattr(art_textures, part)(OUT)
     if not args or "meshes" in args:
         build([a for a in args if a.startswith("SM_")] or list(MESHES))

@@ -679,6 +679,11 @@ void ARFESelfTest::AddSiegeShots()
 	Shot(TEXT("d02_training"), [this, Own]() { Own(); Game->StartTraining(); for (int32 i = 0; i < 6; ++i) { Game->GetDrills()->Skip(); } Me->Kit->Equip(ERFEKit::Patcher); Place(Map->Reed() + FVector(-400, -60, 0), 158); }, 1.5f);
 	Shot(TEXT("d03_low"), [this, Own]() { Own(); Me->Kit->Equip(ERFEKit::Rattler); ARFESiege& G = *Game->GetSiege(); G.Begin(ERFEDifficulty::Medium); G.SetClock(262.f); Place(Map->Reed() + FVector(500, -900, 0), 10); Me->TakeSpike(82.f, FVector(4000, -4000, 100)); Me->Splash(RFEColor::Coral(), 1.f); }, 1.f);
 	Shot(TEXT("d04_countdown"), [this, Own]() { Own(); Me->Kit->Equip(ERFEKit::Rattler); ARFESiege& G = *Game->GetSiege(); G.Begin(ERFEDifficulty::Medium); G.SetClock(66.f); Place(Map->Reed() + FVector(205, -90, 0), 0); Press(EKeys::V); }, 3.f);
+	// The same cameras before and after every change to the look.
+	Shot(TEXT("g01_bunker"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); for (int32 i = 0; i < 4; ++i) { G.Recruit(i == 3 ? ERFEKit::Scorcher : ERFEKit::Rattler)->Station(-1); } Observer(Map->Reed() + FVector(980, 760, 190), Map->Reed() + FVector(120, 20, 170), 62); }, 1.5f);
+	Shot(TEXT("g02_bunker_back"), [this, Observer]() { Observer(Map->Reed() + FVector(-1050, -620, 230), Map->Reed() + FVector(-100, 0, 170), 62); }, 0.6f);
+	Shot(TEXT("g03_pack"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); for (int32 i = 0; i < 16; ++i) { G.SpawnAt(i % 7 == 6 ? ERFEFoe::Weeper : ERFEFoe::Skirl, -1, Map->Reed() + FVector(1500 + (i % 4) * 330, -1750 + (i / 4) * 330 + (i % 3) * 70, 0)); } Observer(Map->Reed() + FVector(760, -1150, 140), Map->Reed() + FVector(2000, -1250, 100), 64); }, 1.4f);
+	Shot(TEXT("g04_lethari"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); const ERFEFoe Kinds[] = { ERFEFoe::Strider, ERFEFoe::Anchor, ERFEFoe::Strider }; for (int32 i = 0; i < 3; ++i) { G.SpawnAt(Kinds[i], -1, Map->Reed() + FVector(2100, -420 + i * 420, 0)); } Observer(Map->Reed() + FVector(1300, 60, 150), Map->Reed() + FVector(2100, 0, 170), 60); }, 1.0f);
 	// The last wave through the player's own eyes.
 	auto Fray = [this, Own](const TCHAR* Name, const FVector& At, float Yaw, float Pitch, float Clock, float Settle, bool bPeek)
 	{

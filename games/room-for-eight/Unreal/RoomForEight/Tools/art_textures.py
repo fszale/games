@@ -129,6 +129,29 @@ def surfaces(out):
     saw = (9 * (y + warp)) % 1
     pores = step(tile_noise(n, 40, 200, 0.6, seed=52), 0.7, 0.85)
     h = 0.25 + 0.55 * saw ** 2.2 + 0.2 * (tile_noise(n, 10, 300, 0.9, seed=53) - 0.5) - 0.2 * pores
+    # Lethari enamel: fine gold lines that run in long scrolls, with small curls hanging off them.
+    yy, xx = np.mgrid[0:n, 0:n] / n
+    ink = np.zeros((n, n))
+    def line(px, py, w):
+        nonlocal ink
+        pts = np.stack([px % 1, py % 1], -1)
+        offs = np.array([(a, b) for a in (-1, 0, 1) for b in (-1, 0, 1)])
+        d, _ = cKDTree((pts[None] + offs[:, None]).reshape(-1, 2)).query(np.stack([xx, yy], -1).reshape(-1, 2), distance_upper_bound=0.02)
+        ink = np.maximum(ink, np.exp(-(np.minimum(d, 1).reshape(n, n) / w) ** 2))
+    s = np.linspace(0, 1, 2600)
+    for k in range(3):
+        base = k / 3
+        line(s, base + 0.055 * np.sin(2 * np.pi * (2 * s + k * 0.31)), 0.0085)
+        line(s, base + 0.028 + 0.055 * np.sin(2 * np.pi * (2 * s + k * 0.31)), 0.0040)
+        for j in range(4):
+            cx = (j + 0.5 * (k % 2)) / 4 + 0.06
+            side = 1 if j % 2 else -1
+            a = np.linspace(0, 4.4 * np.pi, 700)
+            r = 0.078 * (1 - a / (4.7 * np.pi))
+            line(cx + r * np.cos(a), base + 0.15 + side * r * np.sin(a) * 0.9, 0.0068)
+    soft = tile_noise(n, 2, 40, 1.2, seed=58)
+    save_surface(out, "Enamel", 0.5 + 0.35 * ink + 0.08 * (soft - 0.5), 0.45 + 0.3 * (soft - 0.5), np.clip(ink, 0, 1), 0.004)
+
     save_surface(out, "Shell", h, np.clip(0.62 - 0.35 * saw ** 3 + 0.25 * pores, 0, 1), np.clip(saw ** 4 + 0.6 * (tile_noise(n, 2, 30, 1.2, seed=54) - 0.4), 0, 1), 0.03)
 
 
@@ -192,7 +215,7 @@ def sky(out, w=8192, h=2048):
     sun = np.array([np.cos(se) * np.cos(sa), np.cos(se) * np.sin(sa), np.sin(se)])
     near = np.clip(d @ sun, -1, 1)
     up = np.clip(d[..., 2], 0, 1)
-    top, mid, low = np.array([0.016, 0.036, 0.085]), np.array([0.060, 0.125, 0.235]), np.array([0.30, 0.38, 0.47])
+    top, mid, low = np.array([0.040, 0.055, 0.100]), np.array([0.115, 0.150, 0.235]), np.array([0.36, 0.40, 0.49])
     t = up[..., None] ** 0.55
     base = np.where(t < 0.45, low + (mid - low) * (t / 0.45), mid + (top - mid) * ((t - 0.45) / 0.55))
     warm = np.array([1.0, 0.74, 0.46])
@@ -245,7 +268,7 @@ def sky(out, w=8192, h=2048):
         inside = step(1 - np.hypot(x, y), 0, 0.02) * (d @ m > 0)
         disc = disc + inside * (0.03 + tex[..., 0] * shine)
     through = np.exp(-1.05 * shadow)
-    shade = np.array([0.040, 0.060, 0.098]) + np.array([0.075, 0.095, 0.125]) * ((1 - thick) * 0.9)[..., None]
+    shade = np.array([0.072, 0.084, 0.122]) + np.array([0.105, 0.115, 0.145]) * ((1 - thick) * 0.9)[..., None]
     silver = (np.exp((near - 1) * 6) * 1.25 + np.exp((near - 1) * 45) * 1.6)[..., None]
     cloud = shade + (np.array([0.34, 0.37, 0.42]) + warm * silver) * (through * (1 - 0.55 * thick))[..., None]
     cloud = cloud + (low * 0.85 - cloud) * np.exp(-up * 13)[..., None] * 0.7
@@ -258,7 +281,7 @@ def sky(out, w=8192, h=2048):
     img = img + np.array([1.0, 0.82, 0.60]) * (below * step(beam, 0.42, 0.72) * 0.17)[..., None]
     # Haze swallows the horizon, close to the engine fog colour.
     hz = np.exp(-np.clip(np.degrees(np.arcsin(np.clip(d[..., 2], -1, 1))), 0, 90) / 2.6)[..., None]
-    fog = np.array([0.215, 0.29, 0.385]) + warm * np.exp((near - 1) * 9)[..., None] * 0.36
+    fog = np.array([0.270, 0.315, 0.405]) + warm * np.exp((near - 1) * 9)[..., None] * 0.36
     img = img + (fog - img) * hz * 0.9
     srgb = np.where(img <= 0.0031308, img * 12.92, 1.055 * np.clip(img, 1e-6, 1) ** (1 / 2.4) - 0.055)
     srgb = srgb + (rng.random(srgb.shape[:2])[..., None] - 0.5) / 255 * 1.5

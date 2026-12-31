@@ -115,10 +115,10 @@ void ARFETarget::SetSail(float Open)
 	const float Glow = FMath::Lerp(0.25f, 1.f, Open);
 	for (int32 i = 0; i < Pleats.Num(); ++i)
 	{
-		Pleats[i]->SetCustomPrimitiveDataFloat(0, Glow);
+		Pleats[i]->SetCustomPrimitiveDataFloat(1, Glow);
 		const float Side = (i - (PleatCount - 1) * 0.5f) / ((PleatCount - 1) * 0.5f);
-		// Closed pleats lie back along the shell. Open pleats stand and spread into one fan.
-		Pleats[i]->SetRelativeRotation(FRotator(FMath::Lerp(76.f, 14.f + 9.f * FMath::Abs(Side), Open), 0.f, Side * FMath::Lerp(6.f, 76.f, Open)));
+		// Half raised on the run, so a pack shows from far off. Before a strike it stands up, spreads into one fan and lights up.
+		Pleats[i]->SetRelativeRotation(FRotator(FMath::Lerp(30.f, 14.f + 9.f * FMath::Abs(Side), Open), 0.f, Side * FMath::Lerp(50.f, 76.f, Open)));
 	}
 }
 
