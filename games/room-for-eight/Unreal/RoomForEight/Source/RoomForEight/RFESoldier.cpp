@@ -105,6 +105,7 @@ FKey ARFESoldier::DefaultKey(ERFEAction Action)
 	case ERFEAction::OrderFollow: return EKeys::Three;
 	case ERFEAction::OrderHold: return EKeys::Four;
 	case ERFEAction::Grenade: return EKeys::G;
+	case ERFEAction::OrderOutpost: return EKeys::Five;
 	default: return EKeys::Invalid;
 	}
 }
@@ -113,7 +114,7 @@ const TCHAR* ARFESoldier::ActionName(ERFEAction Action)
 {
 	static const TCHAR* Names[] = { TEXT("Move forward"), TEXT("Move left"), TEXT("Move back"), TEXT("Move right"), TEXT("Sprint"), TEXT("Crouch or slide"),
 		TEXT("Jump"), TEXT("Vault"), TEXT("Peek"), TEXT("Fire"), TEXT("Aim, vent or brace"), TEXT("Reload or cool"), TEXT("Interact"),
-		TEXT("Pick a soldier"), TEXT("Send to Reed"), TEXT("Send to Bell"), TEXT("Follow me"), TEXT("Hold this spot"), TEXT("Throw a grenade") };
+		TEXT("Pick a soldier"), TEXT("Send to Reed"), TEXT("Send to Bell"), TEXT("Follow me"), TEXT("Hold this spot"), TEXT("Throw a grenade"), TEXT("Send to the outpost") };
 	static_assert(UE_ARRAY_COUNT(Names) == static_cast<int32>(ERFEAction::Count));
 	return Names[static_cast<int32>(Action)];
 }
@@ -208,9 +209,11 @@ void ARFESoldier::OnPressed(ERFEAction Action)
 	case ERFEAction::OrderBell:
 	case ERFEAction::OrderFollow:
 	case ERFEAction::OrderHold:
+	case ERFEAction::OrderOutpost:
 		if (const ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>(); Game && Game->GetSiege() && Game->GetSiege()->IsOn())
 		{
 			if (Action == ERFEAction::Order) { Game->GetSiege()->Select(); }
+			else if (Action == ERFEAction::OrderOutpost) { Game->GetSiege()->Order(ERFEOrder::Outpost); }
 			else { Game->GetSiege()->Order(static_cast<ERFEOrder>(static_cast<int32>(Action) - static_cast<int32>(ERFEAction::OrderReed))); }
 		}
 		break;
@@ -279,7 +282,8 @@ void ARFESoldier::PlaceEyes()
 	const float Rise = PeekAlpha * T.PeekRise;
 	// The head goes up on an arc and comes forward to the gap, so it reads as a lean and not a lift.
 	const float Lean = FMath::Sin(PeekAlpha * PI * 0.5f);
-	Eyes->SetRelativeLocation(FVector(T.PeekLean * Lean, 0, EyeHeight + Rise - LandDip - Half));
+	const float Now = GetWorld()->GetTimeSeconds(), Quake = Shaking * Shaking * 5.f * URFEProfile::Get().CameraMotion;
+	Eyes->SetRelativeLocation(FVector(T.PeekLean * Lean, Quake * FMath::Sin(Now * 61.f), EyeHeight + Rise - LandDip - Half + Quake * FMath::Sin(Now * 47.f + 1.f)));
 	HeadHit->SetRelativeLocation(FVector(0, 0, EyeHeight + Rise - Half));
 	// The torso stays behind the sill. Peeking lifts only the head.
 	const float Top = FMath::Max(45.f, EyeHeight - T.HeadRadius - 2.f);
@@ -563,6 +567,7 @@ void ARFESoldier::TickEyes(float DeltaSeconds)
 	if (Before <= 0.f && PeekPhase > 0.f) { ARFEFx::Play2D(this, TEXT("S_PeekUp"), 0.6f, FMath::FRandRange(0.95f, 1.05f)); }
 	else if (Before >= 0.95f && PeekPhase < 0.95f && Wanted <= 0.f) { ARFEFx::Play2D(this, TEXT("S_PeekDown"), 0.6f, FMath::FRandRange(0.95f, 1.05f)); }
 	PeekAlpha = PeekPhase * PeekPhase * (3.f - 2.f * PeekPhase);
+	Shaking = FMath::FInterpTo(FMath::Min(Shaking, 1.6f), 0.f, DeltaSeconds, 4.5f);
 	PlaceEyes();
 
 	const URFEProfile& Profile = URFEProfile::Get();

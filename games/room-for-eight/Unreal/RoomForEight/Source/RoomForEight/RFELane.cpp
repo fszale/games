@@ -1,4 +1,5 @@
 #include "RFELane.h"
+#include "RFEOutwork.h"
 #include "RFEMusic.h"
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
@@ -220,7 +221,7 @@ int32 ARFESingingCut::ShelterAt(const FVector& Feet) const
 		const FVector D = Feet - (Site < 0 ? Reed() : Bell());
 		if (IsWorking(Site) && FMath::Abs(D.X) < 270.f && FMath::Abs(D.Y) < 350.f && D.Z > -20.f && D.Z < 200.f) { return Site; }
 	}
-	return 0;
+	return Outpost && Outpost->Holds(Feet) ? 2 : 0;
 }
 
 int32 ARFESingingCut::WallAt(const FVector& At, float Margin) const

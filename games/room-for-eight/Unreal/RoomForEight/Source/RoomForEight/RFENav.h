@@ -39,6 +39,8 @@ public:
 	bool IsDeck(int32 Node) const { return Node >= DeckStart && Node < TrenchStart; }
 	bool IsTrench(int32 Node) const { return Node >= TrenchStart; }
 	int32 OpenCount() const;
+	/** Closes ground under something that was built, or gives it back. Fields made before this must be made again. */
+	void Shut(const FVector& Min, const FVector& Max, bool bShut);
 
 private:
 	struct FLink { int32 To; float Cost; };
@@ -47,7 +49,7 @@ private:
 	void Link(int32 A, int32 B, float Cost, bool bBothWays = true);
 
 	TArray<FVector> Points;
-	TArray<uint8> Open;
+	TArray<uint8> Open, Natural;
 	/** Links into each node, because a field spreads backwards from its goal. */
 	TArray<TArray<FLink, TInlineAllocator<8>>> In;
 	int32 DeckStart = 0, TrenchStart = 0;

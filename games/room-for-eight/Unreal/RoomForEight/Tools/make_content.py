@@ -600,6 +600,9 @@ def sounds():
     yield "S_CannonHit", mix((shape(noise(0.35), 0.0004, 0.05), 1.0, 0), (thud(2.4, 0.6, 320), 3.0, 0), (tone(1.6, 78, 24, 0.5), 2.0, 0), *[(click(random.uniform(400, 1500), 0.02), 0.3, random.uniform(0.3, 1.8)) for _ in range(22)]), 0.95
     yield "S_CannonLoad", mix((clank(180, 0.12), 0.9, 0), (thud(0.4, 0.1, 500), 1.2, 0.02), (clank(260, 0.1), 0.7, 0.42), (tone(0.5, 120, 210, 0.3), 0.35, 0.45)), 0.55
     yield "S_CannonUnfold", mix(*[(clank(f, 0.2), 0.9, at) for f, at in ((150, 0), (190, 0.55), (170, 0.95), (120, 1.7))], (shape(low(noise(2.2), 700), 0.2, 0.9), 0.9, 0), (thud(1.0, 0.25, 220), 3.0, 1.7)), 0.85
+    air = low(noise(9.0), 260)
+    swell = [math.exp(-((i / RATE - 5.6) / 2.6) ** 2) for i in range(len(air))]
+    yield "S_Airship", mix(([a * s * 3.2 * (1 + 0.25 * math.sin(2 * math.pi * 11 * i / RATE)) for i, (a, s) in enumerate(zip(air, swell))], 1, 0), *[(shape(tone(1.3, f, f * 0.99, 2.0), 0.08, 1.0), 0.5, at) for at in (0.0, 1.5) for f in (146.8, 220.0, 293.7)]), 0.9
 
     arc = high(noise(1.6), 2200)
     gate = low([1.0 if random.random() < 0.55 else 0.15 for _ in range(len(arc) // 220 + 1) for _ in range(220)], 900)

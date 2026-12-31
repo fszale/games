@@ -52,6 +52,10 @@ protected:
 	virtual void Fight(float DeltaSeconds) override;
 	virtual void PoseUnder(float DeltaSeconds, float Alpha) override;
 	void PoseUp(float DeltaSeconds);
+	virtual float RaidHit() const override;
+	virtual float RaidRange() const override { return 700.f; }
+	virtual float RaidSpeed() const override;
+	virtual void RaidPose(float DeltaSeconds, float Strike) override { PoseUp(DeltaSeconds); }
 	int32 Bolts = 0;
 };
 

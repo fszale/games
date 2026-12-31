@@ -12,7 +12,7 @@ class ARFESite;
 
 /** What the player can ask of one soldier. */
 UENUM()
-enum class ERFEOrder : uint8 { Reed, Bell, Follow, Hold };
+enum class ERFEOrder : uint8 { Reed, Bell, Follow, Hold, Outpost };
 
 /**
  * One of the squad. Holds a slit, guards outside when the bunker is full, repairs with a Patcher, and goes where the
@@ -44,7 +44,9 @@ public:
 	bool IsIdle() const { return bIdle; }
 	bool IsInside(int32 Side) const;
 	/** Within the walls of a working bunker. */
-	bool IsSheltered() const { return Within != 0; }
+	bool IsSheltered() const { return Within != 0 || bManned; }
+	/** Standing in the outpost. */
+	bool IsManning() const { return bManned; }
 	bool IsWelding() const { return bWelding; }
 	FVector WeldSpot() const { return WeldAt; }
 	FVector Feet() const { return GetActorLocation() - FVector(0, 0, Lift); }
@@ -65,6 +67,7 @@ private:
 	void Move(float DeltaSeconds);
 	/** Straight to a point, turning to face the way. True when there. */
 	bool Step(const FVector& To, float Pace, float DeltaSeconds);
+	bool GoOutpost(float DeltaSeconds);
 	bool GoInside(int32 Side, const FVector& To, float DeltaSeconds);
 	bool GoOutside(const FRFEField& Field, const FVector& To, float DeltaSeconds);
 	void Fight(float DeltaSeconds);
@@ -95,5 +98,5 @@ private:
 	float Health = 0.f, Stride = 0.f, Run = 0.f, Down = -1.f, Look = 0.f, Rest = 1.f, Interval = 0.f, Aim = 0.f, AimPitch = 0.f, Lift = 0.f, Sheltered = 0.f, Flinch = 0.f, Puff = 0.f, Crowded = 0.f, Sortie = 0.f;
 	int32 Post = INDEX_NONE, Within = 0, Rounds = 0, Grenades = 0;
 	float LobRest = 0.f;
-	bool bIdle = true, bGuard = false, bWelding = false;
+	bool bIdle = true, bGuard = false, bWelding = false, bManned = false;
 };

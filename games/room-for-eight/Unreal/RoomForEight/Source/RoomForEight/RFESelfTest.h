@@ -56,6 +56,7 @@ private:
 	// RFEFieldTest.cpp
 	void AddWeapons();
 	void AddFeel();
+	void AddOutworks();
 	void AddNight();
 	void AddSiegeFrames();
 	void AddSiegeShots();

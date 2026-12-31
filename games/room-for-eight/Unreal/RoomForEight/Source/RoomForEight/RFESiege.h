@@ -10,6 +10,9 @@
 class ARFEGameMode;
 class ARFESingingCut;
 class ARFESoldier;
+class ARFEOutwork;
+class ARFECannon;
+class ARFEOutpost;
 
 UENUM()
 enum class ERFEDifficulty : uint8 { Easy, Medium, Hard };
@@ -87,6 +90,31 @@ public:
 	int32 PoolCount() const;
 	bool WeldingLight(FVector& Out) const;
 
+	// The cannon and the outpost
+	/** Seconds of useful Patcher work by the player. */
+	void Credit(float Seconds);
+	float GetCredit() const { return Work; }
+	/** How long ago the bar last moved. */
+	float SinceCredit() const { return CreditAge; }
+	bool IsCannonCalled() const { return bCannonCalled; }
+	ARFECannon* GetCannon() const { return Cannon; }
+	/** Brings it now, for the checks. */
+	void CallCannon();
+	FVector CannonSpot() const;
+	/** The first break has come. */
+	bool IsOutpostTime() const { return bOutpostTime; }
+	/** The one that stands, or null. */
+	ARFEOutpost* GetOutpost() const;
+	const TArray<TObjectPtr<ARFEOutpost>>& GetPlots() const { return Plots; }
+	void OnOutpost(ARFEOutpost* Which, bool bUp);
+	int32 OutpostCount() const;
+	int32 OutpostIndex(const ARFETrooper& Who) const;
+	void AllowOutpost() { bOutpostTime = true; }
+	ARFEOutwork* RaidNear(const FVector& At, float Range) const;
+	int32 Raiding(const ARFEOutwork* What) const;
+	/** Shells and globs that come down on one of them. */
+	void HitOutworks(const FVector& At, float Amount);
+
 	// Ways
 	const FRFEField& WallField(int32 Side) const { return Walls[Side > 0 ? 1 : 0]; }
 	const FRFEField& DoorField(int32 Side) const { return Doors[Side > 0 ? 1 : 0]; }
@@ -116,6 +144,8 @@ public:
 	void Select();
 	void Order(ERFEOrder What);
 	ARFETrooper* GetSelected() const { return Selected; }
+	/** Picks one outright, for the checks. */
+	void SelectThis(ARFETrooper* Man) { Selected = Man; SelectedFor = Man ? 8.f : 0.f; }
 	FTransform SpawnPoint() const;
 
 private:
@@ -126,6 +156,8 @@ private:
 	void Plan();
 	void TickWaves(float DeltaSeconds);
 	void TickPools(float DeltaSeconds);
+	/** Fields to the bunkers, made again whenever the ground changes. */
+	void Remap();
 	ARFEFoe* Grab(ERFEFoe Kind);
 
 	UPROPERTY(Transient) TObjectPtr<ARFESingingCut> Map;
@@ -135,6 +167,11 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Steps;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Marker;
 	UPROPERTY(Transient) TObjectPtr<ARFETrooper> Selected;
+	UPROPERTY(Transient) TObjectPtr<ARFECannon> Cannon;
+	UPROPERTY(Transient) TArray<TObjectPtr<ARFEOutpost>> Plots;
+	TArray<int32> Rings[2];
+	float Work = 0.f, CreditAge = 100.f;
+	bool bCannonCalled = false, bOutpostTime = false;
 	TArray<FArrival> Arrivals;
 	TArray<FSlot> Slots;
 	TArray<FPool> Pools;

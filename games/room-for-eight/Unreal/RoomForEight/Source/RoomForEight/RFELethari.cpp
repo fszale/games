@@ -477,3 +477,6 @@ void ARFESkiff::Fight(float DeltaSeconds)
 		Around += WayRound * FMath::FRandRange(0.45f, 0.8f);
 	}
 }
+
+float ARFEStrider::RaidHit() const { return URFETuning::Get().BoltHit * 1.5f; }
+float ARFEStrider::RaidSpeed() const { return URFETuning::Get().StriderSpeed; }

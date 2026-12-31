@@ -4,6 +4,7 @@
 #include "RFEGame.h"
 #include "RFELane.h"
 #include "RFELethari.h"
+#include "RFEOutwork.h"
 #include "RFESite.h"
 #include "RFESoldier.h"
 #include "RFETuning.h"
@@ -38,8 +39,7 @@ void ARFESiege::Setup(ARFESingingCut* InMap)
 		// Everything just outside the walls, apart from the back, so attackers come round to the front and sides.
 		for (float X = -250.f; X <= 460.f; X += 100.f) { for (const float Y : { -470.f, 470.f }) { if (Ways.IsOpen(C + FVector(X, Y, 0))) { Ring.AddUnique(Ways.NodeAt(C + FVector(X, Y, 0))); } } }
 		for (float Y = -400.f; Y <= 400.f; Y += 100.f) { if (Ways.IsOpen(C + FVector(430, Y, 0))) { Ring.AddUnique(Ways.NodeAt(C + FVector(430, Y, 0))); } }
-		Ways.Solve(Ring, Walls[Side > 0 ? 1 : 0]);
-		Ways.Solve({ Ways.NodeAt(C + FVector(-470, 0, 0)) }, Doors[Side > 0 ? 1 : 0]);
+		Rings[Side > 0 ? 1 : 0] = Ring;
 		auto Slot = [&](const FVector& At) { if (Ways.IsOpen(C + At)) { Slots.Add({ C + At, Side, nullptr }); } };
 		for (float Y = -330.f; Y <= 340.f; Y += 132.f) { Slot(FVector(440, Y, 0)); }
 		for (float X = -230.f; X <= 240.f; X += 150.f) { for (const float Y : { -485.f, 485.f }) { Slot(FVector(X, Y, 0)); } }
@@ -48,6 +48,31 @@ void ARFESiege::Setup(ARFESingingCut* InMap)
 			UStaticMeshComponent* Step = RFEParts::Asset(this, RootComponent, TEXT("SM_Step"), PostAt(Side, i).GetLocation() - FVector(0, 0, 45), PostAt(Side, i).Rotator(), FVector(1, 1, 1.5f));
 			Steps.Add(Step);
 		}
+	}
+	Remap();
+	Cannon = GetWorld()->SpawnActor<ARFECannon>(FVector(0, 0, 0), FRotator::ZeroRotator);
+	Cannon->Setup(this);
+	// Three marked plots for one outpost: before each bunker, and by the foot of the high road.
+	const TPair<FVector, const TCHAR*> Wanted[] = { { Map->Reed() + FVector(1800, 350, 0), TEXT("in front of Reed") }, { Map->Bell() + FVector(1500, -250, 0), TEXT("in front of Bell") }, { FVector(700, 0, 0), TEXT("by the high road") } };
+	for (const auto& W : Wanted)
+	{
+		FVector Best = W.Key;
+		float BestGap = 1.e9f;
+		for (float X = -500.f; X <= 500.f; X += 100.f)
+		{
+			for (float Y = -500.f; Y <= 500.f; Y += 100.f)
+			{
+				const FVector Try = W.Key + FVector(X, Y, 0);
+				bool bClear = true;
+				for (float A = -400.f; A <= 330.f && bClear; A += 90.f) { for (float B = -340.f; B <= 340.f && bClear; B += 85.f) { bClear = Ways.IsOpen(Try + FVector(A, B, 0)); } }
+				for (const ARFEBurrow* H : Map->Holes) { bClear &= FVector::Dist2D(H->GetActorLocation(), Try) > 520.f; }
+				if (const float Gap = FVector::Dist2D(Try, W.Key); bClear && Gap < BestGap) { Best = Try; BestGap = Gap; }
+			}
+		}
+		ARFEOutpost* P = GetWorld()->SpawnActor<ARFEOutpost>(Best, FRotator::ZeroRotator);
+		P->Setup(this, W.Value);
+		Plots.Add(P);
+		UE_LOG(LogRFE, Display, TEXT("Outpost plot %s at %.0f %.0f%s"), W.Value, Best.X, Best.Y, BestGap > 1.e8f ? TEXT(", NOT CLEAR") : TEXT(""));
 	}
 	for (int32 i = 0; i < 14; ++i)
 	{
@@ -63,6 +88,105 @@ void ARFESiege::Setup(ARFESingingCut* InMap)
 	const int32 Want[] = { 40, 6, 4, 4, 2, 6, 2, 3 };
 	for (int32 k = 0; k < static_cast<int32>(ERFEFoe::Count); ++k) { for (int32 i = 0; i < Want[k]; ++i) { Grab(static_cast<ERFEFoe>(k)); } }
 	UE_LOG(LogRFE, Display, TEXT("Siege: %d enemies waiting, %d places at the walls"), Foes.Num(), Slots.Num());
+}
+
+void ARFESiege::Remap()
+{
+	const FRFENav& Ways = Map->Ways();
+	for (const int32 Side : { -1, 1 })
+	{
+		const int32 S = Side > 0 ? 1 : 0;
+		Ways.Solve(Rings[S], Walls[S]);
+		Ways.Solve({ Ways.NodeAt(Map->Center(Side) + FVector(-470, 0, 0)) }, Doors[S]);
+	}
+	FieldNode = INDEX_NONE;
+}
+
+// The cannon and the outpost
+
+void ARFESiege::Credit(float Seconds)
+{
+	if (!IsOn()) { return; }
+	const float Need = URFETuning::Get().CannonNeed;
+	if (bCannonCalled || Work >= Need) { return; }
+	Work = FMath::Min(Need, Work + Seconds);
+	CreditAge = 0.f;
+	if (Work >= Need && Clock < URFETuning::Get().CannonFrom) { ARFEFx::Play2D(this, TEXT("S_Ready"), 0.8f); Say(this, TEXT("Siege cannon earned. The airship comes with the third wave"), RFEColor::Saffron()); }
+}
+
+FVector ARFESiege::CannonSpot() const
+{
+	// Beside the bunker the player is nearest to, on the side away from the trench, so its wall is cover from the gun's own enemies.
+	const ARFESoldier* Me = Player();
+	const int32 Near = Me && Me->GetActorLocation().Y > 0.f ? 1 : -1;
+	const int32 Side = Map->Site(Near)->IsStanding() ? Near : Map->Site(-Near)->IsStanding() ? -Near : Near;
+	const FVector C = Map->Center(Side);
+	FVector Best = C + FVector(100, Side * 900, 0);
+	float Least = 1.e9f;
+	for (float X = -300.f; X <= 600.f; X += 100.f)
+	{
+		for (float Y = 860.f; Y <= 1300.f; Y += 100.f)
+		{
+			const FVector Try = C + FVector(X, Side * Y, 0);
+			bool bClear = true;
+			for (int32 i = 0; i < 8 && bClear; ++i) { bClear = Map->Ways().IsOpen(Try + FRotator(0, i * 45.f, 0).Vector() * 230.f); }
+			if (const float Off = FMath::Abs(X - 100.f) + Y; bClear && Off < Least) { Best = Try; Least = Off; }
+		}
+	}
+	return Best;
+}
+
+void ARFESiege::CallCannon()
+{
+	bCannonCalled = true;
+	Work = URFETuning::Get().CannonNeed;
+	Cannon->Call(CannonSpot());
+}
+
+ARFEOutpost* ARFESiege::GetOutpost() const { for (ARFEOutpost* P : Plots) { if (P->IsStanding()) { return P; } } return nullptr; }
+
+void ARFESiege::OnOutpost(ARFEOutpost* Which, bool bUp)
+{
+	const FVector C = Which->GetActorLocation();
+	Map->Outpost = bUp ? Which : nullptr;
+	Map->Ways().Shut(C + FVector(-240, -285, 0), C + FVector(265, 285, 0), bUp);
+	Remap();
+	for (ARFEOutpost* P : Plots) { if (P != Which && bUp && !P->IsStanding()) { P->Remove(); } }
+	if (bUp) { Say(this, FString::Printf(TEXT("Outpost is up %s. It heals, supplies and holds four"), Which->GetPlace()), RFEColor::Mint()); }
+	else if (IsOn()) { Say(this, FString::Printf(TEXT("The outpost %s is gone"), Which->GetPlace()), RFEColor::Coral()); }
+}
+
+int32 ARFESiege::OutpostCount() const
+{
+	const ARFESoldier* Me = Player();
+	int32 N = Me && Map->ShelterAt(Me->Feet()) == 2 ? 1 : 0;
+	for (const ARFETrooper* T : Squad) { N += T->IsAlive() && T->GetOrder() == ERFEOrder::Outpost; }
+	return N;
+}
+
+int32 ARFESiege::OutpostIndex(const ARFETrooper& Who) const
+{
+	int32 N = 0;
+	for (const ARFETrooper* T : Squad) { if (T == &Who) { break; } N += T->IsAlive() && T->GetOrder() == ERFEOrder::Outpost; }
+	return N;
+}
+
+ARFEOutwork* ARFESiege::RaidNear(const FVector& At, float Range) const
+{
+	ARFEOutwork* Best = nullptr;
+	auto Try = [&](ARFEOutwork* W) { if (W && W->IsTarget()) { const float Gap = FVector::Dist2D(At, W->GetActorLocation()); if (Gap < Range) { Range = Gap; Best = W; } } };
+	Try(Cannon);
+	Try(GetOutpost());
+	return Best;
+}
+
+int32 ARFESiege::Raiding(const ARFEOutwork* What) const { int32 N = 0; for (const ARFEFoe* F : Foes) { N += F->IsActive() && F->GetRaid() == What; } return N; }
+
+void ARFESiege::HitOutworks(const FVector& At, float Amount)
+{
+	auto Try = [&](ARFEOutwork* W) { if (W && W->IsTarget() && FVector::Dist2D(At, W->GetActorLocation()) < W->Reach + 70.f && At.Z < W->GetActorLocation().Z + 420.f) { W->Hit(Amount, At); } };
+	Try(Cannon);
+	Try(GetOutpost());
 }
 
 ARFESoldier* ARFESiege::Player() const { return Cast<ARFESoldier>(UGameplayStatics::GetPlayerPawn(this, 0)); }
@@ -101,6 +225,12 @@ void ARFESiege::Clear()
 	UGameplayStatics::GetAllActorsOfClass(this, ARFEShot::StaticClass(), Shots);
 	for (AActor* S : Shots) { S->Destroy(); }
 	for (ARFESite* S : Map->Sites) { S->Restore(); }
+	Cannon->Remove();
+	if (ARFEOutpost* P = GetOutpost()) { P->Remove(); Map->Outpost = nullptr; Map->Ways().Shut(FVector(-1.e6f), FVector(1.e6f), false); Remap(); }
+	for (ARFEOutpost* P : Plots) { P->Remove(); }
+	Work = 0.f;
+	CreditAge = 100.f;
+	bCannonCalled = bOutpostTime = false;
 	Arrivals.Reset();
 	HoleFree.Reset();
 	Selected = nullptr;
@@ -243,6 +373,7 @@ void ARFESiege::TickWaves(float DeltaSeconds)
 	}
 	if (const float Left = GetBreak(); Left > 0.f)
 	{
+		bOutpostTime = true;
 		const int32 Next = Arrivals.IsValidIndex(NextArrival) ? NextArrival : 0;
 		if (Left > 5.f && QuietSeen != Next && CountUp() == 0)
 		{
@@ -254,6 +385,7 @@ void ARFESiege::TickWaves(float DeltaSeconds)
 		if (Tick != LastTick && Tick <= 5) { ARFEFx::Play2D(this, TEXT("S_Tick"), 0.8f, Tick == 1 ? 1.5f : 1.f); }
 		LastTick = Tick;
 	}
+	if (!bCannonCalled && Work >= T.CannonNeed && Clock >= T.CannonFrom && Clock < Length - 25.f) { CallCannon(); }
 	while (bWaves && Arrivals.IsValidIndex(NextArrival) && Arrivals[NextArrival].At <= Clock)
 	{
 		const FArrival& A = Arrivals[NextArrival++];
@@ -305,7 +437,7 @@ void ARFESiege::Tick(float DeltaSeconds)
 	FieldAge += DeltaSeconds;
 	if (const ARFESoldier* Me = Player())
 	{
-		if (const int32 In = Map->ShelterAt(Me->Feet())) { LastShelter = In; }
+		if (const int32 In = Map->ShelterAt(Me->Feet())) { if (In != 2) { LastShelter = In; } }
 		// The ways to the player are worked out again when they have moved a cell, three times a second at most.
 		const FRFENav& Ways = Map->Ways();
 		const int32 Node = Ways.NodeAt(Me->Feet());
@@ -325,6 +457,7 @@ void ARFESiege::Tick(float DeltaSeconds)
 			Fx->Dust(Man->Feet(), Man->GetVelocity() * 0.2f + FVector(0, 0, 30), 70.f);
 		}
 	}
+	CreditAge += DeltaSeconds;
 	SelectedFor = FMath::Max(0.f, SelectedFor - DeltaSeconds);
 	if (SelectedFor <= 0.f || (Selected && !Selected->IsAlive())) { Selected = nullptr; }
 	MarkerFor = FMath::Max(0.f, MarkerFor - DeltaSeconds);
@@ -429,6 +562,15 @@ FVector ARFESiege::Crowding(const ARFEFoe& Foe) const
 		const float Want = Foe.Radius + F->Radius, Gap = D.Size();
 		if (Gap < Want && FMath::Abs(At.Z - F->GetActorLocation().Z) < 150.f) { Push += (Gap > 1.f ? D / Gap : FVector(FMath::Cos(Foe.GetUniqueID() * 1.f), FMath::Sin(Foe.GetUniqueID() * 1.f), 0)) * (1.f - Gap / Want) * 1.4f; }
 	}
+	auto Around = [&](const ARFEOutwork* W)
+	{
+		if (!W || !W->IsTarget()) { return; }
+		const FVector D = (At - W->GetActorLocation()) * FVector(1, 1, 0);
+		const float Want = W->Reach + Foe.Radius * 0.5f, Gap = D.Size();
+		if (Gap < Want && Gap > 1.f) { Push += D / Gap * (1.f - Gap / Want) * 2.5f; }
+	};
+	Around(Cannon);
+	Around(GetOutpost());
 	return Push;
 }
 
@@ -600,6 +742,12 @@ ARFETrooper* ARFESiege::Reinforce()
 	const bool bReed = Map->Site(-1)->IsStanding(), bBell = Map->Site(1)->IsStanding();
 	int32 To = AtReed <= AtBell ? -1 : 1;
 	if (bReed != bBell) { const int32 Up = bReed ? -1 : 1; if ((bReed ? AtReed : AtBell) < Room) { To = Up; } }
+	if (GetOutpost() && OutpostCount() < URFETuning::Get().OutpostRoom && Kit != ERFEKit::Patcher && FMath::Min(AtReed, AtBell) >= 5)
+	{
+		Man->Appear(Map->Barracks(), ERFEOrder::Outpost);
+		Say(this, FString::Printf(TEXT("%s is on the way to the outpost"), *Man->Called()), RFEColor::Bone());
+		return Man;
+	}
 	Man->Appear(Map->Barracks() + FVector(0, FMath::FRandRange(-40.f, 40.f), 0), To < 0 ? ERFEOrder::Reed : ERFEOrder::Bell);
 	Say(this, FString::Printf(TEXT("%s is on the way to %s"), *Man->Called(), To < 0 ? TEXT("Reed") : TEXT("Bell")), RFEColor::Bone());
 	return Man;
@@ -749,12 +897,25 @@ void ARFESiege::Order(ERFEOrder What)
 		{
 			const int32 In = Map->ShelterAt(Hit.ImpactPoint + FVector(0, 0, 10));
 			const int32 Node = Map->Ways().NodeAt(Hit.ImpactPoint);
-			if (In != 0 || (Node != INDEX_NONE && FVector::Dist(Map->Ways().PointOf(Node), Hit.ImpactPoint) < 130.f && Map->WallAt(Hit.ImpactPoint, 40.f) == 0)) { Spot = Hit.ImpactPoint; }
+			if (In == 2) { Man->Give(ERFEOrder::Hold, Hit.ImpactPoint); }
+			if (In == -1 || In == 1 || (Node != INDEX_NONE && FVector::Dist(Map->Ways().PointOf(Node), Hit.ImpactPoint) < 130.f && Map->WallAt(Hit.ImpactPoint, 40.f) == 0)) { Spot = Hit.ImpactPoint; }
 		}
 		Man->Give(What, Spot);
 		Marker->SetWorldLocation(Spot + FVector(0, 0, 3));
 		MarkerFor = 4.f;
 		Line = FString::Printf(TEXT("%s holds that spot"), *Man->Called());
+	}
+	else if (What == ERFEOrder::Outpost)
+	{
+		const bool bCan = GetOutpost() && OutpostCount() - (Man->GetOrder() == ERFEOrder::Outpost ? 1 : 0) < URFETuning::Get().OutpostRoom;
+		if (!bCan)
+		{
+			ARFEFx::Play2D(this, TEXT("S_Deny"), 0.6f);
+			Say(this, GetOutpost() ? TEXT("The outpost is full") : TEXT("There is no outpost. Build one with a Patcher"), RFEColor::Bone());
+			return;
+		}
+		Man->Give(What);
+		Line = FString::Printf(TEXT("%s goes to the outpost"), *Man->Called());
 	}
 	else if (What == ERFEOrder::Follow)
 	{

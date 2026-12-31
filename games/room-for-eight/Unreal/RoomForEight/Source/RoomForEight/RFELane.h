@@ -168,6 +168,9 @@ public:
 	/** Practice targets, or an empty field for a siege. */
 	void SetPractice(bool bOn);
 	const FRFENav& Ways() const { return Nav; }
+	FRFENav& Ways() { return Nav; }
+	/** The outpost's floor counts as shelter number 2 while it stands. */
+	UPROPERTY(Transient) TObjectPtr<class ARFEOutpost> Outpost;
 	UPROPERTY(Transient) TArray<TObjectPtr<ARFESite>> Sites;
 	UPROPERTY(Transient) TArray<TObjectPtr<ARFEBurrow>> Holes;
 

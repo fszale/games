@@ -2,6 +2,7 @@
 #include "RoomForEight.h"
 #include "RFEFx.h"
 #include "RFEGrenade.h"
+#include "RFEOutwork.h"
 #include "RFELane.h"
 #include "RFESiege.h"
 #include "RFESite.h"
@@ -72,6 +73,7 @@ void ARFETrooper::Setup(ARFESiege* InSiege, const FString& InName, ERFEKit InKit
 void ARFETrooper::Retire()
 {
 	bIdle = true;
+	bManned = false;
 	Health = 0.f;
 	Post = INDEX_NONE;
 	Within = 0;
@@ -116,6 +118,8 @@ void ARFETrooper::Give(ERFEOrder InOrder, const FVector& Spot)
 	if (Belongs() != Was || Belongs() == 0) { Post = INDEX_NONE; }
 	bGuard = false;
 	Around = FVector::ZeroVector;
+	bManned = false;
+	if (Order == ERFEOrder::Outpost) { if (const ARFEOutpost* P = Siege->GetOutpost()) { Siege->GetMap()->Ways().Solve({ Siege->GetMap()->Ways().NodeAt(P->Rear()) }, HoldField); } }
 	if (Order == ERFEOrder::Hold)
 	{
 		HoldAt = Spot;
@@ -176,6 +180,7 @@ void ARFETrooper::Lose()
 	Down = 0.f;
 	Post = INDEX_NONE;
 	Within = 0;
+	bManned = false;
 	bWelding = false;
 	ARFEFx::Play(this, TEXT("S_Down"), Chest(), 0.7f);
 	Siege->NoteLost(*this);
@@ -209,6 +214,30 @@ bool ARFETrooper::Step(const FVector& To, float Pace, float DeltaSeconds)
 	SetActorLocation(FVector(Next.X, Next.Y, FMath::FInterpTo(At.Z, Floor, DeltaSeconds, 16.f) + Lift));
 	if (Left > 25.f && (!Mark || Kit == ERFEKit::Patcher)) { SetActorRotation(FMath::RInterpTo(GetActorRotation(), D.Rotation(), DeltaSeconds, 10.f)); }
 	return Left < 14.f;
+}
+
+/** To the open back of the outpost, then straight to a place at its front wall. */
+bool ARFETrooper::GoOutpost(float DeltaSeconds)
+{
+	const ARFEOutpost* P = Siege->GetOutpost();
+	if (!P)
+	{
+		bManned = false;
+		const bool bReed = Siege->GetMap()->Site(-1)->IsStanding(), bBell = Siege->GetMap()->Site(1)->IsStanding();
+		Give(bReed && (!bBell || Siege->CountAt(-1) <= Siege->CountAt(1)) ? ERFEOrder::Reed : ERFEOrder::Bell);
+		return false;
+	}
+	const URFETuning& T = URFETuning::Get();
+	const FVector At = P->PostAt(Siege->OutpostIndex(*this));
+	bManned = P->Holds(Feet());
+	if (bManned || (FVector::Dist2D(Feet(), P->Rear()) < 230.f && Feet().X < P->GetActorLocation().X - 200.f && Within == 0))
+	{
+		const bool bThere = Step(At, T.TrooperSpeed * 0.7f, DeltaSeconds);
+		if (bThere && !Mark) { SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator::ZeroRotator, DeltaSeconds, 5.f)); }
+		return bThere;
+	}
+	GoOutside(HoldField, P->Rear(), DeltaSeconds);
+	return false;
 }
 
 /** Through the hatch, then across the floor. */
@@ -286,17 +315,19 @@ void ARFETrooper::Move(float DeltaSeconds)
 		GoOutside(Siege->DoorField(Home), Around, DeltaSeconds);
 		return;
 	}
+	if (Order == ERFEOrder::Outpost) { GoOutpost(DeltaSeconds); return; }
+	bManned = false;
 	if (Order == ERFEOrder::Hold)
 	{
 		const int32 Inside = Map->ShelterAt(HoldAt + FVector(0, 0, 10));
-		if (Inside != 0) { GoInside(Inside, HoldAt, DeltaSeconds); } else { GoOutside(HoldField, HoldAt, DeltaSeconds); }
+		if (Inside == -1 || Inside == 1) { GoInside(Inside, HoldAt, DeltaSeconds); } else { GoOutside(HoldField, HoldAt, DeltaSeconds); }
 		return;
 	}
 	// Follow: a loose place behind the player's shoulder.
 	const ARFESoldier* Me = Siege->Player();
 	if (!Me) { return; }
 	const FVector Theirs = Me->Feet();
-	const int32 Shelter = Map->ShelterAt(Theirs);
+	const int32 In = Map->ShelterAt(Theirs), Shelter = In == 2 ? 0 : In;
 	const int32 Index = Siege->FollowIndex(*this);
 	const FVector Behind = Theirs - Me->GetActorForwardVector() * (150.f + 70.f * (Index / 2)) + Me->GetActorRightVector() * (Index % 2 ? 110.f : -110.f);
 	const float Gap = FVector::Dist2D(Feet(), Theirs);
@@ -478,6 +509,6 @@ void ARFETrooper::Tick(float DeltaSeconds)
 	Speed = (Feet() - Before) / FMath::Max(DeltaSeconds, 1.e-4f) * FVector(1, 1, 0);
 	Fight(DeltaSeconds);
 	PoseBody(DeltaSeconds);
-	Sheltered = Within != 0 && Siege->GetMap()->IsWorking(Within) ? Sheltered + DeltaSeconds : 0.f;
+	Sheltered = bManned || (Within != 0 && Siege->GetMap()->IsWorking(Within)) ? Sheltered + DeltaSeconds : 0.f;
 	if (Sheltered > URFETuning::Get().HealDelay) { Health = FMath::Min(100.f, Health + ARFESoldier::HealRate(Health) * DeltaSeconds); }
 }

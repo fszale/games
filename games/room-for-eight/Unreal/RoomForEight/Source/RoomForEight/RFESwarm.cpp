@@ -4,6 +4,7 @@
 #include "RFELane.h"
 #include "RFESiege.h"
 #include "RFESite.h"
+#include "RFEOutwork.h"
 #include "RFESoldier.h"
 #include "RFETrooper.h"
 #include "RFETuning.h"
@@ -70,6 +71,7 @@ void ARFEShot::Land(const FHitResult& Hit, AActor* Person)
 	if (Person && People > 0.f) { Siege->Hurt(Person, People, Source); }
 	const int32 Side = Person ? 0 : Siege->GetMap()->WallAt(At);
 	if (Side != 0) { Siege->GetMap()->Site(Side)->Hit(Wall, At); }
+	else if (!Person) { Siege->HitOutworks(At, Wall * URFETuning::Get().RaidScale * 0.5f); }
 	ARFEFx* Fx = ARFEFx::Get(this);
 	if (Kind == ERFEShot::Shell)
 	{
@@ -185,6 +187,8 @@ void ARFEFoe::Deploy(ARFESiege* InSiege, int32 InSide, ARFEBurrow* InBurrow, con
 
 void ARFEFoe::OnArrived()
 {
+	Raid = nullptr;
+	RaidLook = FMath::FRand();
 	Prey = nullptr;
 	DropSlot();
 	Drift = Spot = FVector::ZeroVector;
@@ -196,6 +200,7 @@ void ARFEFoe::OnArrived()
 
 void ARFEFoe::OnBroken()
 {
+	Raid = nullptr;
 	DropSlot();
 	Prey = nullptr;
 	if (Siege) { Siege->NoteBroken(*this); }
@@ -211,7 +216,7 @@ void ARFEFoe::TickUp(float DeltaSeconds)
 {
 	if (!Siege) { return; }
 	const FVector Before = GetActorLocation();
-	Fight(DeltaSeconds);
+	if (!TickRaid(DeltaSeconds)) { Fight(DeltaSeconds); }
 	Moved = FVector::Dist2D(Before, GetActorLocation()) / FMath::Max(DeltaSeconds, 1.e-4f);
 	// A spot it cannot get to is no spot. Pick another.
 	Stall = Moved < 25.f && !Spot.IsZero() ? Stall + DeltaSeconds : 0.f;
@@ -281,6 +286,54 @@ void ARFEFoe::Hunt(float DeltaSeconds)
 			return;
 		}
 	}
+}
+
+bool ARFEFoe::TickRaid(float DeltaSeconds)
+{
+	if (RaidHit() <= 0.f) { return false; }
+	const URFETuning& T = URFETuning::Get();
+	RaidLook -= DeltaSeconds;
+	if (!Raid)
+	{
+		if (RaidLook > 0.f || Prey || !IsCalm()) { return false; }
+		RaidLook = FMath::FRandRange(0.6f, 1.1f);
+		ARFEOutwork* W = Siege->RaidNear(GetActorLocation(), 2300.f);
+		if (!W || Siege->Raiding(W) >= T.MaxRaiders || FMath::FRand() > 0.35f) { return false; }
+		Raid = W;
+		RaidClock = RaidStuck = 0.f;
+		DropSlot();
+	}
+	// A person in reach is still worth more than a gun.
+	Hunt(DeltaSeconds);
+	if (Prey || !Raid->IsTarget() || RaidStuck > 2.5f) { Raid = nullptr; RaidLook = 6.f; Spot = FVector::ZeroVector; return false; }
+	const FVector To = Raid->GetActorLocation();
+	const float Gap = FVector::Dist2D(GetActorLocation(), To) - Raid->Reach - Radius * 0.6f;
+	if (Gap > RaidRange())
+	{
+		RaidClock = 0.f;
+		RaidStuck = Moved < 25.f ? RaidStuck + DeltaSeconds : 0.f;
+		Walk(To, RaidSpeed(), DeltaSeconds);
+		RaidPose(DeltaSeconds, 0.f);
+		return true;
+	}
+	RaidStuck = 0.f;
+	Face(To, DeltaSeconds);
+	RaidClock += DeltaSeconds;
+	if (RaidClock >= 2.f)
+	{
+		RaidClock = 0.f;
+		++Strikes;
+		const FVector At = To + ((GetActorLocation() - To) * FVector(1, 1, 0)).GetSafeNormal() * Raid->Reach * 0.8f + FVector(0, 0, 110);
+		if (RaidRange() > 100.f)
+		{
+			ARFEFx::Play(this, TEXT("S_Bolt"), EyeAt(), 0.9f);
+			if (ARFEFx* Fx = ARFEFx::Get(this)) { Fx->Streak(EyeAt(), At, 5.f, 0.12f, RFEColor::Jade(), 9.f); Fx->Flash(At, RFEColor::Jade(), 9000.f, 0.12f); }
+		}
+		else { ARFEFx::Play(this, TEXT("S_Claw"), At, 0.8f, FMath::FRandRange(0.85f, 1.15f)); }
+		Raid->Hit(RaidHit() * T.RaidScale, At);
+	}
+	RaidPose(DeltaSeconds, RaidClock > 1.4f ? 1.f : RaidClock < 0.15f ? -0.5f : 0.f);
+	return true;
 }
 
 float ARFEFoe::Walk(const FVector& Toward, float Speed, float DeltaSeconds, bool bTurn)
@@ -566,6 +619,13 @@ void ARFEHuntSkirl::Fight(float DeltaSeconds)
 	Prowl(T.SkirlSpeed * 0.6f, DeltaSeconds);
 	PoseUp(DeltaSeconds, 0.6f, 0.f);
 }
+
+float ARFEHuntSkirl::RaidHit() const { return URFETuning::Get().SkirlClaw; }
+float ARFEHuntSkirl::RaidSpeed() const { return URFETuning::Get().SkirlSpeed; }
+float ARFEWeeper::RaidHit() const { return URFETuning::Get().AcidHit * 0.7f; }
+float ARFEWeeper::RaidSpeed() const { return URFETuning::Get().WeeperSpeed; }
+float ARFEBorer::RaidHit() const { return URFETuning::Get().BorerPulse * 0.5f; }
+float ARFEBorer::RaidSpeed() const { return URFETuning::Get().BorerSpeed; }
 
 // Weeper
 

@@ -6,6 +6,7 @@
 #include "RFEKit.h"
 #include "RFELane.h"
 #include "RFELethari.h"
+#include "RFEOutwork.h"
 #include "RFESiege.h"
 #include "RFESite.h"
 #include "RFESoldier.h"
@@ -654,6 +655,25 @@ void ARFESelfTest::AddSiegeShots()
 		Game->GetSiege()->SetClock(255.f);
 		Observer(Map->Reed() + FVector(1500, -1500, 520), Map->Reed() + FVector(200, 200, 100), 65);
 	}, 27.f);
+	auto Gun = [this, Observer](const TCHAR* Name, const FVector& Eye, const FVector& Mid, float Fov, float Settle)
+	{
+		Shot(Name, [this, Observer, Eye, Mid, Fov]()
+		{
+			ARFESiege& G = *Game->GetSiege();
+			G.Begin(ERFEDifficulty::Medium);
+			G.SetClock(262.f);
+			G.CallCannon();
+			const FVector At = G.GetCannon()->GetActorLocation();
+			Observer(At + Eye, At + Mid, Fov);
+		}, Settle);
+	};
+	Gun(TEXT("c01_airship"), FVector(1500, 1500, 260), FVector(0, 0, 1500), 80, 6.6f);
+	Gun(TEXT("c02_unfold"), FVector(620, 560, 190), FVector(0, 0, 150), 60, 10.2f);
+	Gun(TEXT("c03_cannon"), FVector(560, 520, 210), FVector(0, 0, 150), 58, 13.5f);
+	Gun(TEXT("c04_behind"), FVector(-900, 420, 330), FVector(1200, 0, 90), 72, 17.f);
+	Shot(TEXT("c05_plot"), [this, Own]() { Own(); ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); G.AllowOutpost(); Me->Kit->Equip(ERFEKit::Patcher); Place(G.GetPlots()[0]->GetActorLocation() + FVector(-520, -160, 0), 16); Look(16, -9); }, 1.2f);
+	Shot(TEXT("c06_outpost"), [this, Observer]() { ARFESiege& G = *Game->GetSiege(); G.BeginEmpty(); G.AllowOutpost(); G.GetPlots()[0]->Raise(); for (int32 i = 0; i < 4; ++i) { ARFETrooper* M = G.Recruit(i == 1 ? ERFEKit::Scorcher : ERFEKit::Rattler); M->Appear(G.GetPlots()[0]->Rear() + FVector(0, i * 40, 0), ERFEOrder::Outpost); M->Give(ERFEOrder::Outpost); } const FVector At = G.GetPlots()[0]->GetActorLocation(); Observer(At + FVector(760, -620, 280), At + FVector(0, 0, 110), 60); }, 4.f);
+	Shot(TEXT("c07_outpost_in"), [this, Own]() { Own(); Me->Kit->Equip(ERFEKit::Rattler); Game->GetSiege()->SetClock(80.f); Place(Game->GetSiege()->GetPlots()[0]->GetActorLocation() + FVector(-330, 60, 0), -4); Look(-4, -3); }, 1.2f);
 	// The last wave through the player's own eyes.
 	auto Fray = [this, Own](const TCHAR* Name, const FVector& At, float Yaw, float Pitch, float Clock, float Settle, bool bPeek)
 	{

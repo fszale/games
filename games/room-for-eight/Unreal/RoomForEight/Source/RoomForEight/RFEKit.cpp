@@ -428,6 +428,7 @@ void URFEKit::AdvancePatcher(float DeltaSeconds)
 	if (bMending)
 	{
 		Patient->Patch(T.PatchPerSecond * DeltaSeconds);
+		GetWorld()->GetAuthGameMode<ARFEGameMode>()->GetSiege()->Credit(DeltaSeconds);
 		WeldPuff -= DeltaSeconds;
 		if (ARFEFx* Fx = ARFEFx::Get(this); Fx && WeldPuff <= 0.f)
 		{
@@ -442,6 +443,7 @@ void URFEKit::AdvancePatcher(float DeltaSeconds)
 	if (bWelding)
 	{
 		Work->WeldFor(DeltaSeconds, Me->GetShelter() == 0);
+		if (ARFEGameMode* Game = GetWorld()->GetAuthGameMode<ARFEGameMode>(); Game && Game->GetSiege()) { Game->GetSiege()->Credit(DeltaSeconds); }
 		WeldPuff -= DeltaSeconds;
 		if (WeldPuff <= 0.f)
 		{

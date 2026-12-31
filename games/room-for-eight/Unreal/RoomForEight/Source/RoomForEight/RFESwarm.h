@@ -53,6 +53,7 @@ public:
 	virtual bool Flies() const { return false; }
 	int32 GetSide() const { return Side; }
 	AActor* GetPrey() const { return Prey; }
+	class ARFEOutwork* GetRaid() const { return Raid; }
 	bool IsActive() const { return GetPhase() == EPhase::Active; }
 	/** Drawing back for an attack anyone can see coming. */
 	virtual bool IsWinding() const { return false; }
@@ -76,6 +77,15 @@ protected:
 
 	/** Picks between the player, a soldier in the open and a bunker. */
 	void Hunt(float DeltaSeconds);
+	/** Goes for the cannon or the outpost when one is near. True while it does. */
+	bool TickRaid(float DeltaSeconds);
+	/** In the middle of nothing that must be finished first. */
+	virtual bool IsCalm() const { return Clock <= 0.f; }
+	/** Damage of one blow at them, 0 for kinds that never bother, and how far off it stands. */
+	virtual float RaidHit() const { return 0.f; }
+	virtual float RaidRange() const { return 40.f; }
+	virtual float RaidSpeed() const { return 400.f; }
+	virtual void RaidPose(float DeltaSeconds, float Strike) {}
 	/** The bunker it is after, or the other one when that has fallen. Null when both are down. */
 	ARFESite* Quarry();
 	bool Sees(const AActor* Person) const;
@@ -99,6 +109,8 @@ protected:
 
 	UPROPERTY(Transient) TObjectPtr<ARFESiege> Siege;
 	UPROPERTY(Transient) TObjectPtr<AActor> Prey;
+	UPROPERTY(Transient) TObjectPtr<ARFEOutwork> Raid;
+	float RaidLook = 0.f, RaidClock = 0.f, RaidStuck = 0.f;
 	ERFEFoe Kind = ERFEFoe::Skirl;
 	FRFELegs Limbs;
 	FVector StartAt = FVector::ZeroVector, Drift = FVector::ZeroVector, Spot = FVector::ZeroVector;
@@ -121,6 +133,10 @@ protected:
 	virtual void Fight(float DeltaSeconds) override;
 	virtual void PoseUnder(float DeltaSeconds, float Alpha) override;
 	void PoseUp(float DeltaSeconds, float SailTo, float Rear);
+	virtual bool IsCalm() const override { return Clock <= 0.f && Leap < 0.f; }
+	virtual float RaidHit() const override;
+	virtual float RaidSpeed() const override;
+	virtual void RaidPose(float DeltaSeconds, float Strike) override { PoseUp(DeltaSeconds, Strike > 0.f ? 1.f : 0.25f, Strike); }
 	float Open = 0.f, Leap = -1.f, Reared = 0.f;
 	FVector LeapVelocity = FVector::ZeroVector;
 	bool bBit = false;
@@ -140,6 +156,9 @@ protected:
 	virtual void PoseUnder(float DeltaSeconds, float Alpha) override;
 	FVector Mouth() const;
 	void PoseUp(float DeltaSeconds, bool bRunning);
+	virtual float RaidHit() const override;
+	virtual float RaidSpeed() const override;
+	virtual void RaidPose(float DeltaSeconds, float Strike) override { PoseUp(DeltaSeconds, false); }
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Sac;
 	float Swell = 0.f;
 	int32 Jets = 0;
@@ -174,6 +193,9 @@ protected:
 	virtual void Fight(float DeltaSeconds) override;
 	virtual void PoseUnder(float DeltaSeconds, float Alpha) override;
 	void PoseUp(float DeltaSeconds, float Rear);
+	virtual float RaidHit() const override;
+	virtual float RaidSpeed() const override;
+	virtual void RaidPose(float DeltaSeconds, float Strike) override { PoseUp(DeltaSeconds, FMath::Max(0.f, Strike)); }
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Cap;
 	float Reared = 0.f;
 };

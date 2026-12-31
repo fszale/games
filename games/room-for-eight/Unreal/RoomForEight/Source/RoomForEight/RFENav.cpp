@@ -126,6 +126,20 @@ int32 FRFENav::OpenCount() const
 	return Count;
 }
 
+void FRFENav::Shut(const FVector& Min, const FVector& Max, bool bShut)
+{
+	if (Natural.IsEmpty()) { Natural = Open; }
+	for (int32 I = 0; I < NX; ++I)
+	{
+		for (int32 J = 0; J < NY; ++J)
+		{
+			const int32 N = I * NY + J;
+			const FVector& P = Points[N];
+			if (P.X > Min.X && P.X < Max.X && P.Y > Min.Y && P.Y < Max.Y) { Open[N] = bShut ? 0 : Natural[N]; }
+		}
+	}
+}
+
 bool FRFENav::IsOpen(const FVector& At) const
 {
 	const int32 N = CellIndex(At.X, At.Y);
@@ -178,6 +192,7 @@ void FRFENav::Solve(const TArray<int32>& Goals, FRFEField& Out, float Limit) con
 		if (E.Cost > Limit) { break; }
 		for (const FLink& L : In[E.Node])
 		{
+			if (L.To < DeckStart && !Open[L.To]) { continue; }
 			const float C = E.Cost + L.Cost;
 			if (C < Out.Cost[L.To]) { Out.Cost[L.To] = C; Out.Next[L.To] = E.Node; Heap.HeapPush({ C, L.To }); }
 		}

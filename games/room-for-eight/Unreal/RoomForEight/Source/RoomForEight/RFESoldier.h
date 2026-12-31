@@ -18,7 +18,7 @@ UENUM()
 enum class ERFEAction : uint8
 {
 	Forward, Left, Back, Right, Sprint, Crouch, Jump, Vault, Peek, Fire, Alternate, Reload, Interact,
-	Order, OrderReed, OrderBell, OrderFollow, OrderHold, Grenade, Count UMETA(Hidden)
+	Order, OrderReed, OrderBell, OrderFollow, OrderHold, Grenade, OrderOutpost, Count UMETA(Hidden)
 };
 
 /** The first-person body: movement, eyes, hit volumes and health. The carried kit lives in URFEKit. */
@@ -64,6 +64,8 @@ public:
 	static constexpr float LowHealth = 30.f;
 	/** Something burst close by and some of it is on the visor. */
 	void Splash(const FLinearColor& Color, float Amount);
+	/** Something big went off. 1 is close to a cannon. Follows the camera motion setting. */
+	void Jolt(float Amount) { Shaking = FMath::Max(Shaking, Amount); }
 	struct FBlot { FVector2D At; float Size, Age, Seed; FLinearColor Color; };
 	const TArray<FBlot>& GetBlots() const { return Blots; }
 	FVector GetHurtFrom() const { return HurtFrom; }
@@ -128,7 +130,7 @@ private:
 	bool bPeekToggled = false;
 	bool bSprinting = false, bSliding = false;
 	float SlideTime = 0.f, SlideRest = 0.f;
-	float EyeHeight = 165.f, PeekAlpha = 0.f, PeekPhase = 0.f, HeartIn = 0.f, Roll = 0.f, FovKick = 0.f, BobPhase = 0.f, LandDip = 0.f;
+	float EyeHeight = 165.f, PeekAlpha = 0.f, PeekPhase = 0.f, HeartIn = 0.f, Shaking = 0.f, Roll = 0.f, FovKick = 0.f, BobPhase = 0.f, LandDip = 0.f;
 	float VaultAlpha = -1.f, VaultLength = 0.4f, VaultSpeed = 0.f;
 	FVector VaultFrom = FVector::ZeroVector, VaultOver = FVector::ZeroVector, VaultTo = FVector::ZeroVector;
 	FVector2D KickPending = FVector2D::ZeroVector;

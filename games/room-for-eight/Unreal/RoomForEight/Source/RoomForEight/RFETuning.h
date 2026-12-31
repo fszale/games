@@ -93,6 +93,30 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Patcher") float PatchPerSecond = 40.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Patcher") float PatchReach = 260.f;
 
+	// The siege cannon. Earned by the player's own repairing, building and patching, never by shooting.
+	/** Seconds of useful Patcher work that fill the bar, and the first moment the airship may come. */
+	UPROPERTY(Config, EditAnywhere, Category = "Siege cannon") float CannonNeed = 45.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Siege cannon") float CannonFrom = 160.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Siege cannon") float CannonRest = 12.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Siege cannon") float CannonRadius = 620.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Siege cannon") float CannonDamage = 420.f;
+	/** The most of a wave one shell may reach, whatever stands in its radius. Three at least. */
+	UPROPERTY(Config, EditAnywhere, Category = "Siege cannon") float CannonShare = 0.45f;
+	/** Health lost to each shot of its own, out of 100, and mended per second. */
+	UPROPERTY(Config, EditAnywhere, Category = "Siege cannon") float CannonWear = 5.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Siege cannon") float CannonRepair = 12.f;
+
+	// The extra bunker. A first proposal, made to be judged while playing.
+	UPROPERTY(Config, EditAnywhere, Category = "Outpost") float OutpostBuild = 15.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Outpost") float OutpostStructure = 60.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Outpost") float OutpostRepair = 8.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Outpost") int32 OutpostRoom = 4;
+	/** Seconds before the rubble of a fallen one can be built on again. */
+	UPROPERTY(Config, EditAnywhere, Category = "Outpost") float OutpostRest = 60.f;
+	/** Enemies clawing at the cannon or the outpost do this much more than at a bunker wall, and how many may at once. */
+	UPROPERTY(Config, EditAnywhere, Category = "Outpost") float RaidScale = 2.f;
+	UPROPERTY(Config, EditAnywhere, Category = "Outpost") int32 MaxRaiders = 4;
+
 	// Grenades. Each kit has its own pouch, refilled slowly in a working bunker. They never hurt our own side.
 	UPROPERTY(Config, EditAnywhere, Category = "Grenades") int32 RattlerGrenades = 2;
 	UPROPERTY(Config, EditAnywhere, Category = "Grenades") int32 ScorcherGrenades = 6;

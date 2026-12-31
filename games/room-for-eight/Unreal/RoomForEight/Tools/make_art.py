@@ -13,6 +13,7 @@ import sys
 
 import numpy as np
 
+import art_outwork
 import art_siege
 import art_textures
 from art_core import Mesh, fbm, frame, noise3, rot, unit
@@ -1336,6 +1337,7 @@ def SpindleArms(m):
 
 
 art_siege.register(model, globals())
+art_outwork.register(model, globals())
 
 
 OUTDOORS = {"Bunker", "Causeway", "Trench", "Cover", "Barracks", "Wreck", "Locker", "Sandbags"}

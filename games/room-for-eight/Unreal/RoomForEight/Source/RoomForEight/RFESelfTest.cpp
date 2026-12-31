@@ -52,6 +52,7 @@ void ARFESelfTest::BeginPlay()
 		if (Group.IsEmpty() || Group == TEXT("Hunters")) { AddHunters(); }
 		if (Group.IsEmpty() || Group == TEXT("Weapons")) { AddWeapons(); }
 		if (Group.IsEmpty() || Group == TEXT("Feel")) { AddFeel(); }
+		if (Group.IsEmpty() || Group == TEXT("Outworks")) { AddOutworks(); }
 		// A whole siege takes six minutes of game time.
 		if (Group == TEXT("Night")) { AddNight(); }
 		// Needs sound switched on, so only on request.
